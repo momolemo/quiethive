@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block titre %}Créneaux{% endblock %}
+{% block contenu %}
+<div class="entete"><h1>Créneaux à venir</h1>{% if salle %}<a class="btn sec" href="/creneaux">Toutes les salles</a>{% endif %}</div>
+<p class="aide">Les trois prochaines semaines. Un créneau hebdomadaire apparaît à chaque occurrence.</p>
+{% if not occs %}<div class="vide">Aucun créneau planifié.</div>{% else %}
+<table class="t">
+<tr><th>Jour</th><th>Horaire</th><th>Salle</th><th>Répétition</th><th>Commentaire</th><th></th></tr>
+{% for o in occs %}
+<tr>
+  <td>{{ o.debut|dt('%a %d/%m') }}</td><td>{{ o.debut|h }} – {{ o.fin|h }}</td><td>{{ o.salle }}</td>
+  <td>{% if o.hebdo %}chaque semaine{% if o.jusqu_au %} jusqu'au {{ o.jusqu_au.strftime('%d/%m') }}{% endif %}{% endif %}</td>
+  <td>{{ o.commentaire }}</td>
+  <td>{% if o.modifiable %}<button class="sec petit" hx-get="/creneaux/{{ o.id }}?depuis=agenda&date={{ local(o.debut).date().isoformat() }}" hx-target="#modale-contenu">Modifier</button>{% endif %}</td>
+</tr>
+{% endfor %}
+</table>
+{% endif %}
+{% endblock %}

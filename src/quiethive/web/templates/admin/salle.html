@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block titre %}{{ s.nom }}{% endblock %}
+{% block contenu %}
+<p><a href="/admin/etablissements/{{ s.etablissement_id }}">← {{ s.etablissement.nom }}</a></p>
+<div class="entete"><h1>{{ s.nom }}</h1>
+<form hx-post="/admin/salles/{{ s.id }}/supprimer" hx-confirm="Supprimer cette salle (ses créneaux et droits aussi) ?"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="danger petit">Supprimer la salle</button></form></div>
+<div class="grille2">
+<div>
+  <div class="entete"><h2>Bornes de la salle</h2><a class="btn" href="/admin/salles/{{ s.id }}/bornes/ajouter">Ajouter une borne</a></div>
+  {% if not s.bornes %}<div class="vide">Aucune borne : les enseignants ne peuvent pas allumer cette salle.</div>{% else %}
+  <table class="t"><tr><th>Borne</th><th>Raccordement</th><th>État</th><th></th></tr>
+  {% for b in s.bornes %}
+  <tr><td><a href="/admin/bornes/{{ b.id }}">{{ b.libelle }}</a>{% if b.salles|length > 1 %}<br><span class="aide">couvre aussi : {{ b.salles|rejectattr('id','equalto',s.id)|map(attribute='nom')|join(', ') }}</span>{% endif %}</td>
+  <td>{% if b.switch %}{{ b.switch.nom }} · port <span class="mono">{{ b.port }}</span>{% endif %}{% if b.pilotage == 'radio' %} <span class="tag plan">radio</span>{% endif %}</td>
+  <td><span class="tag {{ b.etat }}">{{ b.etat }}</span>{% if b.clients is not none %} {{ b.clients }} app.{% endif %}</td>
+  <td style="white-space:nowrap"><button class="sec petit" hx-post="/admin/bornes/{{ b.id }}/tester" hx-confirm="Couper {{ b.libelle }} pendant 30 secondes pour la repérer sur place ?">Tester</button>
+  <form style="display:inline" method="post" action="/admin/salles/{{ s.id }}/bornes/{{ b.id }}/dissocier"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="danger petit">Retirer</button></form></td></tr>
+  {% endfor %}</table>{% endif %}
+  <p class="aide">« Tester » coupe la borne 30 secondes : vérifiez sur place que c'est la bonne. Aucune association n'est faite automatiquement.</p>
+  {% if autres %}
+  <form method="post" action="/admin/salles/{{ s.id }}/associer" class="ligne">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <div><label>Associer une borne existante (elle couvrira plusieurs salles)</label><select name="borne_id">{% for b in autres %}<option value="{{ b.id }}">{{ b.libelle }}{% if b.salles %} ({{ b.salles|map(attribute='nom')|join(', ') }}){% endif %}</option>{% endfor %}</select></div>
+    <div class="serre"><button class="sec">Associer</button></div>
+  </form>{% endif %}
+</div>
+<div>
+  <h2>Salle</h2>
+  <form method="post" action="/admin/salles/{{ s.id }}" class="panneau">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>Nom</label><input type="text" name="nom" value="{{ s.nom }}" required>
+    <label>Établissement</label><select name="etablissement_id">{% for e in etabs %}<option value="{{ e.id }}" {{ 'selected' if e.id == s.etablissement_id }}>{{ e.nom }}</option>{% endfor %}</select>
+    <p><button>Enregistrer</button></p>
+  </form>
+</div>
+</div>
+{% endblock %}

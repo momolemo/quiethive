@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block titre %}Équipements{% endblock %}
+{% block contenu %}
+<div class="entete"><h1>Switchs et contrôleurs</h1>
+<div><a class="btn" href="/admin/equipements/nouveau?methode=snmp">Déclarer un switch SNMP</a> <a class="btn" href="/admin/equipements/nouveau?methode=ssh">Déclarer un switch SSH</a> <a class="btn sec" href="/admin/equipements/nouveau?methode=api">Déclarer un contrôleur (API)</a></div></div>
+<table class="t">
+<tr><th>Nom</th><th>Adresse</th><th>Type</th><th>Méthode / driver</th><th>Profil</th><th class="num">Bornes</th><th>État</th><th>Vu</th></tr>
+{% for e in eqs %}
+<tr><td><a href="/admin/equipements/{{ e.id }}">{{ e.nom }}</a></td><td class="mono">{{ e.ip }}</td><td>{{ e.type }}</td>
+<td>{{ e.methode|upper }} · <span class="mono">{{ e.driver }}</span>{% if e.netmiko_type %} · <span class="mono">{{ e.netmiko_type }}</span>{% endif %}</td>
+<td>{{ e.profil.nom if e.profil else '' }}</td><td class="num">{{ nb[e.id] }}</td>
+<td><span class="tag {{ e.etat }}">{{ e.etat }}</span>{% if not e.secret_ref %} <span class="tag err">sans secret</span>{% endif %}</td><td>{{ e.derniere_vue|dt('%d/%m %H:%M') }}</td></tr>
+{% else %}<tr><td colspan="8" class="aide">Aucun équipement déclaré.</td></tr>{% endfor %}
+</table>
+<p class="aide">Seul le worker joint les équipements, par les VPN des collectivités ; l'interface n'a aucune route vers eux et ne relit jamais leurs secrets.</p>
+{% endblock %}

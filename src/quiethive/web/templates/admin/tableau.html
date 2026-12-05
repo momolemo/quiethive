@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block titre %}Tableau de bord{% endblock %}
+{% block contenu %}
+<h1>Tableau de bord</h1>
+<div class="kpis">
+  <div class="kpi"><div class="v">{{ n.emettent }} / {{ n.bornes }}</div><div class="l">bornes qui émettent</div></div>
+  <div class="kpi {{ 'alerte' if n.injoignables }}"><div class="v">{{ n.injoignables }}</div><div class="l">équipements injoignables (sur {{ n.equipements }})</div></div>
+  <div class="kpi"><div class="v">{{ ind.as_dict().heures_emission }} h</div><div class="l">d'émission sur 7 jours</div></div>
+  <div class="kpi {{ 'alerte' if ind.hors_plage_s }}"><div class="v">{{ ind.as_dict().heures_hors_plage }} h</div><div class="l">hors plages autorisées (cible : 0)</div></div>
+  <div class="kpi"><div class="v">{{ n.salles }}</div><div class="l">salles, {{ n.etablissements }} établissement(s)</div></div>
+  <div class="kpi"><div class="v">{{ ind.energie_evitee_kwh }} kWh</div><div class="l">énergie estimée non consommée (7 j)</div></div>
+</div>
+<div class="grille2">
+<div>
+  <div class="entete"><h2>Alertes ouvertes</h2><a href="/admin/alertes">Toutes</a></div>
+  {% if not alertes %}<div class="vide">Aucune alerte.</div>{% else %}
+  <table class="t">{% for a in alertes[:10] %}<tr><td><span class="tag err">{{ a.type }}</span></td><td>{{ a.message }}</td><td>{{ a.created_at|dt('%d/%m %H:%M') }}</td></tr>{% endfor %}</table>{% endif %}
+</div>
+<div>
+  <div class="entete"><h2>Dernières actions</h2><a href="/admin/journal">Journal</a></div>
+  <table class="t">{% for j in journal %}<tr><td>{{ j.ts|dt('%d/%m %H:%M') }}</td><td>{{ j.action|replace('_',' ') }}{% if j.details.borne %} — {{ j.details.borne }}{% elif j.details.salle %} — {{ j.details.salle }}{% endif %}</td><td><span class="tag">{{ j.origine }}</span></td><td>{{ j.acteur }}</td></tr>{% endfor %}</table>
+</div>
+</div>
+{% endblock %}

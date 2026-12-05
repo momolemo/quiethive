@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block titre %}Plateforme{% endblock %}
+{% block contenu %}
+<h1>Collectivités</h1>
+{% if nouveau %}<div class="flash">Collectivité <strong>{{ nouveau.tenant.nom }}</strong> créée. Compte admin de secours : <span class="mono">{{ nouveau.login }}</span> / <span class="mono" id="mdp">{{ nouveau.mot_de_passe }}</span> <button class="sec petit" data-copier="mdp">Copier</button><br>Transmettez-le par un canal sûr : il ne sera plus affiché. Ce compte local reste utilisable si l'annuaire tombe.</div>{% endif %}
+<table class="t"><tr><th>Collectivité</th><th>Code</th><th class="num">Établ.</th><th class="num">Salles</th><th class="num">Bornes</th><th class="num">Émettent</th><th class="num">Injoignables</th><th class="num">Comptes</th><th></th></tr>
+{% for t in tenants %}{% set r = resumes[t.id] %}
+<tr><td>{{ t.nom }}{% if not t.actif %} <span class="tag err">suspendue</span>{% endif %}</td><td class="mono">{{ t.slug }}</td>
+<td class="num">{{ r.etablissements }}</td><td class="num">{{ r.salles }}</td><td class="num">{{ r.bornes }}</td><td class="num">{{ r.emettent }}</td>
+<td class="num">{% if r.injoignables %}<span class="tag err">{{ r.injoignables }}</span>{% else %}0{% endif %} / {{ r.equipements }}</td><td class="num">{{ r.utilisateurs }}</td>
+<td style="white-space:nowrap"><form style="display:inline" method="post" action="/plateforme/tenants/{{ t.id }}/entrer"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="sec petit" title="Accès journalisé, visible par la collectivité">Entrer</button></form>
+<details style="display:inline-block"><summary class="aide">modifier</summary>
+<form method="post" action="/plateforme/tenants/{{ t.id }}"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="text" name="nom" value="{{ t.nom }}"><label class="check"><input type="checkbox" name="actif" {{ 'checked' if t.actif }}> active</label><button class="petit">Enregistrer</button></form></details></td></tr>
+{% else %}<tr><td colspan="9" class="aide">Aucune collectivité.</td></tr>{% endfor %}
+</table>
+<div class="panneau" style="margin-top:1rem">
+<h2>Nouvelle collectivité</h2>
+<form method="post" action="/plateforme/tenants">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <div class="ligne">
+    <div><label>Nom</label><input type="text" name="nom" required placeholder="Ville de …"></div>
+    <div><label>Code (sous-domaine)</label><input type="text" name="slug" class="mono" pattern="[a-z0-9][a-z0-9-]{1,40}" required></div>
+    <div><label>Identifiant de l'admin de secours</label><input type="text" name="admin_login" value="admin"></div>
+    <div><label>Courriel de l'admin</label><input type="email" name="admin_email"></div>
+  </div>
+  <p><button>Créer la collectivité</button></p>
+</form>
+<p class="aide">Chaque collectivité est isolée par la sécurité au niveau des lignes de PostgreSQL et a son espace dans OpenBao. Ses switchs sont joints par son VPN, depuis le worker uniquement.</p>
+</div>
+{% endblock %}

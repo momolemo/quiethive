@@ -1,0 +1,34 @@
+{% set cible = "#modale-contenu" if depuis == "agenda" else "#salle-" ~ c.salle.id %}{% set swap = "innerHTML" if depuis == "agenda" else "outerHTML" %}
+<div class="modale">
+  <h2>{% if creneau %}Créneau{% else %}Planifier{% endif %} — {{ c.salle.nom }}</h2>
+  {% if creneau and not modifiable %}
+    <p>{{ creneau.debut|dt('%A %d/%m') }} de {{ creneau.debut|h }} à {{ creneau.fin|h }}{% if creneau.hebdo %}, chaque semaine jusqu'au {{ creneau.jusqu_au.strftime('%d/%m/%Y') }}{% endif %}.</p>
+    {% if creneau.commentaire %}<p class="aide">{{ creneau.commentaire }}</p>{% endif %}
+    <div class="boutons"><button class="sec" data-fermer>Fermer</button></div>
+  {% else %}
+  <form {% if creneau %}hx-post="/creneaux/{{ creneau.id }}"{% else %}hx-post="/salles/{{ c.salle.id }}/planifier"{% endif %} hx-target="{{ cible }}" hx-swap="{{ swap }}">
+    <input type="hidden" name="retour" value="{{ depuis or '' }}">
+    <div class="ligne">
+      <div><label>Date</label><input type="date" name="date" value="{{ defaut.date }}" required></div>
+      <div><label>Début</label><input type="time" name="debut" value="{{ defaut.debut }}" step="300" required></div>
+      <div><label>Fin</label><input type="time" name="fin" value="{{ defaut.fin }}" step="300" required></div>
+    </div>
+    <label class="check"><input type="checkbox" name="hebdo" {{ 'checked' if creneau and creneau.hebdo }}> Chaque semaine</label>
+    <div data-montrer="hebdo=on"><label>Jusqu'au</label><input type="date" name="jusqu_au" value="{{ creneau.jusqu_au.isoformat() if creneau and creneau.jusqu_au else '' }}"></div>
+    <label>Commentaire (facultatif)</label><input type="text" name="commentaire" maxlength="200" value="{{ creneau.commentaire if creneau else '' }}">
+    <p class="aide">Le Wi-Fi s'allume {{ tenant.prealumage_min }} min avant le début pour laisser démarrer la borne. Un créneau hors des plages autorisées ou qui chevauche un autre est refusé.</p>
+    <div class="boutons">
+      <button type="button" class="sec" data-fermer>Annuler</button>
+      <button type="submit">{% if creneau %}Enregistrer{% else %}Planifier{% endif %}</button>
+    </div>
+  </form>
+  {% if creneau %}
+  <div class="boutons">
+    {% if creneau.hebdo and occurrence %}
+    <button class="danger" hx-post="/creneaux/{{ creneau.id }}/annuler" hx-vals='{"occurrence":"{{ occurrence }}","retour":"{{ depuis or '' }}"}' hx-target="{{ cible }}" hx-swap="{{ swap }}">Annuler ce jour seulement</button>
+    {% endif %}
+    <button class="danger" hx-post="/creneaux/{{ creneau.id }}/annuler" hx-vals='{"retour":"{{ depuis or '' }}"}' hx-confirm="Supprimer ce créneau{{ ' et toutes ses répétitions' if creneau.hebdo }} ?" hx-target="{{ cible }}" hx-swap="{{ swap }}">Supprimer {{ 'la série' if creneau.hebdo else 'le créneau' }}</button>
+  </div>
+  {% endif %}
+  {% endif %}
+</div>

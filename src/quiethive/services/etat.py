@@ -1,0 +1,119 @@
+"""État voulu des bornes et état affiché des salles.
+
+État voulu : ON si au moins une salle couverte par la borne a un créneau (avec
+pré-allumage) ou une demande en cours, et si l'heure est dans une plage
+autorisée de son établissement ; OFF sinon. Une plage interdite l'emporte.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import uuid
+from dataclasses import dataclass, field
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
+
+from ..models import Borne, Creneau, Demande, Fermeture, PlageAutorisee, Salle, Tenant
+from .temps import Calendrier, occurrences
+
+
+@dataclass
+class Activite:
+    cause: str                    # clic | api | creneau
+    debut: dt.datetime
+    fin: dt.datetime
+    ref: uuid.UUID
+    auteur_id: uuid.UUID | None = None
+
+
+@dataclass
+class EtatSalle:
+    salle: Salle
+    autorise: bool
+    activites: list[Activite] = field(default_factory=list)       # en cours (pré-allumage compris)
+    prochain: Activite | None = None                               # prochain créneau du jour
+
+    @property
+    def active(self) -> bool:
+        return self.autorise and bool(self.activites)
+
+    @property
+    def fin(self) -> dt.datetime | None:
+        return max((a.fin for a in self.activites), default=None)
+
+
+async def calendriers(db: AsyncSession) -> dict[uuid.UUID | None, Calendrier]:
+    plages = (await db.scalars(select(PlageAutorisee))).all()
+    fermetures = (await db.scalars(select(Fermeture))).all()
+    out: dict[uuid.UUID | None, Calendrier] = {}
+    etabs = {p.etablissement_id for p in plages} | {f.etablissement_id for f in fermetures if f.etablissement_id}
+    for e in etabs:
+        out[e] = Calendrier([p for p in plages if p.etablissement_id == e],
+                            [f for f in fermetures if f.etablissement_id in (e, None)])
+    out[None] = Calendrier([], [f for f in fermetures if f.etablissement_id is None])
+    return out
+
+
+def calendrier_de(cals: dict, etablissement_id: uuid.UUID) -> Calendrier:
+    return cals.get(etablissement_id) or Calendrier([], cals[None].fermetures)
+
+
+async def etats_salles(db: AsyncSession, tenant: Tenant, salles: list[Salle], now: dt.datetime) -> dict[uuid.UUID, EtatSalle]:
+    if not salles:
+        return {}
+    ids = [s.id for s in salles]
+    cals = await calendriers(db)
+    pre = dt.timedelta(minutes=tenant.prealumage_min)
+    fin_jour = now + dt.timedelta(hours=18)
+    demandes = (await db.scalars(select(Demande).where(
+        Demande.salle_id.in_(ids), Demande.terminee_at.is_(None), Demande.fin > now, Demande.debut <= now))).all()
+    creneaux = (await db.scalars(select(Creneau).where(Creneau.salle_id.in_(ids)))).all()
+    out = {}
+    for s in salles:
+        cal = calendrier_de(cals, s.etablissement_id)
+        e = EtatSalle(salle=s, autorise=cal.autorise(now))
+        for d in demandes:
+            if d.salle_id == s.id:
+                e.activites.append(Activite(d.origine, d.debut, d.fin, d.id, d.auteur_id))
+        for c in creneaux:
+            if c.salle_id != s.id:
+                continue
+            for a, b in occurrences(c, now - dt.timedelta(days=1), fin_jour):
+                if a - pre <= now < b:
+                    e.activites.append(Activite("creneau", a, b, c.id, c.auteur_id))
+                elif a > now and (e.prochain is None or a < e.prochain.debut):
+                    e.prochain = Activite("creneau", a, b, c.id, c.auteur_id)
+        out[s.id] = e
+    return out
+
+
+@dataclass
+class Voulu:
+    on: bool
+    cause: str                  # clic | api | creneau | test | plage | fin | aucun
+    hors_plage: bool = False    # activité demandée mais hors plage
+
+
+async def etat_voulu_bornes(db: AsyncSession, tenant: Tenant, now: dt.datetime) -> dict[uuid.UUID, Voulu]:
+    bornes = (await db.scalars(select(Borne).options(selectinload(Borne.salles)))).all()
+    salles = {s.id: s for b in bornes for s in b.salles}
+    etats = await etats_salles(db, tenant, list(salles.values()), now)
+    out = {}
+    for b in bornes:
+        if b.test_jusqu_a and b.test_jusqu_a > now:
+            out[b.id] = Voulu(False, "test")
+            continue
+        causes, bloque = [], False
+        for s in b.salles:
+            e = etats[s.id]
+            if e.activites and e.autorise:
+                causes.extend(a.cause for a in e.activites)
+            elif e.activites:
+                bloque = True
+        if causes:
+            cause = "creneau" if "creneau" in causes else causes[0]
+            out[b.id] = Voulu(True, cause)
+        else:
+            out[b.id] = Voulu(False, "plage" if bloque else "aucun", hors_plage=bloque)
+    return out

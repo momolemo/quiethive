@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block titre %}Paramètres{% endblock %}
+{% block contenu %}
+<h1>Réglages</h1>{% include "admin/_reglages_nav.html" %}
+<form method="post" action="/admin/parametres" class="panneau">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <div class="ligne"><div><label>Nom de la collectivité</label><input type="text" name="nom" value="{{ tenant.nom }}"></div>
+  <div><label>Double authentification (comptes locaux et LDAP)</label><select name="totp_politique">
+    <option value="recommande" {{ 'selected' if tenant.totp_politique == 'recommande' }}>Recommandée</option>
+    <option value="admins" {{ 'selected' if tenant.totp_politique == 'admins' }}>Obligatoire pour les admins et directeurs</option>
+    <option value="tous" {{ 'selected' if tenant.totp_politique == 'tous' }}>Obligatoire pour tous</option></select></div></div>
+  <div class="ligne">
+    <div><label>Pré-allumage d'un créneau (min)</label><input type="number" name="prealumage_min" min="0" max="30" value="{{ tenant.prealumage_min }}"></div>
+    <div><label>Délai de démarrage d'une borne (s)</label><input type="number" name="demarrage_s" min="0" max="600" value="{{ tenant.demarrage_s }}"></div>
+    <div><label>Durée maximale d'un allumage (min)</label><input type="number" name="duree_max_min" min="15" max="480" value="{{ tenant.duree_max_min }}"></div>
+    <div><label>Durées proposées (min)</label><input type="text" name="durees_min" value="{{ tenant.durees_min|join(', ') }}"></div>
+  </div>
+  <div class="ligne">
+    <div><label>Rétention des mesures brutes (jours)</label><input type="number" name="retention_mesures_j" value="{{ tenant.retention_mesures_j }}"></div>
+    <div><label>Rétention du journal (jours)</label><input type="number" name="retention_journal_j" value="{{ tenant.retention_journal_j }}"></div>
+  </div>
+  <p class="aide">Durées de conservation à fixer avec le DPO de la collectivité. Par défaut, les statistiques s'arrêtent au niveau de la salle (pas de statistique par enseignant).</p>
+  <label>Courriels d'alerte supplémentaires (séparés par des virgules ; les admins sont toujours prévenus)</label>
+  <input type="text" name="alertes_emails" value="{{ tenant.alertes_emails|join(', ') }}">
+  <p><button>Enregistrer</button></p>
+</form>
+{% endblock %}

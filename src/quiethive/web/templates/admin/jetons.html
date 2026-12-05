@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block titre %}Jetons d'API{% endblock %}
+{% block contenu %}
+<h1>Réglages</h1>{% include "admin/_reglages_nav.html" %}
+<p class="aide">Jetons personnels et de comptes de service, avec portées (lecture, pilotage, admin), expiration et révocation ; stockés hachés. Documentation : <a href="/api/docs">/api/docs</a>.</p>
+{% if nouveau %}<div class="flash">Copiez ce jeton maintenant, il ne sera plus affiché :<br><span class="mono" id="jeton">{{ nouveau }}</span> <button class="sec petit" data-copier="jeton">Copier</button></div>{% endif %}
+<table class="t"><tr><th>Nom</th><th>Propriétaire</th><th>Préfixe</th><th>Portées</th><th>Expire</th><th>Dernier usage</th><th></th></tr>
+{% for j in jetons %}<tr><td>{{ j.nom }}</td><td>{{ j.utilisateur.login }}</td><td class="mono">qh_{{ j.prefixe }}_…</td><td>{% for p in j.portees %}<span class="tag">{{ p }}</span> {% endfor %}</td>
+<td>{{ j.expire_at|dt('%d/%m/%Y') or 'jamais' }}</td><td>{{ j.derniere_utilisation|dt }}</td>
+<td>{% if j.revoque_at %}<span class="tag err">révoqué</span>{% else %}<form method="post" action="/admin/jetons/{{ j.id }}/revoquer"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="danger petit">Révoquer</button></form>{% endif %}</td></tr>
+{% else %}<tr><td colspan="7" class="aide">Aucun jeton.</td></tr>{% endfor %}
+</table>
+<div class="panneau" style="margin-top:1rem">
+<h2>Nouveau jeton de compte de service</h2>
+{% if not services %}<p class="aide">Créez d'abord un utilisateur de rôle « Compte de service » dans Utilisateurs, et donnez-lui des droits sur les salles s'il doit piloter.</p>{% else %}
+<form method="post" action="/admin/jetons">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <div class="ligne"><div><label>Compte de service</label><select name="utilisateur_id">{% for u in services %}<option value="{{ u.id }}">{{ u.login }}</option>{% endfor %}</select></div>
+  <div><label>Nom du jeton</label><input type="text" name="nom" required></div><div><label>Expire le</label><input type="date" name="expire_le"></div></div>
+  <label class="check"><input type="checkbox" name="portees" value="lecture" checked> lecture</label>
+  <label class="check"><input type="checkbox" name="portees" value="pilotage"> pilotage</label>
+  <label class="check"><input type="checkbox" name="portees" value="admin"> admin</label>
+  <button>Créer</button>
+</form>{% endif %}
+<p class="aide">Vos jetons personnels se créent dans <a href="/compte">Mon compte</a>.</p>
+</div>
+{% endblock %}

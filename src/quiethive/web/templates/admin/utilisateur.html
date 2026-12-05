@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block titre %}{{ u.login }}{% endblock %}
+{% block contenu %}
+<p><a href="/admin/utilisateurs">← Utilisateurs</a></p>
+<h1>{{ u.nom or u.login }} {% if u.secours %}<span class="tag plan">admin de secours</span>{% endif %}</h1>
+<div class="grille2">
+<form method="post" action="/admin/utilisateurs/{{ u.id }}" class="panneau">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <p class="aide">Identifiant {{ u.login }} · via {{ u.provider.nom }} · créé le {{ u.created_at|dt('%d/%m/%Y') }}</p>
+  <div class="ligne"><div><label>Nom</label><input type="text" name="nom" value="{{ u.nom }}"></div><div><label>Courriel</label><input type="email" name="email" value="{{ u.email }}"></div></div>
+  <div class="ligne">
+    {% if ctx.au_moins('admin') %}
+    <div><label>Rôle</label><select name="role">{% for r in ['enseignant','directeur','admin','service'] %}<option value="{{ r }}" {{ 'selected' if u.role == r }}>{{ ROLE_LABEL[r] }}</option>{% endfor %}</select></div>
+    <div><label>Établissement</label><select name="etablissement_id"><option value="">—</option>{% for e in etabs %}<option value="{{ e.id }}" {{ 'selected' if u.etablissement_id == e.id }}>{{ e.nom }}</option>{% endfor %}</select></div>
+    {% endif %}
+  </div>
+  {% if u.provider.type != 'local' %}<p class="aide">Rôle fixé dans QuietHive : il ne suivra plus les groupes de l'annuaire.</p>{% endif %}
+  <label class="check"><input type="checkbox" name="actif" {{ 'checked' if u.actif }} {{ 'disabled' if u.secours }}> Compte actif</label>
+  {% if u.secours %}<input type="hidden" name="actif" value="on">{% endif %}
+  {% if u.provider.type == 'local' %}
+  <label class="check"><input type="checkbox" name="reinit_mdp"> Définir un nouveau mot de passe</label>
+  <div data-montrer="reinit_mdp=on"><input type="password" name="mot_de_passe" placeholder="vide = généré" autocomplete="new-password"></div>
+  {% endif %}
+  <p><button>Enregistrer</button></p>
+</form>
+<div>
+  <div class="panneau">
+    <h2>Double authentification</h2>
+    <p>{{ 'Activée' if u.totp_actif else 'Non activée' }}</p>
+    {% if u.totp_actif %}<form hx-post="/admin/utilisateurs/{{ u.id }}/totp" hx-confirm="Réinitialiser la double authentification de {{ u.login }} ?"><button class="sec">Réinitialiser (appareil perdu)</button></form>{% endif %}
+  </div>
+  <div class="panneau">
+    <h2>Droits sur les salles</h2>
+    {% for d in droits %}
+    <p>{% if d.salle_id %}{{ salles[d.salle_id].nom if d.salle_id in salles else '?' }}{% else %}groupe {{ (groupes_salles|selectattr('id','equalto',d.groupe_salles_id)|first).nom }}{% endif %}
+      — {{ 'allumer' if d.allumer }}{{ ' + ' if d.allumer and d.planifier }}{{ 'planifier' if d.planifier }}
+      <form style="display:inline" method="post" action="/admin/droits/{{ d.id }}/supprimer"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="retour" value="/admin/utilisateurs/{{ u.id }}"><button class="danger petit">Retirer</button></form></p>
+    {% else %}<p class="aide">Aucun droit direct{% if u.etablissement and u.etablissement.profil == 'secondaire' %} : en secondaire, l'enseignant a droit à toutes les salles de son établissement{% endif %}.</p>{% endfor %}
+    <form method="post" action="/admin/droits" class="ligne">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="qui" value="u:{{ u.id }}"><input type="hidden" name="retour" value="/admin/utilisateurs/{{ u.id }}">
+      <div><label>Salle</label><select name="ou">{% for s in salles.values() %}<option value="s:{{ s.id }}">{{ s.nom }} — {{ s.etablissement.nom }}</option>{% endfor %}{% for g in groupes_salles %}<option value="g:{{ g.id }}">Groupe : {{ g.nom }}</option>{% endfor %}</select></div>
+      <label class="check serre"><input type="checkbox" name="allumer" checked> allumer</label>
+      <label class="check serre"><input type="checkbox" name="planifier" checked> planifier</label>
+      <div class="serre"><button>Attribuer</button></div>
+    </form>
+  </div>
+  {% if ctx.au_moins('admin') and not u.secours %}
+  <form hx-post="/admin/utilisateurs/{{ u.id }}/supprimer" hx-confirm="Supprimer le compte {{ u.login }} ?"><button class="danger">Supprimer le compte</button></form>{% endif %}
+</div>
+</div>
+{% endblock %}

@@ -1,0 +1,23 @@
+<article class="carte {{ c.etat }}" id="salle-{{ c.salle.id }}">
+  <h3>{{ c.salle.nom }}</h3>
+  <div class="etab">{{ c.salle.etablissement.nom }}</div>
+  <div class="etat" role="status">{{ c.texte }}</div>
+  {% if c.prochain and c.etat in ('actif','demarrage') %}<div class="aide">Prochain créneau : {{ c.prochain[0]|h }} – {{ c.prochain[1]|h }}</div>{% endif %}
+  <div class="actions">
+  {% if c.etat in ('actif','demarrage') %}
+    <button class="off btn-grand" hx-post="/salles/{{ c.salle.id }}/eteindre" hx-target="#salle-{{ c.salle.id }}" hx-swap="outerHTML" {% if c.etat == 'demarrage' %}title="La borne démarre ; vous pouvez déjà l'éteindre"{% endif %}>Éteindre</button>
+  {% elif c.etat == 'eteint' or c.etat == 'planifie' %}
+    <button class="on btn-grand" hx-get="/salles/{{ c.salle.id }}/allumer" hx-target="#modale-contenu">Allumer</button>
+  {% elif c.etat == 'injoignable' %}
+    <button class="sec btn-grand" disabled>Équipement injoignable</button>
+  {% elif c.etat == 'hors_plage' %}
+    <button class="off btn-grand" hx-post="/salles/{{ c.salle.id }}/eteindre" hx-target="#salle-{{ c.salle.id }}" hx-swap="outerHTML">Annuler la demande</button>
+  {% endif %}
+  {% if c.peut_planifier and c.etat != 'sans_borne' %}
+    <button class="sec" hx-get="/salles/{{ c.salle.id }}/planifier" hx-target="#modale-contenu" title="Planifier un créneau">Planifier</button>
+  {% endif %}
+  {% if c.etat == 'planifie' and c.activite_ids|length == 0 %}
+    <a class="btn sec" href="/creneaux?salle={{ c.salle.id }}">Créneaux</a>
+  {% endif %}
+  </div>
+</article>

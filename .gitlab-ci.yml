@@ -1,0 +1,33 @@
+# Tests sur une base PostgreSQL de service, puis image versionnée dans le registre GitLab.
+stages: [test, image]
+
+variables:
+  POSTGRES_USER: quiethive
+  POSTGRES_PASSWORD: quiethive
+  POSTGRES_DB: postgres
+  QH_TEST_ADMIN_URL: postgresql://quiethive:quiethive@postgres:5432/postgres
+
+tests:
+  stage: test
+  image: python:3.13-slim
+  services: [postgres:17-alpine]
+  script:
+    - pip install --quiet -e ".[test]"
+    - python -m pytest -q
+  # Les tests de drivers (tests/test_drivers.py) sont ignorés ici : ils demandent le labo simulé,
+  # lancé avec compose.sim.yml (voir docs/developpement.md).
+
+image:
+  stage: image
+  image: docker:27
+  services: [docker:27-dind]
+  rules:
+    - if: $CI_COMMIT_TAG
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  script:
+    - docker login -u "$CI_REGISTRY_USER" -p "$CI_REGISTRY_PASSWORD" "$CI_REGISTRY"
+    - TAG=${CI_COMMIT_TAG:-$CI_COMMIT_SHORT_SHA}
+    - docker build -t "$CI_REGISTRY_IMAGE:$TAG" .
+    - docker build -t "$CI_REGISTRY_IMAGE/labsim:$TAG" labsim
+    - docker push "$CI_REGISTRY_IMAGE:$TAG"
+    - docker push "$CI_REGISTRY_IMAGE/labsim:$TAG"

@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block titre %}Mon compte{% endblock %}
+{% block contenu %}
+<h1>Mon compte</h1>
+<div class="grille2">
+<div class="panneau">
+  <h2>Identité</h2>
+  <p><strong>{{ user.nom or user.login }}</strong> — {{ ROLE_LABEL[user.role] }}{% if user.etablissement %}, {{ user.etablissement.nom }}{% endif %}</p>
+  <p class="aide">Connexion via {{ user.provider.nom }} · identifiant {{ user.login }}</p>
+  {% if user.provider.type == 'local' %}
+  <h2>Mot de passe</h2>
+  <form method="post" action="/compte/mot-de-passe">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>Mot de passe actuel</label><input type="password" name="actuel" autocomplete="current-password" required>
+    <label>Nouveau mot de passe</label><input type="password" name="nouveau" autocomplete="new-password" required minlength="12">
+    <label>Confirmation</label><input type="password" name="confirmation" autocomplete="new-password" required>
+    <p class="aide">12 caractères minimum, avec au moins 3 types parmi minuscules, majuscules, chiffres, symboles.</p>
+    <button>Changer le mot de passe</button>
+  </form>
+  {% endif %}
+</div>
+<div class="panneau">
+  <h2>Double authentification</h2>
+  {% if user.provider.type == 'oidc' %}<p class="aide">Gérée par votre fournisseur d'identité.</p>
+  {% elif user.totp_actif %}
+    <p class="ok-txt">Activée.</p>
+    <form method="post" action="/compte/totp/desactiver"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="danger">Désactiver</button></form>
+  {% else %}
+    <p>Non activée. <a class="btn" href="/connexion/totp/activer">Activer</a></p>
+  {% endif %}
+  <h2>Mes jetons d'API</h2>
+  <p class="aide">Un jeton n'a jamais plus de droits que vous. Documentation : <a href="/api/docs">/api/docs</a>.</p>
+  {% if nouveau %}<div class="flash">Copiez ce jeton maintenant, il ne sera plus affiché :<br><span class="mono" id="jeton">{{ nouveau }}</span> <button class="sec petit" data-copier="jeton">Copier</button></div>{% endif %}
+  {% for j in jetons %}
+    <p>{{ j.nom }} <span class="mono">qh_{{ j.prefixe }}_…</span> {% for p in j.portees %}<span class="tag">{{ p }}</span> {% endfor %}
+    {% if j.revoque_at %}<span class="tag err">révoqué</span>{% else %}
+    <form style="display:inline" method="post" action="/compte/jetons/{{ j.id }}/revoquer"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="danger petit">Révoquer</button></form>{% endif %}</p>
+  {% endfor %}
+  <form method="post" action="/compte/jetons">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <div class="ligne"><div><label>Nom</label><input type="text" name="nom" required></div><div><label>Expire le</label><input type="date" name="expire_le"></div></div>
+    <label class="check"><input type="checkbox" name="portees" value="lecture" checked> lecture</label>
+    <label class="check"><input type="checkbox" name="portees" value="pilotage"> pilotage</label>
+    {% if user.role == 'admin' %}<label class="check"><input type="checkbox" name="portees" value="admin"> admin</label>{% endif %}
+    <button>Créer un jeton</button>
+  </form>
+</div>
+</div>
+{% endblock %}

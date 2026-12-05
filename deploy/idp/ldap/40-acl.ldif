@@ -1,0 +1,5 @@
+# Le compte de recherche de QuietHive lit l'annuaire, sauf les mots de passe (règle {1} de l'image, qui reste avant celle-ci).
+dn: olcDatabase={1}mdb,cn=config
+changetype: modify
+add: olcAccess
+olcAccess: {2}to * by dn.exact="cn=quiethive,ou=services,{{ LDAP_BASE_DN }}" read by * break

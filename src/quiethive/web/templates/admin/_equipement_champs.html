@@ -1,0 +1,34 @@
+{# Champs communs création / modification d'un équipement #}
+{% set m = e.methode if e else methode %}
+<input type="hidden" name="methode" value="{{ m }}">
+<div class="ligne">
+  <div><label>Nom</label><input type="text" name="nom" value="{{ e.nom if e else '' }}" required></div>
+  <div><label>Adresse IP de management</label><input type="text" class="mono" name="ip" value="{{ e.ip if e else '' }}" required></div>
+  <div class="serre" style="min-width:120px"><label>Opérations simultanées</label><input type="number" name="max_ops" min="1" max="8" value="{{ e.max_ops if e else 2 }}"></div>
+</div>
+{% set p = e.params if e else {} %}
+{% if m == 'snmp' %}
+  <input type="hidden" name="driver" value="snmp_rfc3621">
+  <div class="ligne">
+    <div><label>Version</label><select name="param_version"><option value="v3" {{ 'selected' if p.version != 'v2c' }}>SNMPv3 authPriv (recommandé)</option><option value="v2c" {{ 'selected' if p.version == 'v2c' }}>SNMPv2c (déconseillé)</option></select></div>
+    <div><label>Port UDP</label><input type="number" name="param_port_udp" value="{{ p.port_udp or 161 }}"></div>
+    <div><label>Groupe PSE par défaut</label><input type="number" name="param_groupe" value="{{ p.groupe or 1 }}"></div>
+    <div><label>Délai (s)</label><input type="number" step="0.5" name="param_timeout_s" value="{{ p.timeout_s or 2 }}"></div>
+  </div>
+  <p class="aide">Écrit pethPsePortAdminEnable (RFC 3621). Le support en écriture varie selon le constructeur et le firmware : testez chaque modèle.</p>
+{% elif m == 'ssh' %}
+  <input type="hidden" name="driver" value="ssh_profil">
+  <div class="ligne">
+    <div><label>Profil constructeur</label><select name="profil_id" required>{% for pr in profils %}<option value="{{ pr.id }}" {{ 'selected' if e and e.profil_id == pr.id }}>{{ pr.nom }}{{ ' (plateforme)' if not pr.tenant_id }}</option>{% endfor %}</select></div>
+    <div><label>Type Netmiko (confirmé)</label><select name="netmiko_type"><option value="">— celui du profil —</option>{% for t in netmiko_types %}<option {{ 'selected' if e and e.netmiko_type == t }}>{{ t }}</option>{% endfor %}</select></div>
+    <div class="serre" style="min-width:100px"><label>Port TCP</label><input type="number" name="param_port_tcp" value="{{ p.port_tcp or 22 }}"></div>
+    <div class="serre" style="min-width:100px"><label>Délai (s)</label><input type="number" name="param_timeout_s" value="{{ p.timeout_s or 15 }}"></div>
+  </div>
+  <p class="aide">Après l'enregistrement, « Détecter » propose un type Netmiko (SSHDetect) que vous confirmez ou corrigez.</p>
+{% else %}
+  <div class="ligne">
+    <div><label>Driver</label><select name="driver">{% for d in drivers if d.methode == 'api' %}<option value="{{ d.name }}" {{ 'selected' if e and e.driver == d.name }}>{{ d.label }}</option>{% endfor %}</select></div>
+    <div><label>URL de l'API (vide = https://IP)</label><input type="url" name="param_url" value="{{ p.url or '' }}"></div>
+    <label class="check serre"><input type="checkbox" name="param_verifier_tls" {{ 'checked' if p.verifier_tls }}> Vérifier le certificat</label>
+  </div>
+{% endif %}

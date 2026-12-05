@@ -1,0 +1,150 @@
+"""Écrans de l'admin plateforme (RECIA)."""
+from __future__ import annotations
+
+import datetime as dt
+import uuid
+
+from fastapi import APIRouter, Request
+from pydantic import ValidationError
+from sqlalchemy import select
+
+from ... import db as dbm
+from ...drivers import profil as profilm
+from ...models import ProfilConstructeur, Tenant
+from ...services import plateforme as svc
+from ...services import schemas as sc
+from ...services import stats
+from ...services.ctx import ServiceError
+from ...services.temps import local
+from ..common import PlatformDep, flash, form_dict, redirect, render, save_session, web_session
+
+router = APIRouter(prefix="/plateforme")
+
+
+@router.get("")
+async def accueil(request: Request, pu=PlatformDep):
+    ts = await svc.tenants()
+    resumes = {t.id: await svc.resume_tenant(t) for t in ts}
+    return await render(request, "plateforme/accueil.html", tenants=ts, resumes=resumes, nouveau=None)
+
+
+@router.post("/tenants")
+async def creer_tenant(request: Request, pu=PlatformDep):
+    f = await form_dict(request)
+    try:
+        t, pw = await svc.creer_tenant(sc.TenantIn(slug=f.get("slug", ""), nom=f.get("nom", ""),
+                                                   admin_login=f.get("admin_login") or "admin",
+                                                   admin_email=f.get("admin_email", "")), f"plateforme:{pu.login}")
+    except (ServiceError, ValidationError) as e:
+        await flash(request, getattr(e, "message", None) or str(e), "err")
+        return redirect("/plateforme", request)
+    ts = await svc.tenants()
+    resumes = {x.id: await svc.resume_tenant(x) for x in ts}
+    return await render(request, "plateforme/accueil.html", tenants=ts, resumes=resumes,
+                        nouveau={"tenant": t, "login": f.get("admin_login") or "admin", "mot_de_passe": pw})
+
+
+@router.post("/tenants/{tid}")
+async def modifier_tenant(request: Request, tid: uuid.UUID, pu=PlatformDep):
+    f = await form_dict(request)
+    await svc.modifier_tenant(tid, f.get("nom") or None, f.get("actif") == "on", f"plateforme:{pu.login}")
+    await flash(request, "Collectivité enregistrée.")
+    return redirect("/plateforme", request)
+
+
+@router.post("/tenants/{tid}/entrer")
+async def entrer(request: Request, tid: uuid.UUID, pu=PlatformDep):
+    """Accède aux données d'un tenant : l'accès est journalisé et visible par la collectivité."""
+    ws = await web_session(request)
+    ws.data = {**(ws.data or {}), "tenant_id": str(tid)}
+    await save_session(ws)
+    await svc.journaliser_acces(tid, pu, "entrée dans le tenant depuis la console plateforme")
+    return redirect("/admin", request)
+
+
+@router.post("/sortir")
+async def sortir(request: Request, pu=PlatformDep):
+    ws = await web_session(request)
+    ws.data = {k: v for k, v in (ws.data or {}).items() if k != "tenant_id"}
+    await save_session(ws)
+    return redirect("/plateforme", request)
+
+
+@router.get("/profils")
+async def profils(request: Request, pu=PlatformDep):
+    async with dbm.session(platform=True) as s:
+        ps = list((await s.scalars(select(ProfilConstructeur).where(ProfilConstructeur.tenant_id.is_(None))
+                                   .order_by(ProfilConstructeur.nom))).all())
+    return await render(request, "plateforme/profils.html", profils=ps)
+
+
+@router.post("/profils/installer")
+async def installer(request: Request, pu=PlatformDep):
+    n = await svc.installer_profils()
+    await flash(request, f"{n} profil(s) fourni(s) installé(s).")
+    return redirect("/plateforme/profils", request)
+
+
+@router.get("/profils/{pid}")
+async def profil(request: Request, pid: str, pu=PlatformDep):
+    data = {}
+    if pid != "nouveau":
+        async with dbm.session(platform=True) as s:
+            p = await s.get(ProfilConstructeur, uuid.UUID(pid))
+            data = p.data if p else {}
+    return await render(request, "plateforme/profil.html", pid=pid, yaml=profilm.to_yaml(data) if data else "",
+                        erreurs=[])
+
+
+@router.post("/profils/{pid}")
+async def enregistrer_profil(request: Request, pid: str, pu=PlatformDep):
+    f = await form_dict(request)
+    try:
+        p = profilm.from_yaml(f.get("yaml", ""))
+    except (ValidationError, ValueError) as e:
+        errs = profilm.erreurs(e) if isinstance(e, ValidationError) else [str(e)]
+        return await render(request, "plateforme/profil.html", pid=pid, yaml=f.get("yaml", ""), erreurs=errs)
+    async with dbm.session(platform=True) as s:
+        if pid == "nouveau":
+            obj = ProfilConstructeur(tenant_id=None, nom=p.nom, data=p.model_dump(exclude_none=True))
+            s.add(obj)
+        else:
+            obj = await s.get(ProfilConstructeur, uuid.UUID(pid))
+            obj.nom, obj.data = p.nom, p.model_dump(exclude_none=True)
+        await s.commit()
+    await flash(request, f"Profil partagé « {p.nom} » enregistré.")
+    return redirect("/plateforme/profils", request)
+
+
+@router.get("/stats")
+async def page_stats(request: Request, pu=PlatformDep, du: str = "", au: str = ""):
+    fin = dt.date.fromisoformat(au) if au else local(dt.datetime.now(dt.UTC)).date()
+    debut = dt.date.fromisoformat(du) if du else fin - dt.timedelta(days=29)
+    lignes, total = [], {"heures": 0.0, "hors": 0.0, "kwh": 0.0, "bornes": 0}
+    for t in await svc.tenants():
+        async with dbm.session(t.id) as s:
+            ind = await stats.indicateurs(s, t, debut, fin)
+        d = ind.as_dict()
+        lignes.append((t, d))
+        total["heures"] += d["heures_emission"]
+        total["hors"] += d["heures_hors_plage"]
+        total["kwh"] += d["energie_evitee_kwh"]
+        total["bornes"] += d["bornes"]
+    return await render(request, "plateforme/stats.html", lignes=lignes, total=total, du=debut, au=fin)
+
+
+@router.get("/admins")
+async def admins(request: Request, pu=PlatformDep):
+    return await render(request, "plateforme/admins.html", admins=await svc.platform_users(), nouveau=None)
+
+
+@router.post("/admins")
+async def creer_admin(request: Request, pu=PlatformDep):
+    f = await form_dict(request)
+    try:
+        u, pw = await svc.creer_platform_user(f.get("login", ""), None, f.get("nom", ""), f.get("email", ""))
+    except ServiceError as e:
+        await flash(request, e.message, "err")
+        return redirect("/plateforme/admins", request)
+    return await render(request, "plateforme/admins.html", admins=await svc.platform_users(),
+                        nouveau={"login": u.login, "mot_de_passe": pw})

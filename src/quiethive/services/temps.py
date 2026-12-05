@@ -1,0 +1,114 @@
+"""Calculs de temps : plages autorisées, fermetures, occurrences des créneaux."""
+from __future__ import annotations
+
+import datetime as dt
+from dataclasses import dataclass
+from typing import Iterable
+
+from ..config import settings
+from ..models import Creneau, Fermeture, PlageAutorisee
+
+JOURS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
+JOURS_COURTS = ["lun", "mar", "mer", "jeu", "ven", "sam", "dim"]
+
+
+def tz():
+    return settings().tz
+
+
+def local(t: dt.datetime) -> dt.datetime:
+    return t.astimezone(tz())
+
+
+def to_utc(d: dt.date, t: dt.time) -> dt.datetime:
+    return dt.datetime.combine(d, t, tzinfo=tz()).astimezone(dt.UTC)
+
+
+@dataclass
+class Calendrier:
+    """Plages et fermetures d'un établissement (ou de tout le tenant pour les fermetures)."""
+    plages: list[PlageAutorisee]
+    fermetures: list[Fermeture]
+
+    def ferme(self, jour: dt.date) -> Fermeture | None:
+        return next((f for f in self.fermetures if f.debut <= jour <= f.fin), None)
+
+    def fenetres(self, jour: dt.date) -> list[tuple[dt.datetime, dt.datetime]]:
+        """Fenêtres autorisées (UTC) d'un jour local, fusionnées."""
+        if self.ferme(jour):
+            return []
+        wd = jour.weekday()
+        iv = sorted((to_utc(jour, p.debut), to_utc(jour, p.fin)) for p in self.plages if wd in p.jours and p.fin > p.debut)
+        out: list[list[dt.datetime]] = []
+        for a, b in iv:
+            if out and a <= out[-1][1]:
+                out[-1][1] = max(out[-1][1], b)
+            else:
+                out.append([a, b])
+        return [(a, b) for a, b in out]
+
+    def autorise(self, t: dt.datetime) -> bool:
+        return self.fenetre(t) is not None
+
+    def fenetre(self, t: dt.datetime) -> tuple[dt.datetime, dt.datetime] | None:
+        for a, b in self.fenetres(local(t).date()):
+            if a <= t < b:
+                return a, b
+        return None
+
+    def contient(self, debut: dt.datetime, fin: dt.datetime) -> bool:
+        """Vrai si [debut, fin] tient dans une seule fenêtre autorisée."""
+        w = self.fenetre(debut)
+        return w is not None and fin <= w[1]
+
+    def secondes_hors_plage(self, a: dt.datetime, b: dt.datetime) -> int:
+        """Durée de [a, b] hors des fenêtres autorisées."""
+        total = (b - a).total_seconds()
+        dedans = 0.0
+        d = local(a).date()
+        while d <= local(b).date():
+            for wa, wb in self.fenetres(d):
+                lo, hi = max(a, wa), min(b, wb)
+                if hi > lo:
+                    dedans += (hi - lo).total_seconds()
+            d += dt.timedelta(days=1)
+        return int(max(0.0, total - dedans))
+
+
+def occurrences(c: Creneau, start: dt.datetime, end: dt.datetime) -> list[tuple[dt.datetime, dt.datetime]]:
+    """Occurrences d'un créneau qui recoupent [start, end), heure locale conservée (changements d'heure)."""
+    d0 = local(c.debut)
+    duree = c.fin - c.debut
+    if not c.hebdo:
+        return [(c.debut, c.fin)] if c.debut < end and c.fin > start and d0.date() not in (c.exceptions or []) else []
+    out = []
+    first = local(start - duree).date()
+    # aligner sur le jour de semaine du créneau
+    delta = (d0.date().weekday() - first.weekday()) % 7
+    jour = max(first + dt.timedelta(days=delta), d0.date())
+    if jour < d0.date():
+        jour = d0.date()
+    limite = c.jusqu_au or (local(end).date() + dt.timedelta(days=1))
+    while jour <= limite:
+        a = to_utc(jour, d0.time().replace(tzinfo=None))
+        b = a + duree
+        if a >= end:
+            break
+        if b > start and jour not in (c.exceptions or []):
+            out.append((a, b))
+        jour += dt.timedelta(days=7)
+    return out
+
+
+def chevauchent(a: Iterable[tuple[dt.datetime, dt.datetime]], b: Iterable[tuple[dt.datetime, dt.datetime]]) -> bool:
+    bl = list(b)
+    return any(x0 < y1 and y0 < x1 for x0, x1 in a for y0, y1 in bl)
+
+
+def fmt_h(t: dt.datetime) -> str:
+    lt = local(t)
+    return f"{lt.hour} h {lt.minute:02d}" if lt.minute else f"{lt.hour} h"
+
+
+def fmt_plage(a: dt.datetime, b: dt.datetime) -> str:
+    return f"{fmt_h(a)} – {fmt_h(b)}"

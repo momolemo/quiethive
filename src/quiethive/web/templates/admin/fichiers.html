@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block titre %}Import / export{% endblock %}
+{% block contenu %}
+<h1>Réglages</h1>{% include "admin/_reglages_nav.html" %}
+<div class="grille2">
+<div class="panneau">
+  <h2>Exporter</h2>
+  <p class="aide">Même format en export et en import : exportez, modifiez dans un tableur, réimportez.</p>
+  {% for t in colonnes %}<p><strong>{{ t }}</strong> : <a href="/admin/fichiers/{{ t }}.csv">CSV</a> · <a href="/admin/fichiers/{{ t }}.xlsx">XLSX</a><br><span class="aide mono">{{ colonnes[t]|join(' ; ') }}</span></p>{% endfor %}
+  <p class="aide">Le fichier des switchs ne contient aucun secret.</p>
+</div>
+<div class="panneau">
+  <h2>Importer</h2>
+  <form method="post" action="/admin/fichiers" enctype="multipart/form-data">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>Type</label><select name="type">{% for t in colonnes %}<option {{ 'selected' if type_ == t }}>{{ t }}</option>{% endfor %}</select>
+    <label>Fichier CSV ou XLSX</label><input type="file" name="fichier" accept=".csv,.xlsx" required>
+    <p><button>Simuler l'import</button></p>
+  </form>
+  <p class="aide">L'import tourne d'abord en simulation : rien n'est écrit avant confirmation. Une ligne absente du fichier n'est pas supprimée : utilisez la colonne <span class="mono">action</span> = <span class="mono">supprimer</span>.</p>
+</div>
+</div>
+{% if rapport %}
+<div class="panneau">
+  <h2>{{ 'Simulation' if rapport.simulation else 'Import effectué' }} — {{ rapport.type }}</h2>
+  <p>{% for s, n in rapport.as_dict().resume.items() %}<span class="tag {{ 'err' if s == 'erreur' and n else 'ok' if n else '' }}">{{ s }} : {{ n }}</span> {% endfor %}</p>
+  <table class="t"><tr><th>Ligne</th><th>Résultat</th><th>Détail</th></tr>
+  {% for l in rapport.lignes %}<tr><td>{{ l.numero }}</td><td><span class="tag {{ 'err' if l.statut == 'erreur' else 'ok' if l.statut in ('ajout','modification') else '' }}">{{ l.statut }}</span></td><td>{{ l.message }}</td></tr>{% endfor %}
+  </table>
+  {% if rapport.simulation and contenu_b64 %}
+  <form method="post" action="/admin/fichiers/confirmer" style="margin-top:.8rem">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="type" value="{{ type_ }}"><input type="hidden" name="nom_fichier" value="{{ nom_fichier }}"><input type="hidden" name="contenu_b64" value="{{ contenu_b64 }}">
+    <button>Confirmer l'import{% if rapport.compte('erreur') %} (les lignes en erreur seront ignorées){% endif %}</button>
+  </form>{% endif %}
+</div>
+{% endif %}
+{% endblock %}

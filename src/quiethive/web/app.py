@@ -1,0 +1,116 @@
+"""Application web : interface HTMX + API REST, mêmes services."""
+from __future__ import annotations
+
+import logging
+from pathlib import Path
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
+from sqlalchemy import text
+
+from .. import __version__
+from .. import db as dbm
+from ..config import settings
+from ..secrets import vault
+from ..services.ctx import ServiceError
+from .common import NonConnecte, Redirect, is_htmx, render, toast
+
+log = logging.getLogger("quiethive.web")
+
+
+def create_app() -> FastAPI:
+    app = FastAPI(
+        title="QuietHive", version=__version__,
+        description="Pilotage du Wi-Fi des écoles (loi Abeille). Toute action de l'interface est disponible ici.",
+        docs_url="/api/docs", redoc_url=None, openapi_url="/api/v1/openapi.json",
+    )
+    from .api import v1
+    from .ui import admin, auth, enseignant, plateforme
+
+    app.include_router(auth.router)
+    app.include_router(enseignant.router)
+    app.include_router(admin.router)
+    app.include_router(plateforme.router)
+    app.include_router(v1.router)
+    app.mount("/static", StaticFiles(directory=str(Path(__file__).parent / "static")), name="static")
+
+    @app.middleware("http")
+    async def entetes(request: Request, call_next):
+        resp = await call_next(request)
+        h = resp.headers
+        h.setdefault("X-Content-Type-Options", "nosniff")
+        h.setdefault("X-Frame-Options", "DENY")
+        h.setdefault("Referrer-Policy", "same-origin")
+        if not request.url.path.startswith("/api/docs"):
+            h.setdefault("Content-Security-Policy",
+                         "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; "
+                         "script-src 'self'; frame-ancestors 'none'; form-action 'self' https: http:")
+        if request.url.path.startswith(("/admin", "/plateforme", "/compte", "/api")):
+            h.setdefault("Cache-Control", "no-store")
+        return resp
+
+    def api(request: Request) -> bool:
+        return request.url.path.startswith("/api/")
+
+    @app.exception_handler(NonConnecte)
+    async def _nc(request: Request, exc: NonConnecte):
+        if api(request):
+            return JSONResponse({"detail": "non authentifié"}, 401)
+        if is_htmx(request):
+            return HTMLResponse("", 204, headers={"HX-Redirect": "/connexion"})
+        return RedirectResponse("/connexion", 303)
+
+    @app.exception_handler(Redirect)
+    async def _redir(request: Request, exc: Redirect):
+        return RedirectResponse(exc.url, 303)
+
+    @app.exception_handler(ServiceError)
+    async def _svc(request: Request, exc: ServiceError):
+        if api(request):
+            return JSONResponse({"detail": exc.message, "champ": exc.champ}, exc.status)
+        if is_htmx(request):
+            return toast(exc.message)
+        return await render(request, "erreur.html", status=exc.status, message=exc.message)
+
+    @app.exception_handler(RequestValidationError)
+    async def _val(request: Request, exc: RequestValidationError):
+        if api(request):
+            return JSONResponse({"detail": exc.errors()}, 422)
+        msg = "; ".join(f"{'.'.join(str(x) for x in e['loc'][1:])} : {e['msg']}" for e in exc.errors())
+        if is_htmx(request):
+            return toast(f"Saisie invalide : {msg}")
+        return await render(request, "erreur.html", status=422, message=f"Saisie invalide : {msg}")
+
+    @app.exception_handler(HTTPException)
+    async def _http(request: Request, exc: HTTPException):
+        if api(request) or exc.status_code == 401:
+            return JSONResponse({"detail": exc.detail}, exc.status_code, headers=exc.headers)
+        if is_htmx(request):
+            return toast(str(exc.detail))
+        return await render(request, "erreur.html", status=exc.status_code, message=str(exc.detail))
+
+    @app.get("/sante", include_in_schema=False)
+    async def sante():
+        ok_db = True
+        try:
+            async with dbm.session() as s:
+                await s.execute(text("SELECT 1"))
+        except Exception:
+            ok_db = False
+        ok_bao = await vault().health()
+        code = 200 if ok_db else 503
+        return JSONResponse({"base": ok_db, "coffre": ok_bao, "version": __version__}, code)
+
+    return app
+
+
+def main() -> None:
+    import uvicorn
+    cfg = settings()
+    logging.basicConfig(level=cfg.qh_log_level, format="%(asctime)s %(name)s %(levelname)s %(message)s")
+    for bruyant in ("httpx", "httpcore", "paramiko", "netmiko", "asyncio"):
+        logging.getLogger(bruyant).setLevel(logging.WARNING)
+    uvicorn.run("quiethive.web.app:create_app", factory=True, host="0.0.0.0", port=8000, proxy_headers=True,
+                forwarded_allow_ips="*", access_log=False)

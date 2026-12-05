@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block titre %}Profils partagés{% endblock %}
+{% block contenu %}
+<div class="entete"><h1>Profils constructeurs partagés</h1>
+<div><a class="btn" href="/plateforme/profils/nouveau">Nouveau (YAML)</a>
+<form style="display:inline" method="post" action="/plateforme/profils/installer"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="sec">Réinstaller les profils fournis</button></form></div></div>
+<p class="aide">Visibles par toutes les collectivités, en lecture ; elles les dupliquent pour les adapter.</p>
+<table class="t"><tr><th>Profil</th><th>Type Netmiko</th><th>Modèles</th><th>Mis à jour</th></tr>
+{% for p in profils %}<tr><td><a href="/plateforme/profils/{{ p.id }}">{{ p.nom }}</a></td><td class="mono">{{ p.data.netmiko_type }}</td><td>{{ (p.data.modeles or [])|join(', ') }}</td><td>{{ p.updated_at|dt('%d/%m/%Y') if p.updated_at }}</td></tr>
+{% else %}<tr><td colspan="4" class="aide">Aucun profil.</td></tr>{% endfor %}
+</table>
+{% endblock %}

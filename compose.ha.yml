@@ -1,0 +1,36 @@
+# Haute disponibilité : web et worker seulement, sur chaque nœud (N ≥ 2).
+# PostgreSQL et OpenBao sont externes et redondés (Patroni, Raft 3 nœuds…) ; un répartiteur de charge devant le web.
+# docker compose -f compose.ha.yml up -d
+name: quiethive
+x-env: &env
+  APP_DATABASE_URL: ${APP_DATABASE_URL:?URL du rôle applicatif}
+  BAO_ADDR: ${BAO_ADDR:?adresse OpenBao}
+  BAO_CACERT: ${BAO_CACERT:-}
+  BAO_ROLE_ID_FILE: /run/bao/role_id
+  BAO_SECRET_ID_FILE: /run/bao/secret_id
+  QH_SECRET_KEY: ${QH_SECRET_KEY:?clé partagée par tous les nœuds}
+  QH_PUBLIC_URL: ${QH_PUBLIC_URL:?}
+  QH_BASE_DOMAIN: ${QH_BASE_DOMAIN:-}
+  QH_TZ: ${QH_TZ:-Europe/Paris}
+  SMTP_HOST: ${SMTP_HOST:-}
+  SMTP_FROM: ${SMTP_FROM:-quiethive@localhost}
+
+services:
+  web:
+    image: ${QH_IMAGE:-quiethive:1.0.0}
+    restart: unless-stopped
+    command: ["web"]
+    environment: *env
+    ports: ["8000:8000"]
+    volumes: ["${BAO_WEB_DIR:-/etc/quiethive/bao-web}:/run/bao:ro"]
+  worker:
+    image: ${QH_IMAGE:-quiethive:1.0.0}
+    restart: unless-stopped
+    command: ["worker"]
+    environment: *env
+    ports: ["9100:9100"]
+    volumes: ["${BAO_WORKER_DIR:-/etc/quiethive/bao-worker}:/run/bao:ro"]
+# Migrations : une seule fois par mise à jour, depuis un nœud :
+#   docker compose -f compose.ha.yml run --rm -e DATABASE_URL=… web migrate
+# Les workers se répartissent les switchs par baux (SELECT … FOR UPDATE SKIP LOCKED) ; la tâche de nuit
+# prend un verrou consultatif : aucune coordination supplémentaire n'est nécessaire.

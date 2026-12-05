@@ -1,0 +1,65 @@
+"""Configuration : uniquement des variables d'environnement."""
+from __future__ import annotations
+
+from functools import lru_cache
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_prefix="", extra="ignore", env_file=None)
+
+    # Base : rôle propriétaire (migrations) et rôle applicatif soumis à la RLS
+    database_url: str = "postgresql+psycopg://quiethive:quiethive@localhost:5432/quiethive"
+    app_database_url: str = "postgresql+psycopg://quiethive_app:quiethive_app@localhost:5432/quiethive"
+
+    # OpenBao
+    bao_addr: str = "http://localhost:8200"
+    bao_role_id_file: str = ""
+    bao_secret_id_file: str = ""
+    bao_role_id: str = ""
+    bao_secret_id: str = ""
+    bao_kv_mount: str = "kv"
+    bao_transit_mount: str = "transit"
+    bao_cacert: str = ""
+    bao_fake: bool = False          # tests uniquement : coffre en mémoire
+
+    # Web
+    qh_secret_key: str = "dev-insecure-change-me"
+    qh_base_domain: str = ""        # ex. quiethive.example.org → <tenant>.quiethive.example.org
+    qh_public_url: str = "http://localhost:8000"
+    qh_cookie_secure: bool = True
+    qh_session_idle_min: int = 30
+    qh_tz: str = "Europe/Paris"
+    qh_log_level: str = "INFO"
+    qh_rate_limit_per_min: int = 120
+
+    # Worker
+    qh_worker_id: str = ""
+    qh_loop_seconds: int = 60
+    qh_lease_seconds: int = 150
+    qh_measure_minutes: int = 5
+    qh_metrics_port: int = 9100
+    qh_max_workers_threads: int = 16
+
+    # Alertes par courriel
+    smtp_host: str = ""
+    smtp_port: int = 25
+    smtp_from: str = "quiethive@localhost"
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_starttls: bool = False
+
+    def read_file(self, path: str) -> str:
+        return Path(path).read_text().strip() if path else ""
+
+    @property
+    def tz(self) -> ZoneInfo:
+        return ZoneInfo(self.qh_tz)
+
+
+@lru_cache
+def settings() -> Settings:
+    return Settings()

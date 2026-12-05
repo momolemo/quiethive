@@ -1,0 +1,44 @@
+{# Tâche exécutée par le worker : rafraîchie tant qu'elle n'est pas terminée #}
+<div id="tache-{{ cible }}" {% if t.statut in ('attente','encours') %}hx-get="/admin/taches/{{ t.id }}?cible={{ cible }}&equipement_id={{ equipement_id or '' }}" hx-trigger="load delay:1s" hx-swap="outerHTML"{% endif %}>
+{% if t.statut in ('attente','encours') %}
+  <p><span class="spin"></span> {% if t.type == 'detecter' %}Détection en cours (jusqu'à 3 minutes : SSHDetect essaie plusieurs commandes)…{% else %}Opération en cours sur l'équipement…{% endif %}</p>
+{% elif t.statut == 'erreur' %}
+  <div class="flash err">Échec : {{ t.erreur }}</div>
+{% else %}
+  {% set r = t.resultat or {} %}
+  {% if t.type == 'detecter' %}
+    {% if r.netmiko_type %}
+    <form method="post" action="/admin/equipements/{{ equipement_id }}/type">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <p>Type proposé : <strong class="mono">{{ r.netmiko_type }}</strong>. Confirmez ou corrigez :</p>
+      <div class="ligne"><input type="text" name="netmiko_type" value="{{ r.netmiko_type }}"><button class="serre">Confirmer</button></div>
+    </form>
+    {% else %}<div class="flash err">Aucun type reconnu : choisissez-le dans la liste.</div>{% endif %}
+  {% elif t.type == 'tester_profil' %}
+    <p>Commande : <span class="mono">{{ r.commande }}</span></p>
+    {% for e in r.etapes or [] %}<p class="aide">Configuration :</p><pre class="sortie">{{ e.sortie }}</pre>{% endfor %}
+    <div class="grille2">
+      <div><p class="aide">Sortie brute</p><pre class="sortie">{{ r.sortie }}</pre></div>
+      <div><p class="aide">État extrait</p>
+        {% if r.erreur_expression %}<div class="flash err">{{ r.erreur_expression }}</div>
+        {% else %}<p class="kpi"><span class="v {{ 'ok-txt' if r.etat }}">{{ 'Allumé' if r.etat else 'Éteint' }}</span></p>{% endif %}
+        {% if r.puissance_w is not none %}<p>Puissance : {{ r.puissance_w }} W</p>{% endif %}
+      </div>
+    </div>
+  {% elif r.ports is defined %}
+    <p class="ok-txt">Connexion réussie : {{ r.ports|length }} ports PoE lus.</p>
+    <div class="ports">
+    {% for p in r.ports %}
+      <button type="button" class="port {{ 'on' if p.poe else 'off' }}" data-port="{{ p.port }}" data-cible="port">
+        <span class="n">{{ p.port }}</span> {{ 'PoE actif' if p.poe else 'PoE coupé' }}{% if p.statut %}<br>{{ {'delivering':'alimente','searching':'aucun appareil','disabled':'désactivé','fault':'défaut'}.get(p.statut, p.statut) }}{% endif %}{% if p.puissance_w is not none %}<br>{{ p.puissance_w }} W{% endif %}
+      </button>
+    {% endfor %}
+    </div>
+  {% elif r.aps is defined %}
+    <p class="ok-txt">Contrôleur joignable : {{ r.aps|length }} bornes.</p>
+    <table class="t"><tr><th>Référence</th><th>Nom</th><th>En ligne</th><th>Radio</th><th>Clients</th></tr>
+    {% for a in r.aps %}<tr><td class="mono"><a href="#" data-port="{{ a.ref }}" data-cible="ap_ref">{{ a.ref }}</a></td><td>{{ a.nom }}</td><td>{{ 'oui' if a.en_ligne else 'non' }}</td><td>{{ 'on' if a.radio else 'off' }}</td><td>{{ a.clients }}</td></tr>{% endfor %}
+    </table>
+  {% else %}<p class="ok-txt">Terminé.</p>{% endif %}
+{% endif %}
+</div>

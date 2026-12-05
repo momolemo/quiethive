@@ -1,0 +1,7 @@
+<div class="onglets">
+  <a class="btn {{ '' if path.startswith('/admin/parametres') else 'sec' }}" href="/admin/parametres">Paramètres</a>
+  <a class="btn {{ '' if path.startswith('/admin/fournisseurs') else 'sec' }}" href="/admin/fournisseurs">Authentification</a>
+  <a class="btn {{ '' if path.startswith('/admin/fichiers') else 'sec' }}" href="/admin/fichiers">Import / export</a>
+  <a class="btn {{ '' if path.startswith('/admin/jetons') else 'sec' }}" href="/admin/jetons">Jetons d'API</a>
+  <a class="btn {{ '' if path.startswith('/admin/alertes') else 'sec' }}" href="/admin/alertes">Alertes</a>
+</div>
