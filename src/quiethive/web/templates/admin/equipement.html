@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block titre %}{{ e.nom }}{% endblock %}
+{% block contenu %}
+<p><a href="/admin/equipements">← Équipements</a></p>
+<div class="entete"><h1>{{ e.nom }} <span class="tag {{ e.etat }}">{{ e.etat }}</span></h1>
+<div>
+  <button hx-post="/admin/equipements/{{ e.id }}/tester" hx-target="#resultat">Tester la connexion</button>
+  {% if e.methode == 'ssh' %}<button class="sec" hx-post="/admin/equipements/{{ e.id }}/detecter" hx-target="#detection">Détecter le type</button>{% endif %}
+</div></div>
+{% if e.derniere_erreur %}<div class="flash err">Dernière erreur : {{ e.derniere_erreur }}</div>{% endif %}
+<div id="detection">{% if detect and detect.statut in ('attente','encours') %}{% with t=detect, cible='detect', equipement_id=e.id %}{% include "partials/tache.html" %}{% endwith %}{% endif %}</div>
+<div id="resultat" class="panneau">
+  {% if derniere %}{% with t=derniere, cible='test' %}{% include "partials/tache.html" %}{% endwith %}
+  {% else %}<p class="aide">« Tester la connexion » lit l'état PoE de tous les ports (ou la liste des bornes d'un contrôleur).</p>{% endif %}
+</div>
+<div class="grille2">
+<form method="post" action="/admin/equipements/{{ e.id }}" class="panneau">
+  <h2>Paramètres</h2>
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% set methode = e.methode %}{% include "admin/_equipement_champs.html" %}
+  <p><button>Enregistrer</button></p>
+</form>
+<div>
+<form method="post" action="/admin/equipements/{{ e.id }}/secret" class="panneau">
+  <h2>Remplacer le secret</h2>
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <p class="aide">{% if e.secret_ref %}Secret enregistré le {{ e.secret_maj_at|dt }}.{% else %}<span class="tag err">aucun secret</span>{% endif %}</p>
+  {% set m = e.methode %}{% include "admin/_secret_champs.html" %}
+  <p><button>Remplacer</button></p>
+</form>
+<div class="panneau"><h2>Bornes raccordées</h2>
+{% for b in bornes %}<p><a href="/admin/bornes/{{ b.id }}">{{ b.libelle }}</a> · port <span class="mono">{{ b.port or b.ap_ref }}</span> <span class="tag {{ b.etat }}">{{ b.etat }}</span></p>{% else %}<p class="aide">Aucune.</p>{% endfor %}
+<form hx-post="/admin/equipements/{{ e.id }}/supprimer" hx-confirm="Supprimer cet équipement et son secret ?"><button class="danger">Supprimer l'équipement</button></form>
+</div>
+</div>
+</div>
+{% endblock %}

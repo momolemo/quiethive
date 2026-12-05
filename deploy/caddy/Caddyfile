@@ -1,0 +1,19 @@
+# Point d'entrée HTTPS. Certificat : autorité interne de Caddy par défaut (adresse IP),
+# Let's Encrypt automatiquement si QH_SITE est un nom de domaine public.
+{
+	admin off
+	# Accès par adresse IP : les navigateurs n'envoient pas de SNI, Caddy présente ce certificat par défaut.
+	default_sni {$QH_SITE:localhost}
+	servers {
+		trusted_proxies static private_ranges
+	}
+}
+
+{$QH_SITE:localhost} {
+	tls {$QH_TLS:internal}
+	encode zstd gzip
+	header Strict-Transport-Security "max-age=31536000"
+	@metrics path /metrics*
+	respond @metrics 404
+	reverse_proxy web:8000
+}

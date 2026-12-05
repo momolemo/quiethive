@@ -1,0 +1,63 @@
+# Topologie du laboratoire simulé : deux collectivités fictives.
+# Les identifiants ci-dessous sont des identifiants de test du labo, rien d'autre.
+defaults:
+  snmp_users:
+    - {user: quiethive, auth_proto: SHA, auth_key: "labsim-auth-2026", priv_proto: AES, priv_key: "labsim-priv-2026"}
+  ssh_users: {quiethive: "labsim-ssh-2026"}
+
+tenants:
+  - name: beaulieu          # Commune de Beaulieu-sur-Loire (fictive)
+    controllers:
+      - {name: wlc-beaulieu, ip: 10.99.12.50, token: "labsim-wlc-token-beaulieu"}
+    switches:
+      - name: SW-JAURES-1
+        ip: 10.99.12.2
+        kind: hp_procurve
+        model: "2930F-24G-PoE+"
+        ports: 24
+        aps:
+          - {name: AP-JAU-S01, port: 1}
+          - {name: AP-JAU-S02, port: 2}
+          - {name: AP-JAU-S03, port: 3}
+          - {name: AP-JAU-S04, port: 4}
+          - {name: AP-JAU-BCD, port: 5, clients_max: 12}
+      - name: SW-JAURES-2
+        ip: 10.99.12.3
+        kind: snmp
+        model: "PoE 24p (RFC 3621)"
+        ports: 24
+        aps:
+          - {name: AP-JAU-S05, port: 7}
+          - {name: AP-JAU-S06, port: 8}
+      - name: SW-FERRY
+        ip: 10.99.12.10
+        kind: cisco_ios
+        model: "C2960X-24PS"
+        ports: 24
+        enable_secret: "labsim-enable"
+        aps:
+          - {name: AP-FER-CP, port: 14, controller: wlc-beaulieu, id: ap-fer-cp}
+          - {name: AP-FER-CE1, port: 15, controller: wlc-beaulieu, id: ap-fer-ce1}
+          - {name: AP-FER-CE2, port: 16, controller: wlc-beaulieu, id: ap-fer-ce2}
+
+  - name: valdeloire        # Communauté de communes du Val (fictive)
+    switches:
+      - name: SW-MOULIN
+        ip: 10.99.45.2
+        kind: snmp
+        model: "PoE 8p (RFC 3621)"
+        ports: 8
+        aps:
+          - {name: AP-MOU-CLASSE1, port: 1}
+          - {name: AP-MOU-CLASSE2, port: 2}
+          - {name: AP-MOU-MATER, port: 3}
+      - name: SW-COLLEGE
+        ip: 10.99.45.20
+        kind: cisco_ios
+        model: "C9200-48P"
+        ports: 48
+        aps:
+          - {name: AP-COL-101, port: 1}
+          - {name: AP-COL-102, port: 2}
+          - {name: AP-COL-103, port: 3}
+          - {name: AP-COL-CDI, port: 10}

@@ -1,0 +1,55 @@
+# Fournisseurs d'identité de test : OpenLDAP (LDAPS) et Keycloak (OIDC). Pour essayer et tester l'authentification.
+# docker compose -f compose.yml -f compose.sim.yml -f compose.idp.yml up -d
+services:
+  ldap-certs:
+    image: osixia/openldap:1.5.0
+    entrypoint: ["sh", "/certs.sh"]
+    volumes:
+      - ./deploy/idp/ldap/certs.sh:/certs.sh:ro
+      - ldapcerts:/certs
+    network_mode: none
+
+  openldap:
+    image: osixia/openldap:1.5.0
+    hostname: openldap
+    command: ["--copy-service"]
+    environment:
+      LDAP_ORGANISATION: "Ecoles (test)"
+      LDAP_DOMAIN: ecoles.test
+      LDAP_ADMIN_PASSWORD: ldap-admin-lab
+      LDAP_TLS: "true"
+      LDAP_TLS_VERIFY_CLIENT: never
+      LDAP_TLS_ENFORCE: "false"
+      LDAP_TLS_CRT_FILENAME: ldap.crt
+      LDAP_TLS_KEY_FILENAME: ldap.key
+      LDAP_TLS_CA_CRT_FILENAME: ca.crt
+    depends_on:
+      ldap-certs: {condition: service_completed_successfully}
+    volumes:
+      - ldapcerts:/container/service/slapd/assets/certs
+      - ./deploy/idp/ldap/40-acl.ldif:/container/service/slapd/assets/config/bootstrap/ldif/custom/40-acl.ldif:ro
+      - ./deploy/idp/ldap/50-ecoles.ldif:/container/service/slapd/assets/config/bootstrap/ldif/custom/50-ecoles.ldif:ro
+    networks: [interne]
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    command: ["start-dev", "--import-realm", "--http-relative-path=/"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_ADMIN_PASSWORD:-kc-admin-lab}
+      KC_HOSTNAME: https://${QH_SITE:-localhost}:8443
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_PROXY_HEADERS: xforwarded
+      KC_HTTP_ENABLED: "true"
+    volumes:
+      - ./deploy/idp/keycloak/ecoles-realm.json:/opt/keycloak/data/import/ecoles-realm.json:ro
+    networks: [interne]
+
+  caddy:
+    ports: ["80:80", "443:443", "8443:8443"]
+    volumes:
+      - ./deploy/caddy/Caddyfile.idp:/etc/caddy/Caddyfile:ro
+      - ./deploy/caddy/Caddyfile:/etc/caddy/Caddyfile.base:ro
+
+volumes:
+  ldapcerts: {}

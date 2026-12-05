@@ -1,0 +1,7 @@
+# Caddyfile avec Keycloak de test publié sur le port 8443.
+import /etc/caddy/Caddyfile.base
+
+{$QH_SITE:localhost}:8443 {
+	tls {$QH_TLS:internal}
+	reverse_proxy keycloak:8080
+}

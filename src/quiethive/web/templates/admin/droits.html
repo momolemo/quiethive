@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block titre %}Droits et groupes{% endblock %}
+{% block contenu %}
+<div class="entete"><h1>Droits sur les salles</h1><a class="btn sec" href="/admin/utilisateurs">Utilisateurs</a></div>
+<p class="aide">Droit = (utilisateur ou groupe) × (salle ou groupe de salles) × (allumer, planifier). En primaire, le directeur attribue chaque enseignant à sa salle ; en secondaire, tous les enseignants ont un droit sur toutes les salles de l'établissement.</p>
+<table class="t"><tr><th>Qui</th><th>Où</th><th>Allumer</th><th>Planifier</th><th></th></tr>
+{% for d in droits %}
+<tr><td>{% if d.utilisateur_id %}{{ users[d.utilisateur_id].login if d.utilisateur_id in users else '?' }}{% else %}groupe {{ (gu|selectattr('id','equalto',d.groupe_utilisateurs_id)|first).nom }}{% endif %}</td>
+<td>{% if d.salle_id %}{{ salles[d.salle_id].nom if d.salle_id in salles else '?' }}{% else %}groupe {{ (gs|selectattr('id','equalto',d.groupe_salles_id)|first).nom }}{% endif %}</td>
+<td>{{ 'oui' if d.allumer }}</td><td>{{ 'oui' if d.planifier }}</td>
+<td><form method="post" action="/admin/droits/{{ d.id }}/supprimer"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="danger petit">Retirer</button></form></td></tr>
+{% else %}<tr><td colspan="5" class="aide">Aucun droit attribué.</td></tr>{% endfor %}
+</table>
+<div class="panneau" style="margin-top:1rem">
+<h2>Attribuer un droit</h2>
+<form method="post" action="/admin/droits" class="ligne">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <div><label>Qui</label><select name="qui">{% for u in users.values() if u.role in ('enseignant','directeur','service') %}<option value="u:{{ u.id }}">{{ u.nom or u.login }} ({{ u.login }})</option>{% endfor %}{% for g in gu %}<option value="g:{{ g.id }}">Groupe : {{ g.nom }}</option>{% endfor %}</select></div>
+  <div><label>Où</label><select name="ou">{% for s in salles.values() %}<option value="s:{{ s.id }}">{{ s.nom }} — {{ s.etablissement.nom }}</option>{% endfor %}{% for g in gs %}<option value="g:{{ g.id }}">Groupe : {{ g.nom }}</option>{% endfor %}</select></div>
+  <label class="check serre"><input type="checkbox" name="allumer" checked> allumer</label>
+  <label class="check serre"><input type="checkbox" name="planifier" checked> planifier</label>
+  <div class="serre"><button>Attribuer</button></div>
+</form>
+</div>
+<div class="grille2">
+{% for kind, titre, groupes, items in [('utilisateurs', "Groupes d'utilisateurs", gu, users.values()|list), ('salles', 'Groupes de salles', gs, salles.values()|list)] %}
+<div class="panneau">
+  <h2>{{ titre }}</h2>
+  {% for g in groupes %}
+  <details><summary>{{ g.nom }} ({{ (g.membres if kind == 'utilisateurs' else g.salles)|length }})</summary>
+  <form method="post" action="/admin/groupes/{{ kind }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="id" value="{{ g.id }}"><input type="hidden" name="etablissement_id" value="{{ g.etablissement_id }}">
+    <label>Nom</label><input type="text" name="nom" value="{{ g.nom }}">
+    {% set ids = (g.membres if kind == 'utilisateurs' else g.salles)|map(attribute='id')|list %}
+    {% for it in items %}<label class="check"><input type="checkbox" name="membres" value="{{ it.id }}" {{ 'checked' if it.id in ids }}> {{ it.login if kind == 'utilisateurs' else it.nom }}</label>{% endfor %}
+    <button class="petit">Enregistrer</button>
+  </form>
+  <form hx-post="/admin/groupes/{{ kind }}/{{ g.id }}/supprimer" hx-confirm="Supprimer ce groupe ?"><button class="danger petit">Supprimer</button></form>
+  </details>
+  {% endfor %}
+  <form method="post" action="/admin/groupes/{{ kind }}" class="ligne" style="margin-top:.6rem">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <div><label>Nouveau groupe</label><input type="text" name="nom" required></div>
+    <div><label>Établissement</label><select name="etablissement_id">{% for e in etabs %}<option value="{{ e.id }}">{{ e.nom }}</option>{% endfor %}</select></div>
+    <div class="serre"><button class="sec">Créer</button></div>
+  </form>
+</div>
+{% endfor %}
+</div>
+{% endblock %}

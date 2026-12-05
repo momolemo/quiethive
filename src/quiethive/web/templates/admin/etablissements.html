@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block titre %}Établissements et salles{% endblock %}
+{% block contenu %}
+<div class="entete"><h1>Établissements et salles</h1><div><a class="btn sec" href="/admin/bornes">Toutes les bornes</a> <a class="btn sec" href="/admin/fichiers">Import / export</a></div></div>
+{% if not etabs %}<div class="vide">Aucun établissement. Créez le premier ci-dessous, ou importez un fichier.</div>{% endif %}
+<table class="t">
+<tr><th>Établissement</th><th>UAI</th><th>Profil</th><th class="num">Salles</th><th class="num">Bornes</th></tr>
+{% for e in etabs %}
+{% set ss = salles|selectattr('etablissement_id','equalto',e.id)|list %}
+<tr><td><a href="/admin/etablissements/{{ e.id }}">{{ e.nom }}</a></td><td>{{ e.code }}</td>
+<td>{{ 'secondaire (salles partagées)' if e.profil == 'secondaire' else 'primaire (salles attitrées)' }}</td>
+<td class="num">{{ ss|length }}</td><td class="num">{{ ss|map(attribute='bornes')|map('length')|sum }}</td></tr>
+{% endfor %}
+</table>
+<div class="panneau" style="margin-top:1rem">
+<h2>Nouvel établissement</h2>
+<form method="post" action="/admin/etablissements" class="ligne">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <div><label>Nom</label><input type="text" name="nom" required></div>
+  <div><label>UAI</label><input type="text" name="code"></div>
+  <div><label>Profil</label><select name="profil"><option value="primaire">Primaire : salles attitrées</option><option value="secondaire">Secondaire : tous les enseignants, réservation</option></select></div>
+  <div class="serre"><button>Créer</button></div>
+</form>
+</div>
+{% endblock %}

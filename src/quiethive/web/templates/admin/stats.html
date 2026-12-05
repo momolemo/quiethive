@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block titre %}Statistiques{% endblock %}
+{% block contenu %}
+{% set d = ind.as_dict() %}
+<div class="entete"><h1>Statistiques</h1><a class="btn sec" href="?du={{ du }}&au={{ au }}&etablissement={{ etab_choisi or '' }}&format=csv">Exporter en CSV</a></div>
+<form class="filtres" method="get">
+  {% if ctx.au_moins('admin') %}<div><label>Établissement</label><select name="etablissement"><option value="">Toute la collectivité</option>{% for e in etabs %}<option value="{{ e.id }}" {{ 'selected' if etab_choisi == e.id }}>{{ e.nom }}</option>{% endfor %}</select></div>{% endif %}
+  <div><label>Du</label><input type="date" name="du" value="{{ du }}"></div><div><label>Au</label><input type="date" name="au" value="{{ au }}"></div>
+  <button class="sec">Afficher</button>
+</form>
+<div class="kpis">
+  <div class="kpi"><div class="v">{{ d.heures_emission }} h</div><div class="l">d'émission Wi-Fi ({{ d.bornes }} bornes)</div></div>
+  <div class="kpi {{ 'alerte' if d.heures_hors_plage }}"><div class="v">{{ d.heures_hors_plage }} h</div><div class="l">hors plages autorisées (cible : 0)</div></div>
+  <div class="kpi"><div class="v">{{ d.allumages.clic }} / {{ d.allumages.creneau }}</div><div class="l">allumages par clic / par créneau</div></div>
+  <div class="kpi"><div class="v">{{ d.duree_moyenne_session_min if d.duree_moyenne_session_min is not none else '—' }} min</div><div class="l">durée moyenne d'une session</div></div>
+  <div class="kpi"><div class="v">{{ d.appareils_moyenne if d.appareils_moyenne is not none else '—' }} / {{ d.appareils_pic if d.appareils_pic is not none else '—' }}</div><div class="l">appareils connectés (moyenne / pic)</div></div>
+  <div class="kpi"><div class="v">{{ d.sessions_vides }}</div><div class="l">sessions sans aucun appareil</div></div>
+  <div class="kpi"><div class="v">{{ d.disponibilite_pct if d.disponibilite_pct is not none else '—' }} %</div><div class="l">disponibilité des équipements</div></div>
+  <div class="kpi"><div class="v">{{ d.ecarts_corriges }}</div><div class="l">écarts corrigés par la boucle</div></div>
+  <div class="kpi"><div class="v">{{ d.energie_evitee_kwh }} kWh</div><div class="l">énergie estimée non consommée</div></div>
+</div>
+<div class="panneau">
+  <h2>Heures d'émission par jour</h2>
+  {% set mx = (d.par_jour|map(attribute='heures_emission')|max) or 1 %}
+  <div class="barres" role="img" aria-label="Heures d'émission par jour">
+  {% for j in d.par_jour %}<div style="height:{{ (100 * j.heures_emission / mx)|round(1) }}%" title="{{ j.jour }} : {{ j.heures_emission }} h"></div>{% endfor %}
+  </div>
+  <div class="axe"><span>{{ du.strftime('%d/%m') }}</span><span>max {{ mx }} h / jour</span><span>{{ au.strftime('%d/%m') }}</span></div>
+</div>
+<div class="grille2">
+<div><h2>Par semaine</h2><table class="t"><tr><th>Semaine</th><th class="num">Heures</th></tr>{% for s in semaines %}<tr><td>{{ s.semaine }}</td><td class="num">{{ s.heures_emission }}</td></tr>{% endfor %}</table></div>
+<div><h2>Par salle</h2><table class="t"><tr><th>Salle</th><th>Établissement</th><th class="num">Heures</th><th class="num">Allumages</th></tr>
+{% for s in d.par_salle %}<tr><td>{{ s.salle }}</td><td>{{ s.etablissement }}</td><td class="num">{{ s.heures_emission }}</td><td class="num">{{ s.allumages }}</td></tr>{% else %}<tr><td colspan="4" class="aide">Pas encore de données.</td></tr>{% endfor %}</table></div>
+</div>
+<p class="aide">Les durées viennent des changements d'état du journal ; les appareils et la puissance sont échantillonnés toutes les 5 minutes quand la borne émet. Les tableaux s'arrêtent au niveau de la salle : un affichage par personne serait une donnée personnelle (RGPD, à valider avec le DPO).</p>
+{% endblock %}

@@ -1,0 +1,32 @@
+# Labo simulé : remplace les switchs et le contrôleur des collectivités, sur un réseau joint par le worker seul.
+# docker compose -f compose.yml -f compose.sim.yml up -d --build
+services:
+  labsim:
+    build: ./labsim
+    image: quiethive-labsim:1.0.0
+    restart: unless-stopped
+    cap_add: [NET_ADMIN]
+    ports: ["${LABSIM_PANEL_BIND:-0.0.0.0}:8081:8081"]
+    networks:
+      sim: {ipv4_address: 10.99.0.10}
+
+  worker:
+    networks: [interne, sim]
+    environment:
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      SMTP_FROM: alertes@quiethive.test
+
+  # Boîte aux lettres de test : les alertes envoyées par le worker s'y lisent sur le port 8025.
+  mailpit:
+    image: axllent/mailpit:latest
+    restart: unless-stopped
+    ports: ["${LABSIM_PANEL_BIND:-0.0.0.0}:8025:8025"]
+    networks: [interne]
+
+networks:
+  sim:
+    ipam:
+      config:
+        - subnet: 10.99.0.0/16
+          ip_range: 10.99.0.0/24

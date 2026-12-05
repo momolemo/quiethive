@@ -1,0 +1,156 @@
+"""Schémas d'entrée partagés par l'API JSON et les formulaires de l'interface."""
+from __future__ import annotations
+
+import datetime as dt
+import uuid
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+
+class _M(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+
+class EtablissementIn(_M):
+    nom: str = Field(min_length=2, max_length=200)
+    code: str = Field("", max_length=20, description="UAI")
+    profil: Literal["primaire", "secondaire"] = "primaire"
+
+
+class SalleIn(_M):
+    etablissement_id: uuid.UUID
+    nom: str = Field(min_length=1, max_length=200)
+
+
+class PlageIn(_M):
+    etablissement_id: uuid.UUID
+    jours: list[int] = Field(min_length=1)
+    debut: dt.time
+    fin: dt.time
+
+    @field_validator("jours")
+    @classmethod
+    def _jours(cls, v):
+        if any(j < 0 or j > 6 for j in v):
+            raise ValueError("jours de 0 (lundi) à 6 (dimanche)")
+        return sorted(set(v))
+
+
+class FermetureIn(_M):
+    etablissement_id: uuid.UUID | None = None
+    libelle: str = Field(min_length=2, max_length=200)
+    debut: dt.date
+    fin: dt.date
+
+
+class EquipementIn(_M):
+    nom: str = Field(min_length=1, max_length=200)
+    ip: str = Field(min_length=3, max_length=100)
+    methode: Literal["snmp", "ssh", "api"]
+    driver: str | None = None
+    netmiko_type: str | None = None
+    profil_id: uuid.UUID | None = None
+    params: dict = Field(default_factory=dict)
+    max_ops: int = Field(2, ge=1, le=8)
+
+
+class SecretIn(_M):
+    """Champs en écriture seule ; jamais renvoyés."""
+    model_config = ConfigDict(extra="allow")
+
+
+class BorneIn(_M):
+    libelle: str = Field(min_length=1, max_length=200)
+    switch_id: uuid.UUID | None = None
+    port: str | None = Field(None, max_length=50)
+    controleur_id: uuid.UUID | None = None
+    ap_ref: str | None = Field(None, max_length=100)
+    pilotage: Literal["poe", "radio"] = "poe"
+    puissance_w: float | None = Field(None, ge=0, le=100)
+    salle_ids: list[uuid.UUID] = Field(default_factory=list)
+
+
+class UtilisateurIn(_M):
+    login: str = Field(min_length=2, max_length=255)
+    nom: str = ""
+    email: str = ""
+    role: Literal["enseignant", "directeur", "admin", "service"] = "enseignant"
+    etablissement_id: uuid.UUID | None = None
+    mot_de_passe: str | None = None
+    actif: bool = True
+    client_oidc: str | None = Field(None, max_length=200,
+                                    description="Compte de service : client_id OIDC autorisé en client credentials")
+    fournisseur_id: uuid.UUID | None = Field(None, description="Fournisseur OIDC du client (compte de service)")
+
+
+class UtilisateurMaj(_M):
+    nom: str | None = None
+    email: str | None = None
+    role: Literal["enseignant", "directeur", "admin", "service"] | None = None
+    etablissement_id: uuid.UUID | None = None
+    actif: bool | None = None
+    mot_de_passe: str | None = None
+
+
+class DroitIn(_M):
+    utilisateur_id: uuid.UUID | None = None
+    groupe_utilisateurs_id: uuid.UUID | None = None
+    salle_id: uuid.UUID | None = None
+    groupe_salles_id: uuid.UUID | None = None
+    allumer: bool = True
+    planifier: bool = True
+
+
+class GroupeIn(_M):
+    etablissement_id: uuid.UUID
+    nom: str = Field(min_length=1, max_length=200)
+    membres: list[uuid.UUID] = Field(default_factory=list)
+
+
+class ProviderIn(_M):
+    type: Literal["local", "ldap", "oidc"]
+    nom: str = Field(min_length=2, max_length=100)
+    slug: str = Field(pattern=r"^[a-z0-9][a-z0-9-]{0,48}$")
+    actif: bool = True
+    ordre: int = 0
+    config: dict = Field(default_factory=dict)
+    role_map: list[dict] = Field(default_factory=list)
+
+
+class JetonIn(_M):
+    nom: str = Field(min_length=1, max_length=100)
+    portees: list[Literal["lecture", "pilotage", "admin"]] = Field(min_length=1)
+    expire_le: dt.date | None = None
+    utilisateur_id: uuid.UUID | None = Field(None, description="Compte de service (admin uniquement)")
+
+
+class TenantParams(_M):
+    nom: str | None = None
+    totp_politique: Literal["recommande", "admins", "tous"] | None = None
+    prealumage_min: int | None = Field(None, ge=0, le=30)
+    demarrage_s: int | None = Field(None, ge=0, le=600)
+    duree_max_min: int | None = Field(None, ge=15, le=480)
+    durees_min: list[int] | None = None
+    retention_mesures_j: int | None = Field(None, ge=7, le=730)
+    retention_journal_j: int | None = Field(None, ge=30, le=3650)
+    alertes_emails: list[str] | None = None
+
+
+class AllumageIn(_M):
+    duree_min: int = Field(60, ge=1, le=600)
+
+
+class CreneauIn(_M):
+    debut: dt.datetime
+    fin: dt.datetime
+    hebdo: bool = False
+    jusqu_au: dt.date | None = None
+    commentaire: str = ""
+
+
+class TenantIn(_M):
+    slug: str = Field(pattern=r"^[a-z0-9][a-z0-9-]{1,61}$")
+    nom: str = Field(min_length=2, max_length=200)
+    admin_login: str = Field("admin", min_length=2)
+    admin_email: str = ""

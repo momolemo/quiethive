@@ -1,0 +1,245 @@
+"""Processus worker : boucle de réconciliation, tâches, mesures, agrégats de nuit, alertes."""
+from __future__ import annotations
+
+import asyncio
+import datetime as dt
+import logging
+import os
+import signal
+import smtplib
+import socket
+import time
+import uuid
+from email.message import EmailMessage
+
+import psycopg
+from prometheus_client import start_http_server
+from sqlalchemy import delete, select, text
+
+from .. import db as dbm
+from ..config import settings
+from ..drivers import ssh as ssh_driver
+from ..models import Alerte, Journal, Tenant, Utilisateur
+from ..services import stats
+from ..services.salles import CANAL_RECONCILE
+from ..services.temps import local
+from . import metrics, taches
+from .reconcile import passage_tenant
+
+log = logging.getLogger("quiethive.worker")
+CANAL_TACHE = "qh_tache"
+LOCK_NUIT = 7_331_001
+
+
+class Worker:
+    def __init__(self) -> None:
+        cfg = settings()
+        self.cfg = cfg
+        self.id = cfg.qh_worker_id or f"{socket.gethostname()}-{os.getpid()}"
+        self.wake: dict[uuid.UUID, asyncio.Event] = {}
+        self.tache_evt = asyncio.Event()
+        self.stop = asyncio.Event()
+        self.postgres_ok = True
+
+    async def tenants(self) -> list[Tenant]:
+        async with dbm.session() as s:
+            return list((await s.scalars(select(Tenant).where(Tenant.actif.is_(True)))).all())
+
+    # -- boucle principale -------------------------------------------------------
+    async def boucle(self) -> None:
+        while not self.stop.is_set():
+            t0 = time.perf_counter()
+            try:
+                ts = await self.tenants()
+                self.postgres_ok = True
+                await asyncio.gather(*(self.passage(t) for t in ts))
+            except (OSError, psycopg.OperationalError) as e:
+                # Mode dégradé : sans base, on ne touche à rien.
+                if self.postgres_ok:
+                    log.error("Postgres injoignable, aucune action sur les bornes : %s", e)
+                self.postgres_ok = False
+            except Exception:
+                log.exception("passage de la boucle")
+            metrics.LOOP.observe(time.perf_counter() - t0)
+            await self._attendre(self.cfg.qh_loop_seconds)
+
+    async def _attendre(self, secondes: float) -> None:
+        try:
+            await asyncio.wait_for(self.stop.wait(), timeout=secondes)
+        except asyncio.TimeoutError:
+            pass
+
+    async def passage(self, t: Tenant) -> None:
+        try:
+            await passage_tenant(t, self.id, self.cfg.qh_lease_seconds, self.cfg.qh_measure_minutes)
+        except Exception:
+            log.exception("passage tenant %s", t.slug)
+
+    # -- passage immédiat sur clic (LISTEN/NOTIFY) ----------------------------
+    async def ecoute(self) -> None:
+        while not self.stop.is_set():
+            try:
+                async with await psycopg.AsyncConnection.connect(dbm.raw_dsn(), autocommit=True) as conn:
+                    await conn.execute(f"LISTEN {CANAL_RECONCILE}")
+                    await conn.execute(f"LISTEN {CANAL_TACHE}")
+                    log.info("écoute LISTEN/NOTIFY active")
+                    async for n in conn.notifies():
+                        try:
+                            tid = uuid.UUID(n.payload)
+                        except ValueError:
+                            continue
+                        if n.channel == CANAL_RECONCILE:
+                            asyncio.create_task(self.immediat(tid))
+                        else:
+                            asyncio.create_task(self.taches(tid))
+            except Exception as e:
+                log.warning("LISTEN interrompu (%s), reprise dans 5 s", e)
+                await self._attendre(5)
+
+    async def immediat(self, tenant_id: uuid.UUID) -> None:
+        async with dbm.session() as s:
+            t = await s.get(Tenant, tenant_id)
+        if t is not None and t.actif:
+            await self.passage(t)
+
+    async def taches(self, tenant_id: uuid.UUID) -> None:
+        try:
+            await taches.traiter(tenant_id)
+        except Exception:
+            log.exception("tâches du tenant %s", tenant_id)
+
+    async def balayage_taches(self) -> None:
+        """Rattrape les tâches dont la notification aurait été perdue."""
+        while not self.stop.is_set():
+            try:
+                for t in await self.tenants():
+                    await self.taches(t.id)
+            except Exception:
+                log.exception("balayage des tâches")
+            await self._attendre(15)
+
+    # -- tâches uniques de nuit --------------------------------------------------
+    async def nuit(self) -> None:
+        dernier: dt.date | None = None
+        while not self.stop.is_set():
+            now = local(dt.datetime.now(dt.UTC))
+            if now.hour >= 1 and dernier != now.date():
+                try:
+                    if await self.travaux_nuit(now.date()):
+                        dernier = now.date()
+                except Exception:
+                    log.exception("travaux de nuit")
+            await self._attendre(300)
+
+    async def travaux_nuit(self, aujourd_hui: dt.date) -> bool:
+        async with dbm.engine().connect() as conn:
+            got = (await conn.execute(text("SELECT pg_try_advisory_lock(:k)"), {"k": LOCK_NUIT})).scalar()
+            if not got:
+                return False
+            try:
+                await conn.execute(text("SELECT qh_ensure_mesure_partition(now()::date)"))
+                await conn.execute(text("SELECT qh_ensure_mesure_partition((now() + interval '1 month')::date)"))
+                await conn.commit()
+                for t in await self.tenants():
+                    await self.agregats_tenant(t, aujourd_hui)
+                keep = max([t.retention_mesures_j for t in await self.tenants()] + [31])
+                await conn.execute(text("SELECT qh_drop_old_mesure_partitions(:m)"), {"m": keep // 30 + 1})
+                await conn.commit()
+                log.info("travaux de nuit terminés")
+            finally:
+                await conn.execute(text("SELECT pg_advisory_unlock(:k)"), {"k": LOCK_NUIT})
+                await conn.commit()
+        return True
+
+    async def agregats_tenant(self, t: Tenant, aujourd_hui: dt.date) -> None:
+        async with dbm.session(t.id) as s:
+            # recalcule les 3 derniers jours (rattrape une nuit manquée)
+            for k in (3, 2, 1):
+                await stats.enregistrer_jour(s, t, aujourd_hui - dt.timedelta(days=k))
+            limite = dt.datetime.now(dt.UTC) - dt.timedelta(days=t.retention_journal_j)
+            await s.execute(delete(Journal).where(Journal.ts < limite))
+            await s.execute(text("DELETE FROM tache WHERE finished_at < now() - interval '7 days'"))
+            await s.commit()
+
+    # -- alertes par courriel ------------------------------------------------------
+    async def alertes(self) -> None:
+        while not self.stop.is_set():
+            try:
+                for t in await self.tenants():
+                    await self.envoyer_alertes(t)
+            except Exception:
+                log.exception("envoi des alertes")
+            await self._attendre(60)
+
+    async def envoyer_alertes(self, t: Tenant) -> None:
+        async with dbm.session(t.id) as s:
+            nouvelles = (await s.scalars(select(Alerte).where(Alerte.notifiee.is_(False), Alerte.ouverte.is_(True)))).all()
+            if not nouvelles:
+                return
+            dests = set(t.alertes_emails or [])
+            dests |= {u.email for u in (await s.scalars(select(Utilisateur).where(
+                Utilisateur.role == "admin", Utilisateur.actif.is_(True), Utilisateur.email != ""))).all()}
+            if self.cfg.smtp_host and dests:
+                corps = "\n".join(f"- [{a.type}] {a.message} ({local(a.created_at):%d/%m %H:%M})" for a in nouvelles)
+                msg = EmailMessage()
+                msg["Subject"] = f"[QuietHive] {len(nouvelles)} alerte(s) — {t.nom}"
+                msg["From"] = self.cfg.smtp_from
+                msg["To"] = ", ".join(sorted(dests))
+                msg.set_content(f"Nouvelles alertes pour {t.nom} :\n\n{corps}\n\n{self.cfg.qh_public_url}/admin/alertes\n")
+                try:
+                    await asyncio.to_thread(self._smtp, msg)
+                except Exception as e:
+                    log.warning("courriel d'alerte non envoyé : %s", e)
+                    return
+            for a in nouvelles:
+                a.notifiee = True
+            await s.commit()
+
+    def _smtp(self, msg: EmailMessage) -> None:
+        c = self.cfg
+        with smtplib.SMTP(c.smtp_host, c.smtp_port, timeout=15) as srv:
+            if c.smtp_starttls:
+                srv.starttls()
+            if c.smtp_user:
+                srv.login(c.smtp_user, c.smtp_password)
+            srv.send_message(msg)
+
+    async def run(self) -> None:
+        log.info("worker %s démarré", self.id)
+        loop = asyncio.get_running_loop()
+        for sig in (signal.SIGTERM, signal.SIGINT):
+            loop.add_signal_handler(sig, self.stop.set)
+        tasks = [asyncio.create_task(c) for c in
+                 (self.boucle(), self.ecoute(), self.balayage_taches(), self.nuit(), self.alertes())]
+        await self.stop.wait()
+        for t in tasks:
+            t.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+        await self.liberer_baux()
+        log.info("worker arrêté")
+
+    async def liberer_baux(self) -> None:
+        """Arrêt propre : rend les switchs tout de suite, sans attendre l'expiration des baux."""
+        try:
+            for t in await self.tenants():
+                async with dbm.session(t.id) as s:
+                    await s.execute(text("UPDATE bail SET worker_id = NULL, expire = 'epoch' WHERE worker_id = :w"),
+                                    {"w": self.id})
+                    await s.commit()
+        except Exception as e:
+            log.warning("libération des baux : %s", e)
+
+
+def main() -> None:
+    cfg = settings()
+    logging.basicConfig(level=cfg.qh_log_level, format="%(asctime)s %(name)s %(levelname)s %(message)s")
+    for bruyant in ("httpx", "httpcore", "paramiko", "netmiko", "asyncio"):
+        logging.getLogger(bruyant).setLevel(logging.WARNING)
+    logging.getLogger("netmiko").setLevel(logging.WARNING)
+    logging.getLogger("paramiko").setLevel(logging.WARNING)
+    ssh_driver.set_pool_size(cfg.qh_max_workers_threads)
+    if cfg.qh_metrics_port:
+        start_http_server(cfg.qh_metrics_port)
+    from ..secrets import vault
+    vault("worker")
+    asyncio.run(Worker().run())

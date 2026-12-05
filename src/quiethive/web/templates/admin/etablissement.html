@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block titre %}{{ e.nom }}{% endblock %}
+{% block contenu %}
+<p><a href="/admin/etablissements">← Établissements</a></p>
+<div class="entete"><h1>{{ e.nom }}</h1>
+<form hx-post="/admin/etablissements/{{ e.id }}/supprimer" hx-confirm="Supprimer cet établissement ?"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="danger petit">Supprimer</button></form></div>
+<div class="grille2">
+<div>
+  <h2>Salles</h2>
+  {% if not salles %}<div class="vide">Aucune salle.</div>{% else %}
+  <table class="t"><tr><th>Salle</th><th>Bornes</th></tr>
+  {% for s in salles %}<tr><td><a href="/admin/salles/{{ s.id }}">{{ s.nom }}</a></td><td>{% for b in s.bornes %}<span class="tag {{ b.etat }}">{{ b.libelle }}</span> {% else %}<span class="aide">aucune</span>{% endfor %}</td></tr>{% endfor %}
+  </table>{% endif %}
+  <form method="post" action="/admin/salles" class="ligne" style="margin-top:.6rem">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="etablissement_id" value="{{ e.id }}">
+    <div><label>Nouvelle salle</label><input type="text" name="nom" required placeholder="ex. Salle 12, CM1-CM2"></div>
+    <div class="serre"><button>Ajouter</button></div>
+  </form>
+
+  <h2>Établissement</h2>
+  <form method="post" action="/admin/etablissements/{{ e.id }}" class="panneau">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <div class="ligne"><div><label>Nom</label><input type="text" name="nom" value="{{ e.nom }}" required></div><div><label>UAI</label><input type="text" name="code" value="{{ e.code }}"></div></div>
+    <label>Profil</label><select name="profil"><option value="primaire" {{ 'selected' if e.profil=='primaire' }}>Primaire : le directeur attribue chaque enseignant à sa salle</option><option value="secondaire" {{ 'selected' if e.profil=='secondaire' }}>Secondaire : droit sur toutes les salles, réservation par créneau</option></select>
+    <p><button>Enregistrer</button></p>
+  </form>
+</div>
+<div>
+  <h2>Plages autorisées</h2>
+  <p class="aide">Le Wi-Fi ne peut émettre que dans ces plages. Hors plage, la boucle l'éteint, même s'il a été demandé.</p>
+  <table class="t">
+  {% for p in plages %}<tr><td>{% for j in p.jours %}{{ JOURS_COURTS[j] }} {% endfor %}</td><td>{{ p.debut.strftime('%H:%M') }} – {{ p.fin.strftime('%H:%M') }}</td>
+  <td><form method="post" action="/admin/plages/{{ p.id }}/supprimer"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="retour" value="/admin/etablissements/{{ e.id }}"><button class="danger petit">Retirer</button></form></td></tr>
+  {% else %}<tr><td class="aide">Aucune plage : le Wi-Fi ne peut jamais s'allumer.</td></tr>{% endfor %}
+  </table>
+  <form method="post" action="/admin/plages" class="panneau" style="margin-top:.6rem">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="etablissement_id" value="{{ e.id }}">
+    <div class="ligne">{% for j in range(7) %}<label class="check serre"><input type="checkbox" name="jours" value="{{ j }}" {{ 'checked' if j < 5 and j != 2 }}> {{ JOURS_COURTS[j] }}</label>{% endfor %}</div>
+    <div class="ligne"><div><label>De</label><input type="time" name="debut" value="08:15" required></div><div><label>À</label><input type="time" name="fin" value="16:45" required></div><div class="serre"><button>Ajouter</button></div></div>
+  </form>
+  <h2>Vacances et fermetures</h2>
+  <table class="t">
+  {% for f in fermetures %}<tr><td>{{ f.libelle }}{% if not f.etablissement_id %} <span class="tag">toute la collectivité</span>{% endif %}</td><td>{{ f.debut.strftime('%d/%m/%Y') }} – {{ f.fin.strftime('%d/%m/%Y') }}</td>
+  <td><form method="post" action="/admin/fermetures/{{ f.id }}/supprimer"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="retour" value="/admin/etablissements/{{ e.id }}"><button class="danger petit">Retirer</button></form></td></tr>
+  {% else %}<tr><td class="aide">Aucune période.</td></tr>{% endfor %}
+  </table>
+  <form method="post" action="/admin/fermetures" class="panneau" style="margin-top:.6rem">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="retour" value="/admin/etablissements/{{ e.id }}">
+    <div class="ligne"><div><label>Libellé</label><input type="text" name="libelle" placeholder="Vacances de Noël" required></div>
+    <div><label>Portée</label><select name="etablissement_id"><option value="{{ e.id }}">Cet établissement</option><option value="">Toute la collectivité</option></select></div></div>
+    <div class="ligne"><div><label>Du</label><input type="date" name="debut" required></div><div><label>Au</label><input type="date" name="fin" required></div><div class="serre"><button>Ajouter</button></div></div>
+  </form>
+</div>
+</div>
+{% endblock %}

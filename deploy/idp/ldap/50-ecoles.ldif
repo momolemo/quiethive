@@ -1,0 +1,54 @@
+# Annuaire de test (fictif) : personnels de la Commune de Beaulieu-sur-Loire.
+dn: ou=people,{{ LDAP_BASE_DN }}
+objectClass: organizationalUnit
+ou: people
+
+dn: ou=groups,{{ LDAP_BASE_DN }}
+objectClass: organizationalUnit
+ou: groups
+
+dn: ou=services,{{ LDAP_BASE_DN }}
+objectClass: organizationalUnit
+ou: services
+
+dn: cn=quiethive,ou=services,{{ LDAP_BASE_DN }}
+objectClass: simpleSecurityObject
+objectClass: organizationalRole
+cn: quiethive
+description: compte de recherche de QuietHive (lecture seule)
+userPassword: ldap-bind-2026
+
+dn: uid=prof.ldap,ou=people,{{ LDAP_BASE_DN }}
+objectClass: inetOrgPerson
+uid: prof.ldap
+cn: Claire Fontaine
+sn: Fontaine
+displayName: Claire Fontaine
+mail: claire.fontaine@ecoles.test
+userPassword: Ldap-Prof-2026
+
+dn: uid=dir.ldap,ou=people,{{ LDAP_BASE_DN }}
+objectClass: inetOrgPerson
+uid: dir.ldap
+cn: Paul Mercier
+sn: Mercier
+displayName: Paul Mercier
+mail: paul.mercier@ecoles.test
+userPassword: Ldap-Dir-2026
+
+dn: uid=sans.groupe,ou=people,{{ LDAP_BASE_DN }}
+objectClass: inetOrgPerson
+uid: sans.groupe
+cn: Sans Groupe
+sn: Groupe
+userPassword: Ldap-Rien-2026
+
+dn: cn=enseignants-jaures,ou=groups,{{ LDAP_BASE_DN }}
+objectClass: groupOfUniqueNames
+cn: enseignants-jaures
+uniqueMember: uid=prof.ldap,ou=people,{{ LDAP_BASE_DN }}
+
+dn: cn=directeurs,ou=groups,{{ LDAP_BASE_DN }}
+objectClass: groupOfUniqueNames
+cn: directeurs
+uniqueMember: uid=dir.ldap,ou=people,{{ LDAP_BASE_DN }}

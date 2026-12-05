@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block titre %}Mes salles{% endblock %}
+{% block contenu %}
+<div class="entete">
+  <h1>Mes salles</h1>
+  {% if etabs|length > 1 %}
+  <form class="filtres" method="get" action="/">
+    <select name="etablissement" aria-label="Établissement">
+      <option value="">Tous les établissements</option>
+      {% for id, nom in etabs %}<option value="{{ id }}" {{ 'selected' if etab_choisi == id }}>{{ nom }}</option>{% endfor %}
+    </select><button class="sec petit">Filtrer</button>
+  </form>
+  {% endif %}
+</div>
+{% if user and not user.totp_actif and tenant.totp_politique == 'recommande' and user.provider.type != 'oidc' and ctx.au_moins('directeur') %}
+<div class="flash">La double authentification est recommandée pour votre compte : <a href="/connexion/totp/activer">l'activer</a>.</div>
+{% endif %}
+{% if not cartes %}
+  <div class="vide">Aucune salle ne vous est attribuée. Demandez à votre directeur ou référent de vous donner un droit.</div>
+{% else %}
+<div id="cartes" class="cartes" hx-get="/cartes{{ '?etablissement=' ~ etab_choisi if etab_choisi else '' }}" hx-trigger="every 5s" hx-swap="innerHTML">
+  {% include "partials/cartes.html" %}
+</div>
+{% endif %}
+{% endblock %}

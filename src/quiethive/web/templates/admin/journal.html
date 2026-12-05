@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block titre %}Journal{% endblock %}
+{% block contenu %}
+<div class="entete"><h1>Journal</h1><a class="btn sec" href="/admin/journal?categorie={{ categorie }}&du={{ du }}&au={{ au }}&format=csv">Exporter en CSV</a></div>
+<form class="filtres" method="get">
+  <div><label>Catégorie</label><select name="categorie"><option value="">Toutes</option>{% for c, l in [('etat','Changements d\'état'),('pilotage','Pilotage'),('config','Configuration'),('auth','Connexions'),('plateforme','Accès plateforme'),('alerte','Alertes'),('import','Imports'),('api','API')] %}<option value="{{ c }}" {{ 'selected' if categorie == c }}>{{ l }}</option>{% endfor %}</select></div>
+  <div><label>Du</label><input type="date" name="du" value="{{ du }}"></div>
+  <div><label>Au</label><input type="date" name="au" value="{{ au }}"></div>
+  <button class="sec">Filtrer</button>
+</form>
+<p class="aide">Le journal prouve la conformité : chaque clic, créneau, correction de la boucle, changement de configuration et accès d'un admin plateforme y figure.</p>
+<table class="t"><tr><th>Horodatage</th><th>Catégorie</th><th>Action</th><th>Origine</th><th>Acteur</th><th>Détails</th></tr>
+{% for j in entries %}
+<tr><td style="white-space:nowrap">{{ j.ts|dt('%d/%m/%Y %H:%M:%S') }}</td><td><span class="tag {{ 'plan' if j.categorie == 'plateforme' }}">{{ j.categorie }}</span></td><td>{{ j.action|replace('_',' ') }}</td><td>{{ j.origine }}</td><td>{{ j.acteur }}</td>
+<td class="aide">{% for k, v in j.details.items() if k not in ('canal',) %}{{ k }} : {{ v }}{{ ' · ' if not loop.last }}{% endfor %}</td></tr>
+{% else %}<tr><td colspan="6" class="aide">Aucune entrée.</td></tr>{% endfor %}
+</table>
+{% endblock %}

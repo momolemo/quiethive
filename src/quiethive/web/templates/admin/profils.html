@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block titre %}Profils constructeurs{% endblock %}
+{% block contenu %}
+<div class="entete"><h1>Profils constructeurs</h1><a class="btn" href="/admin/profils/nouveau">Nouveau profil</a></div>
+<p class="aide">Un profil décrit les commandes SSH d'un modèle de switch. Les profils de la plateforme servent à toutes les collectivités ; dupliquez-en un pour l'adapter.</p>
+<table class="t"><tr><th>Profil</th><th>Type Netmiko</th><th>Modèles</th><th>Portée</th><th></th></tr>
+{% for p in profils %}
+<tr><td><a href="/admin/profils/{{ p.id }}">{{ p.nom }}</a></td><td class="mono">{{ p.data.netmiko_type }}</td><td>{{ (p.data.modeles or [])|join(', ') }}</td>
+<td>{% if p.tenant_id %}<span class="tag ok">collectivité</span>{% else %}<span class="tag plan">plateforme</span>{% endif %}</td>
+<td><a class="btn sec petit" href="/admin/profils/nouveau?depuis={{ p.id }}">Dupliquer</a> <a class="btn sec petit" href="/admin/profils/{{ p.id }}/yaml">YAML</a></td></tr>
+{% endfor %}</table>
+<form method="post" action="/admin/profils/importer" enctype="multipart/form-data" class="panneau ligne" style="margin-top:1rem">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <div><label>Importer un profil YAML</label><input type="file" name="fichier" accept=".yaml,.yml" required></div>
+  <div class="serre"><button class="sec">Importer</button></div>
+</form>
+<p class="aide">Schéma JSON du profil, pour un éditeur ou une IA : <a href="/api/v1/profils/schema">/api/v1/profils/schema</a></p>
+{% endblock %}

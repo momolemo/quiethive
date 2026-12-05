@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block titre %}{{ b.libelle }}{% endblock %}
+{% block contenu %}
+<p><a href="/admin/bornes">← Bornes</a></p>
+<div class="entete"><h1>{{ b.libelle }}</h1>
+<div><button class="sec" hx-post="/admin/bornes/{{ b.id }}/tester" hx-confirm="Couper la borne 30 secondes ?">Tester (coupure 30 s)</button>
+{% if b.controleur %}<button class="sec" hx-post="/admin/bornes/{{ b.id }}/localiser">Faire clignoter</button>{% endif %}</div></div>
+<p>État <span class="tag {{ b.etat }}">{{ b.etat }}</span> · voulu {{ 'ON' if b.etat_voulu else 'OFF' }} · réel {{ 'ON' if b.etat_reel else 'OFF' }}{% if b.clients is not none %} · {{ b.clients }} appareil(s){% endif %}{% if b.puissance_mesuree %} · {{ b.puissance_mesuree }} W{% endif %} · lu {{ b.derniere_lecture|dt }}</p>
+<p>Salles : {% for s in b.salles %}<a href="/admin/salles/{{ s.id }}">{{ s.nom }}</a> ({{ s.etablissement.nom }}){{ ', ' if not loop.last }}{% else %}aucune{% endfor %}</p>
+<form method="post" action="/admin/bornes/{{ b.id }}" class="panneau">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <div class="ligne"><div><label>Libellé</label><input type="text" name="libelle" value="{{ b.libelle }}" required></div>
+  <div><label>Pilotage</label><select name="pilotage"><option value="poe" {{ 'selected' if b.pilotage=='poe' }}>PoE du switch</option><option value="radio" {{ 'selected' if b.pilotage=='radio' }}>Radio via le contrôleur</option></select></div></div>
+  <div class="ligne"><div><label>Switch</label><select name="switch_id"><option value="">—</option>{% for e in switchs %}<option value="{{ e.id }}" {{ 'selected' if e.id == b.switch_id }}>{{ e.nom }} — {{ e.ip }}</option>{% endfor %}</select></div>
+  <div><label>Port</label><input type="text" class="mono" name="port" value="{{ b.port or '' }}"></div>
+  <div><label>Puissance saisie (W)</label><input type="number" step="0.1" name="puissance_w" value="{{ b.puissance_w or '' }}"></div></div>
+  <div class="ligne"><div><label>Contrôleur</label><select name="controleur_id"><option value="">— aucun —</option>{% for c in controleurs %}<option value="{{ c.id }}" {{ 'selected' if c.id == b.controleur_id }}>{{ c.nom }}</option>{% endfor %}</select></div>
+  <div><label>Référence sur le contrôleur</label><input type="text" class="mono" name="ap_ref" value="{{ b.ap_ref or '' }}"></div></div>
+  <p><button>Enregistrer</button></p>
+</form>
+<form hx-post="/admin/bornes/{{ b.id }}/supprimer" hx-confirm="Supprimer cette borne ?"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="danger">Supprimer la borne</button></form>
+{% endblock %}

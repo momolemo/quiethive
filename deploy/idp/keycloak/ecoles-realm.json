@@ -1,0 +1,52 @@
+{
+  "realm": "ecoles",
+  "enabled": true,
+  "sslRequired": "none",
+  "displayName": "ENT des écoles (test)",
+  "roles": {"realm": [
+    {"name": "quiethive-enseignant"}, {"name": "quiethive-directeur"}, {"name": "quiethive-admin"}
+  ]},
+  "clients": [
+    {
+      "clientId": "quiethive",
+      "name": "QuietHive",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "kc-quiethive-secret-lab",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": ["https://*", "http://127.0.0.1:8000/*"],
+      "webOrigins": ["+"],
+      "attributes": {"pkce.code.challenge.method": "S256", "post.logout.redirect.uris": "+"},
+      "protocolMappers": [
+        {"name": "roles", "protocol": "openid-connect", "protocolMapper": "oidc-usermodel-realm-role-mapper",
+         "config": {"claim.name": "roles", "multivalued": "true", "jsonType.label": "String",
+                    "id.token.claim": "true", "access.token.claim": "true", "userinfo.token.claim": "true"}}
+      ]
+    },
+    {
+      "clientId": "supervision",
+      "name": "Outil de supervision (client credentials)",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "kc-supervision-secret-lab",
+      "standardFlowEnabled": false,
+      "serviceAccountsEnabled": true,
+      "protocolMappers": [
+        {"name": "aud-quiethive", "protocol": "openid-connect", "protocolMapper": "oidc-audience-mapper",
+         "config": {"included.client.audience": "quiethive", "access.token.claim": "true", "id.token.claim": "false"}}
+      ]
+    }
+  ],
+  "users": [
+    {"username": "prof.oidc", "enabled": true, "email": "lea.girard@ecoles.test", "emailVerified": true,
+     "firstName": "Léa", "lastName": "Girard",
+     "credentials": [{"type": "password", "value": "Oidc-Prof-2026", "temporary": false}],
+     "realmRoles": ["quiethive-enseignant"]},
+    {"username": "dir.oidc", "enabled": true, "email": "marc.blanc@ecoles.test", "emailVerified": true,
+     "firstName": "Marc", "lastName": "Blanc",
+     "credentials": [{"type": "password", "value": "Oidc-Dir-2026", "temporary": false}],
+     "realmRoles": ["quiethive-directeur"]},
+    {"username": "service-account-supervision", "enabled": true, "serviceAccountClientId": "supervision"}
+  ]
+}

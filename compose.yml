@@ -1,0 +1,129 @@
+# QuietHive — installation autonome : tout sur une machine (petite collectivité, démonstration).
+# Démarrage : ./deploy/gen-env.sh && docker compose up -d --build
+name: quiethive
+
+x-app: &app
+  image: quiethive:${QH_VERSION:-1.0.0}
+  build: .
+  restart: unless-stopped
+  networks: [interne]
+  depends_on:
+    migrate: {condition: service_completed_successfully}
+    bao-init: {condition: service_healthy}
+
+x-env: &env
+  APP_DATABASE_URL: postgresql+psycopg://quiethive_app:${QH_APP_PASSWORD:?lancer deploy/gen-env.sh}@postgres:5432/quiethive
+  BAO_ADDR: http://openbao:8200
+  BAO_ROLE_ID_FILE: /run/bao/role_id
+  BAO_SECRET_ID_FILE: /run/bao/secret_id
+  QH_SECRET_KEY: ${QH_SECRET_KEY:?lancer deploy/gen-env.sh}
+  QH_PUBLIC_URL: https://${QH_SITE:-localhost}
+  QH_BASE_DOMAIN: ${QH_BASE_DOMAIN:-}
+  QH_TZ: ${QH_TZ:-Europe/Paris}
+  QH_LOG_LEVEL: ${QH_LOG_LEVEL:-INFO}
+  SMTP_HOST: ${SMTP_HOST:-}
+  SMTP_PORT: ${SMTP_PORT:-25}
+  SMTP_FROM: ${SMTP_FROM:-quiethive@localhost}
+  SMTP_USER: ${SMTP_USER:-}
+  SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+  SMTP_STARTTLS: ${SMTP_STARTTLS:-false}
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: quiethive
+      POSTGRES_DB: quiethive
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?lancer deploy/gen-env.sh}
+      QH_APP_PASSWORD: ${QH_APP_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./deploy/postgres/init.sh:/docker-entrypoint-initdb.d/10-role-app.sh:ro
+    networks: [interne]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U quiethive -d quiethive"]
+      interval: 5s
+      retries: 20
+
+  openbao:
+    image: openbao/openbao:2.4.1
+    restart: unless-stopped
+    command: ["server"]    # l'entrypoint de l'image charge /openbao/config
+    volumes:
+      - ./deploy/openbao/config.hcl:/openbao/config/config.hcl:ro
+      - baodata:/openbao/file
+    networks: [interne]
+
+  bao-init:
+    image: openbao/openbao:2.4.1
+    restart: unless-stopped
+    entrypoint: ["sh", "/init.sh"]
+    environment:
+      BAO_ADDR: http://openbao:8200
+    volumes:
+      - ./deploy/openbao/init.sh:/init.sh:ro
+      - ./deploy/openbao/web.hcl:/policies/web.hcl:ro
+      - ./deploy/openbao/worker.hcl:/policies/worker.hcl:ro
+      - baoinit:/bao-init
+      - bao-web:/out/web
+      - bao-worker:/out/worker
+    depends_on: [openbao]
+    networks: [interne]
+    healthcheck:
+      test: ["CMD-SHELL", "test -f /tmp/pret && BAO_ADDR=http://openbao:8200 bao status >/dev/null"]
+      interval: 3s
+      retries: 60
+
+  migrate:
+    image: quiethive:${QH_VERSION:-1.0.0}
+    build: .
+    command: ["migrate"]
+    environment:
+      <<: *env
+      DATABASE_URL: postgresql+psycopg://quiethive:${POSTGRES_PASSWORD}@postgres:5432/quiethive
+    depends_on:
+      postgres: {condition: service_healthy}
+    networks: [interne]
+
+  web:
+    <<: *app
+    command: ["web"]
+    environment: *env
+    volumes:
+      - bao-web:/run/bao:ro
+
+  worker:
+    <<: *app
+    command: ["worker"]
+    environment: *env
+    volumes:
+      - bao-worker:/run/bao:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:9100/metrics',timeout=4)"]
+      interval: 30s
+    # Seul le worker rejoint les équipements (VPN des collectivités) : ajouter ici le réseau de sortie.
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment:
+      QH_SITE: ${QH_SITE:-localhost}
+      QH_TLS: ${QH_TLS:-internal}
+    volumes:
+      - ./deploy/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddydata:/data
+    depends_on: [web]
+    networks: [interne]
+
+networks:
+  interne: {}
+
+volumes:
+  pgdata: {}
+  baodata: {}
+  baoinit: {}
+  bao-web: {}
+  bao-worker: {}
+  caddydata: {}
