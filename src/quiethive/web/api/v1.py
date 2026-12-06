@@ -29,6 +29,7 @@ from ...services import schemas as sc
 from ...services.ctx import Ctx, Introuvable, Invalide, Refus
 from ...services.temps import local
 from ..ratelimit import Fenetre
+from ..site import site
 
 router = APIRouter(prefix="/api/v1")
 bearer = HTTPBearer(auto_error=False, description="Jeton d'API QuietHive (qh_…) ou jeton OIDC client credentials")
@@ -66,10 +67,9 @@ async def _jeton_qh(token: str) -> tuple[Tenant, Utilisateur, JetonApi]:
         return tenant, j.utilisateur, j
 
 
-async def _jeton_oidc(token: str) -> tuple[Tenant, Utilisateur, set[str]]:
-    async with dbm.session() as s:
-        tenants = (await s.scalars(select(Tenant).where(Tenant.actif.is_(True)))).all()
-    for t in tenants:
+async def _jeton_oidc(token: str, tenant: Tenant | None) -> tuple[Tenant, Utilisateur, set[str]]:
+    """Jeton OIDC client credentials : seuls les fournisseurs de la collectivité de l'adresse sont essayés."""
+    for t in [tenant] if tenant else []:
         async with dbm.session(t.id) as s:
             provs = (await s.scalars(select(AuthProvider).where(AuthProvider.type == "oidc",
                                                                 AuthProvider.actif.is_(True)))).all()
@@ -104,8 +104,12 @@ async def api_ctx(request: Request, cred: HTTPAuthorizationCredentials | None = 
         portees, jeton_id = set(j.portees), j.id
         cle = str(j.id)
     else:
-        tenant, user, portees = await _jeton_oidc(token)
+        tenant, user, portees = await _jeton_oidc(token, site(request).tenant)
         cle = f"oidc:{user.id}"
+    st = site(request)
+    if st.tenant is None or st.tenant.id != tenant.id:
+        # un jeton ne vaut que sur l'adresse de sa collectivité
+        raise HTTPException(401, "jeton invalide pour cette adresse", headers={"WWW-Authenticate": "Bearer"})
     if not limiteur().prendre(cle):
         raise HTTPException(429, "trop de requêtes pour ce jeton", headers={"Retry-After": "60"})
     async with dbm.session(tenant.id) as s:

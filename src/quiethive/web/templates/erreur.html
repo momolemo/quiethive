@@ -1,4 +1,14 @@
 {% extends "base.html" %}
-{% block contenu %}
-<div class="centre"><div class="panneau"><h1>Action impossible</h1><p>{{ message }}</p><p><a href="javascript:history.back()">Retour</a> · <a href="/">Accueil</a></p></div></div>
-{% endblock %}
+{% import "_ui.html" as ui %}
+{% block titre %}Action impossible{% endblock %}
+{% macro corps() %}
+<div class="empty">
+  <div class="empty-icon"><i class="ti ti-alert-triangle" aria-hidden="true"></i></div>
+  <p class="empty-title">Action impossible</p>
+  <p class="empty-subtitle text-secondary">{{ message }}</p>
+  <div class="empty-action"><a href="/" class="btn btn-primary"><i class="ti ti-arrow-left me-2" aria-hidden="true"></i>Accueil</a></div>
+</div>
+{% endmacro %}
+{% block entete %}{% endblock %}
+{% block contenu %}<div class="card"><div class="card-body">{{ corps() }}</div></div>{% endblock %}
+{% block simple %}<div class="card card-md"><div class="card-body">{{ corps() }}</div></div>{% endblock %}

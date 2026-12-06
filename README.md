@@ -14,6 +14,9 @@ prouve la conformité (journal, statistiques).
 - **Admin plateforme** : collectivités, profils partagés, vue agrégée ; chaque accès aux données d'une
   collectivité est journalisé et visible par elle.
 
+Interface : [Tabler](https://tabler.io) 1.8 (Bootstrap 5) et Tabler Icons, servis par l'application (aucun
+CDN), HTMX pour les mises à jour ; thème clair ou sombre.
+
 ## Architecture
 
 ```
@@ -40,15 +43,18 @@ navigateur ──HTTPS──> Caddy ──> web (FastAPI + Jinja/HTMX, API /api/
 ## Démarrage (installation autonome)
 
 ```sh
-deploy/gen-env.sh 10.10.10.246          # crée .env avec des secrets aléatoires
+deploy/gen-env.sh quiethive.exemple.fr  # crée .env avec des secrets aléatoires
 docker compose up -d --build            # Postgres, OpenBao, migrations, web, worker, Caddy
 docker compose exec web quiethive create-platform-admin recia
 docker compose exec web quiethive create-tenant ville-exemple "Ville d'Exemple"
 ```
 
-L'interface est sur `https://<QH_SITE>`. Avec une adresse IP, Caddy utilise son autorité interne : le
-navigateur affiche un avertissement de certificat. Avec un nom de domaine public et `QH_TLS=<courriel>`,
-le certificat Let's Encrypt est automatique.
+Chaque collectivité a son adresse, `https://<collectivité>.<domaine>` (ici
+`https://ville-exemple.quiethive.exemple.fr`) ; l'administration de la plateforme est sur
+`https://admin.<domaine>`. La page de connexion ne propose donc aucun choix de collectivité et ne révèle pas
+la liste des clients. DNS : `*.<domaine>` vers le serveur ; avec `QH_TLS=<courriel>`, Caddy obtient un
+certificat Let's Encrypt par adresse à la première visite (sinon son autorité interne). Voir
+`docs/exploitation.md` (Adresses).
 
 ### Démonstration avec le labo simulé
 
@@ -62,9 +68,17 @@ POWER-ETHERNET, RFC 3621), CLI SSH Cisco IOS et HP ProCurve, contrôleur de born
 démarrent en 40 s et reçoivent des clients aux heures de classe. Il est sur un réseau que seul le worker
 rejoint. `compose.idp.yml` ajoute un annuaire OpenLDAP (LDAPS) et un Keycloak (OIDC) de test.
 
+Sur la VM de démonstration, le domaine est `quiethive.test` ; sans DNS, ajouter au fichier hosts du poste :
+
+```
+10.10.10.246  quiethive.test admin.quiethive.test beaulieu.quiethive.test valdeloire.quiethive.test
+```
+
 | Accès | Adresse |
 |---|---|
-| Application | `https://<QH_SITE>` |
+| Beaulieu-sur-Loire | `https://beaulieu.quiethive.test` |
+| Communauté de communes du Val | `https://valdeloire.quiethive.test` |
+| Administration de la plateforme | `https://admin.quiethive.test` |
 | Panneau du labo (redémarrer un switch, couper un VPN…) | `http://<QH_SITE>:8081` |
 | Courriels d'alerte reçus | `http://<QH_SITE>:8025` |
 | Keycloak de test | `https://<QH_SITE>:8443` |

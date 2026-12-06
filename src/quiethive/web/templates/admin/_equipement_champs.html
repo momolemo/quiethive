@@ -1,34 +1,34 @@
 {# Champs communs création / modification d'un équipement #}
 {% set m = e.methode if e else methode %}
 <input type="hidden" name="methode" value="{{ m }}">
-<div class="ligne">
-  <div><label>Nom</label><input type="text" name="nom" value="{{ e.nom if e else '' }}" required></div>
-  <div><label>Adresse IP de management</label><input type="text" class="mono" name="ip" value="{{ e.ip if e else '' }}" required></div>
-  <div class="serre" style="min-width:120px"><label>Opérations simultanées</label><input type="number" name="max_ops" min="1" max="8" value="{{ e.max_ops if e else 2 }}"></div>
+<div class="row g-2 mb-3">
+  <div class="col-md-5"><label class="form-label">Nom</label><input type="text" class="form-control" name="nom" value="{{ e.nom if e else '' }}" required></div>
+  <div class="col-md-4"><label class="form-label">Adresse IP de management</label><input type="text" class="form-control mono" name="ip" value="{{ e.ip if e else '' }}" required></div>
+  <div class="col-md-3"><label class="form-label">Opérations simultanées</label><input type="number" class="form-control" name="max_ops" min="1" max="8" value="{{ e.max_ops if e else 2 }}"></div>
 </div>
 {% set p = e.params if e else {} %}
 {% if m == 'snmp' %}
   <input type="hidden" name="driver" value="snmp_rfc3621">
-  <div class="ligne">
-    <div><label>Version</label><select name="param_version"><option value="v3" {{ 'selected' if p.version != 'v2c' }}>SNMPv3 authPriv (recommandé)</option><option value="v2c" {{ 'selected' if p.version == 'v2c' }}>SNMPv2c (déconseillé)</option></select></div>
-    <div><label>Port UDP</label><input type="number" name="param_port_udp" value="{{ p.port_udp or 161 }}"></div>
-    <div><label>Groupe PSE par défaut</label><input type="number" name="param_groupe" value="{{ p.groupe or 1 }}"></div>
-    <div><label>Délai (s)</label><input type="number" step="0.5" name="param_timeout_s" value="{{ p.timeout_s or 2 }}"></div>
+  <div class="row g-2 mb-2">
+    <div class="col-md-6"><label class="form-label">Version</label><select class="form-select" name="param_version"><option value="v3" {{ 'selected' if p.version != 'v2c' }}>SNMPv3 authPriv (recommandé)</option><option value="v2c" {{ 'selected' if p.version == 'v2c' }}>SNMPv2c (déconseillé)</option></select></div>
+    <div class="col-4 col-md-2"><label class="form-label">Port UDP</label><input type="number" class="form-control" name="param_port_udp" value="{{ p.port_udp or 161 }}"></div>
+    <div class="col-4 col-md-2"><label class="form-label">Groupe PSE</label><input type="number" class="form-control" name="param_groupe" value="{{ p.groupe or 1 }}"></div>
+    <div class="col-4 col-md-2"><label class="form-label">Délai (s)</label><input type="number" step="0.5" class="form-control" name="param_timeout_s" value="{{ p.timeout_s or 2 }}"></div>
   </div>
-  <p class="aide">Écrit pethPsePortAdminEnable (RFC 3621). Le support en écriture varie selon le constructeur et le firmware : testez chaque modèle.</p>
+  <div class="form-hint">Écrit pethPsePortAdminEnable (RFC 3621). Le support en écriture varie selon le constructeur et le firmware : testez chaque modèle.</div>
 {% elif m == 'ssh' %}
   <input type="hidden" name="driver" value="ssh_profil">
-  <div class="ligne">
-    <div><label>Profil constructeur</label><select name="profil_id" required>{% for pr in profils %}<option value="{{ pr.id }}" {{ 'selected' if e and e.profil_id == pr.id }}>{{ pr.nom }}{{ ' (plateforme)' if not pr.tenant_id }}</option>{% endfor %}</select></div>
-    <div><label>Type Netmiko (confirmé)</label><select name="netmiko_type"><option value="">— celui du profil —</option>{% for t in netmiko_types %}<option {{ 'selected' if e and e.netmiko_type == t }}>{{ t }}</option>{% endfor %}</select></div>
-    <div class="serre" style="min-width:100px"><label>Port TCP</label><input type="number" name="param_port_tcp" value="{{ p.port_tcp or 22 }}"></div>
-    <div class="serre" style="min-width:100px"><label>Délai (s)</label><input type="number" name="param_timeout_s" value="{{ p.timeout_s or 15 }}"></div>
+  <div class="row g-2 mb-2">
+    <div class="col-md-4"><label class="form-label">Profil constructeur</label><select class="form-select" name="profil_id" required>{% for pr in profils %}<option value="{{ pr.id }}" {{ 'selected' if e and e.profil_id == pr.id }}>{{ pr.nom }}{{ ' (plateforme)' if not pr.tenant_id }}</option>{% endfor %}</select></div>
+    <div class="col-md-4"><label class="form-label">Type Netmiko (confirmé)</label><select class="form-select" name="netmiko_type"><option value="">— celui du profil —</option>{% for t in netmiko_types %}<option {{ 'selected' if e and e.netmiko_type == t }}>{{ t }}</option>{% endfor %}</select></div>
+    <div class="col-6 col-md-2"><label class="form-label">Port TCP</label><input type="number" class="form-control" name="param_port_tcp" value="{{ p.port_tcp or 22 }}"></div>
+    <div class="col-6 col-md-2"><label class="form-label">Délai (s)</label><input type="number" class="form-control" name="param_timeout_s" value="{{ p.timeout_s or 15 }}"></div>
   </div>
-  <p class="aide">Après l'enregistrement, « Détecter » propose un type Netmiko (SSHDetect) que vous confirmez ou corrigez.</p>
+  <div class="form-hint">Après l'enregistrement, « Détecter le type » propose un type Netmiko (SSHDetect) que vous confirmez ou corrigez.</div>
 {% else %}
-  <div class="ligne">
-    <div><label>Driver</label><select name="driver">{% for d in drivers if d.methode == 'api' %}<option value="{{ d.name }}" {{ 'selected' if e and e.driver == d.name }}>{{ d.label }}</option>{% endfor %}</select></div>
-    <div><label>URL de l'API (vide = https://IP)</label><input type="url" name="param_url" value="{{ p.url or '' }}"></div>
-    <label class="check serre"><input type="checkbox" name="param_verifier_tls" {{ 'checked' if p.verifier_tls }}> Vérifier le certificat</label>
+  <div class="row g-2 align-items-end">
+    <div class="col-md-4"><label class="form-label">Driver</label><select class="form-select" name="driver">{% for d in drivers if d.methode == 'api' %}<option value="{{ d.name }}" {{ 'selected' if e and e.driver == d.name }}>{{ d.label }}</option>{% endfor %}</select></div>
+    <div class="col-md-5"><label class="form-label">URL de l'API <span class="form-label-description">vide = https://IP</span></label><input type="url" class="form-control" name="param_url" value="{{ p.url or '' }}"></div>
+    <div class="col-md-3"><label class="form-check form-switch mb-2"><input class="form-check-input" type="checkbox" name="param_verifier_tls" {{ 'checked' if p.verifier_tls }}><span class="form-check-label">Vérifier le certificat</span></label></div>
   </div>
 {% endif %}

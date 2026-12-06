@@ -1,16 +1,32 @@
 {% extends "base.html" %}
+{% import "_ui.html" as ui %}
 {% block titre %}Bornes{% endblock %}
+{% block pretitre %}<div class="page-pretitle">Parc</div>{% endblock %}
+{% macro onoff(v) %}{% if v is none %}<span class="text-secondary">—</span>{% elif v %}<span class="badge bg-green-lt">ON</span>{% else %}<span class="badge bg-secondary-lt">OFF</span>{% endif %}{% endmacro %}
 {% block contenu %}
-<div class="entete"><h1>Bornes</h1></div>
-<table class="t">
-<tr><th>Borne</th><th>Salles</th><th>Raccordement</th><th>Voulu</th><th>Réel</th><th>État</th><th class="num">Appareils</th><th class="num">W</th><th>Dernière lecture</th></tr>
-{% for b in bornes %}
-<tr><td><a href="/admin/bornes/{{ b.id }}">{{ b.libelle }}</a></td>
-<td>{% for s in b.salles %}<a href="/admin/salles/{{ s.id }}">{{ s.nom }}</a>{{ ', ' if not loop.last }}{% else %}<span class="tag err">aucune salle</span>{% endfor %}</td>
-<td>{% if b.switch %}{{ b.switch.nom }} · <span class="mono">{{ b.port }}</span>{% endif %}{% if b.pilotage == 'radio' %} <span class="tag plan">radio {{ b.controleur.nom if b.controleur }}</span>{% endif %}</td>
-<td>{{ {True:'ON',False:'OFF',None:'—'}[b.etat_voulu] }}</td><td>{{ {True:'ON',False:'OFF',None:'—'}[b.etat_reel] }}</td>
-<td><span class="tag {{ b.etat }}">{{ b.etat }}</span></td><td class="num">{{ b.clients if b.clients is not none else '' }}</td>
-<td class="num">{{ b.puissance_mesuree if b.puissance_mesuree is not none else '' }}</td><td>{{ b.derniere_lecture|dt('%d/%m %H:%M:%S') }}</td></tr>
-{% else %}<tr><td colspan="9" class="aide">Aucune borne. Ajoutez-en depuis la fiche d'une salle.</td></tr>{% endfor %}
-</table>
+<div class="card">
+{% if not bornes %}
+  {{ ui.vide("Aucune borne", "Ajoutez-en depuis la fiche d'une salle.", "access-point-off") }}
+{% else %}
+  <div class="table-responsive">
+  <table class="table table-vcenter card-table">
+    <thead><tr><th>Borne</th><th>Salles</th><th>Raccordement</th><th>Voulu</th><th>Réel</th><th>État</th><th class="num">Appareils</th><th class="num">W</th><th>Dernière lecture</th></tr></thead>
+    <tbody>
+    {% for b in bornes %}
+    <tr>
+      <td><a href="/admin/bornes/{{ b.id }}" class="fw-medium">{{ b.libelle }}</a></td>
+      <td>{% for s in b.salles %}<a href="/admin/salles/{{ s.id }}">{{ s.nom }}</a>{{ ', ' if not loop.last }}{% else %}<span class="badge bg-red-lt">aucune salle</span>{% endfor %}</td>
+      <td>{% if b.switch %}{{ b.switch.nom }} · <span class="mono">{{ b.port }}</span>{% endif %}{% if b.pilotage == 'radio' %} <span class="badge bg-blue-lt">radio {{ b.controleur.nom if b.controleur }}</span>{% endif %}</td>
+      <td>{{ onoff(b.etat_voulu) }}</td><td>{{ onoff(b.etat_reel) }}</td>
+      <td>{{ ui.etat(b.etat) }}</td>
+      <td class="num">{{ b.clients if b.clients is not none else '' }}</td>
+      <td class="num">{{ b.puissance_mesuree if b.puissance_mesuree is not none else '' }}</td>
+      <td class="text-secondary text-nowrap">{{ b.derniere_lecture|dt('%d/%m %H:%M:%S') }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+{% endif %}
+</div>
 {% endblock %}

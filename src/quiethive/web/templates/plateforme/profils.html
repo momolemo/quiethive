@@ -1,12 +1,22 @@
 {% extends "base.html" %}
-{% block titre %}Profils partagés{% endblock %}
+{% import "_ui.html" as ui %}
+{% block titre %}Profils constructeurs partagés{% endblock %}
+{% block pretitre %}<div class="page-pretitle">Plateforme</div>{% endblock %}
+{% block actions %}
+<form method="post" action="/plateforme/profils/installer">{{ ui.csrf_input(csrf) }}<button class="btn"><i class="ti ti-refresh me-2" aria-hidden="true"></i>Réinstaller les profils fournis</button></form>
+<a class="btn btn-primary" href="/plateforme/profils/nouveau"><i class="ti ti-plus me-2" aria-hidden="true"></i>Nouveau (YAML)</a>
+{% endblock %}
 {% block contenu %}
-<div class="entete"><h1>Profils constructeurs partagés</h1>
-<div><a class="btn" href="/plateforme/profils/nouveau">Nouveau (YAML)</a>
-<form style="display:inline" method="post" action="/plateforme/profils/installer"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="sec">Réinstaller les profils fournis</button></form></div></div>
-<p class="aide">Visibles par toutes les collectivités, en lecture ; elles les dupliquent pour les adapter.</p>
-<table class="t"><tr><th>Profil</th><th>Type Netmiko</th><th>Modèles</th><th>Mis à jour</th></tr>
-{% for p in profils %}<tr><td><a href="/plateforme/profils/{{ p.id }}">{{ p.nom }}</a></td><td class="mono">{{ p.data.netmiko_type }}</td><td>{{ (p.data.modeles or [])|join(', ') }}</td><td>{{ p.updated_at|dt('%d/%m/%Y') if p.updated_at }}</td></tr>
-{% else %}<tr><td colspan="4" class="aide">Aucun profil.</td></tr>{% endfor %}
-</table>
+<div class="card">
+  <div class="card-body pb-0"><p class="text-secondary">Visibles par toutes les collectivités, en lecture ; elles les dupliquent pour les adapter.</p></div>
+  <div class="table-responsive">
+  <table class="table table-vcenter card-table">
+    <thead><tr><th>Profil</th><th>Type Netmiko</th><th>Modèles</th><th>Mis à jour</th></tr></thead>
+    <tbody>
+    {% for p in profils %}<tr><td><a href="/plateforme/profils/{{ p.id }}" class="fw-medium">{{ p.nom }}</a></td><td class="mono">{{ p.data.netmiko_type }}</td><td class="text-secondary">{{ (p.data.modeles or [])|join(', ') }}</td><td class="text-secondary">{{ p.updated_at|dt('%d/%m/%Y') if p.updated_at }}</td></tr>
+    {% else %}<tr><td colspan="4" class="text-secondary">Aucun profil.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
 {% endblock %}

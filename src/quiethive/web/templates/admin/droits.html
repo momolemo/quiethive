@@ -1,49 +1,71 @@
 {% extends "base.html" %}
-{% block titre %}Droits et groupes{% endblock %}
+{% import "_ui.html" as ui %}
+{% block titre %}Droits sur les salles{% endblock %}
+{% block pretitre %}<div class="page-pretitle"><a href="/admin/utilisateurs">Utilisateurs</a></div>{% endblock %}
 {% block contenu %}
-<div class="entete"><h1>Droits sur les salles</h1><a class="btn sec" href="/admin/utilisateurs">Utilisateurs</a></div>
-<p class="aide">Droit = (utilisateur ou groupe) × (salle ou groupe de salles) × (allumer, planifier). En primaire, le directeur attribue chaque enseignant à sa salle ; en secondaire, tous les enseignants ont un droit sur toutes les salles de l'établissement.</p>
-<table class="t"><tr><th>Qui</th><th>Où</th><th>Allumer</th><th>Planifier</th><th></th></tr>
-{% for d in droits %}
-<tr><td>{% if d.utilisateur_id %}{{ users[d.utilisateur_id].login if d.utilisateur_id in users else '?' }}{% else %}groupe {{ (gu|selectattr('id','equalto',d.groupe_utilisateurs_id)|first).nom }}{% endif %}</td>
-<td>{% if d.salle_id %}{{ salles[d.salle_id].nom if d.salle_id in salles else '?' }}{% else %}groupe {{ (gs|selectattr('id','equalto',d.groupe_salles_id)|first).nom }}{% endif %}</td>
-<td>{{ 'oui' if d.allumer }}</td><td>{{ 'oui' if d.planifier }}</td>
-<td><form method="post" action="/admin/droits/{{ d.id }}/supprimer"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="danger petit">Retirer</button></form></td></tr>
-{% else %}<tr><td colspan="5" class="aide">Aucun droit attribué.</td></tr>{% endfor %}
-</table>
-<div class="panneau" style="margin-top:1rem">
-<h2>Attribuer un droit</h2>
-<form method="post" action="/admin/droits" class="ligne">
-  <input type="hidden" name="csrf" value="{{ csrf }}">
-  <div><label>Qui</label><select name="qui">{% for u in users.values() if u.role in ('enseignant','directeur','service') %}<option value="u:{{ u.id }}">{{ u.nom or u.login }} ({{ u.login }})</option>{% endfor %}{% for g in gu %}<option value="g:{{ g.id }}">Groupe : {{ g.nom }}</option>{% endfor %}</select></div>
-  <div><label>Où</label><select name="ou">{% for s in salles.values() %}<option value="s:{{ s.id }}">{{ s.nom }} — {{ s.etablissement.nom }}</option>{% endfor %}{% for g in gs %}<option value="g:{{ g.id }}">Groupe : {{ g.nom }}</option>{% endfor %}</select></div>
-  <label class="check serre"><input type="checkbox" name="allumer" checked> allumer</label>
-  <label class="check serre"><input type="checkbox" name="planifier" checked> planifier</label>
-  <div class="serre"><button>Attribuer</button></div>
-</form>
+<div class="card mb-3">
+  <div class="card-body pb-0"><p class="text-secondary">Droit = (utilisateur ou groupe) × (salle ou groupe de salles) × (allumer, planifier). En primaire, le directeur attribue chaque enseignant à sa salle ; en secondaire, tous les enseignants ont un droit sur toutes les salles de l'établissement.</p></div>
+  <div class="table-responsive">
+  <table class="table table-vcenter card-table">
+    <thead><tr><th>Qui</th><th>Où</th><th>Allumer</th><th>Planifier</th><th></th></tr></thead>
+    <tbody>
+    {% for d in droits %}
+    <tr>
+      <td>{% if d.utilisateur_id %}{{ users[d.utilisateur_id].login if d.utilisateur_id in users else '?' }}{% else %}<i class="ti ti-users-group me-1" aria-hidden="true"></i>{{ (gu|selectattr('id','equalto',d.groupe_utilisateurs_id)|first).nom }}{% endif %}</td>
+      <td>{% if d.salle_id %}{{ salles[d.salle_id].nom if d.salle_id in salles else '?' }}{% else %}<i class="ti ti-folders me-1" aria-hidden="true"></i>{{ (gs|selectattr('id','equalto',d.groupe_salles_id)|first).nom }}{% endif %}</td>
+      <td>{% if d.allumer %}<i class="ti ti-check text-green" aria-label="oui"></i>{% endif %}</td><td>{% if d.planifier %}<i class="ti ti-check text-green" aria-label="oui"></i>{% endif %}</td>
+      <td class="text-end"><form method="post" action="/admin/droits/{{ d.id }}/supprimer">{{ ui.csrf_input(csrf) }}<button class="btn btn-sm btn-ghost-danger">Retirer</button></form></td>
+    </tr>
+    {% else %}<tr><td colspan="5" class="text-secondary">Aucun droit attribué.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <form method="post" action="/admin/droits" class="card-footer">
+    {{ ui.csrf_input(csrf) }}
+    <div class="row g-2 align-items-end">
+      <div class="col-md-4"><label class="form-label">Qui</label><select class="form-select" name="qui">{% for u in users.values() if u.role in ('enseignant','directeur','service') %}<option value="u:{{ u.id }}">{{ u.nom or u.login }} ({{ u.login }})</option>{% endfor %}{% for g in gu %}<option value="g:{{ g.id }}">Groupe : {{ g.nom }}</option>{% endfor %}</select></div>
+      <div class="col-md-4"><label class="form-label">Où</label><select class="form-select" name="ou">{% for s in salles.values() %}<option value="s:{{ s.id }}">{{ s.nom }} — {{ s.etablissement.nom }}</option>{% endfor %}{% for g in gs %}<option value="g:{{ g.id }}">Groupe : {{ g.nom }}</option>{% endfor %}</select></div>
+      <div class="col-auto"><label class="form-check form-check-inline mb-2"><input class="form-check-input" type="checkbox" name="allumer" checked><span class="form-check-label">allumer</span></label>
+        <label class="form-check form-check-inline mb-2"><input class="form-check-input" type="checkbox" name="planifier" checked><span class="form-check-label">planifier</span></label></div>
+      <div class="col-auto ms-auto"><button class="btn btn-primary">Attribuer</button></div>
+    </div>
+  </form>
 </div>
-<div class="grille2">
+<div class="row row-cards">
 {% for kind, titre, groupes, items in [('utilisateurs', "Groupes d'utilisateurs", gu, users.values()|list), ('salles', 'Groupes de salles', gs, salles.values()|list)] %}
-<div class="panneau">
-  <h2>{{ titre }}</h2>
-  {% for g in groupes %}
-  <details><summary>{{ g.nom }} ({{ (g.membres if kind == 'utilisateurs' else g.salles)|length }})</summary>
-  <form method="post" action="/admin/groupes/{{ kind }}">
-    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="id" value="{{ g.id }}"><input type="hidden" name="etablissement_id" value="{{ g.etablissement_id }}">
-    <label>Nom</label><input type="text" name="nom" value="{{ g.nom }}">
-    {% set ids = (g.membres if kind == 'utilisateurs' else g.salles)|map(attribute='id')|list %}
-    {% for it in items %}<label class="check"><input type="checkbox" name="membres" value="{{ it.id }}" {{ 'checked' if it.id in ids }}> {{ it.login if kind == 'utilisateurs' else it.nom }}</label>{% endfor %}
-    <button class="petit">Enregistrer</button>
-  </form>
-  <form hx-post="/admin/groupes/{{ kind }}/{{ g.id }}/supprimer" hx-confirm="Supprimer ce groupe ?"><button class="danger petit">Supprimer</button></form>
-  </details>
-  {% endfor %}
-  <form method="post" action="/admin/groupes/{{ kind }}" class="ligne" style="margin-top:.6rem">
-    <input type="hidden" name="csrf" value="{{ csrf }}">
-    <div><label>Nouveau groupe</label><input type="text" name="nom" required></div>
-    <div><label>Établissement</label><select name="etablissement_id">{% for e in etabs %}<option value="{{ e.id }}">{{ e.nom }}</option>{% endfor %}</select></div>
-    <div class="serre"><button class="sec">Créer</button></div>
-  </form>
+<div class="col-lg-6">
+  <div class="card">
+    <div class="card-header"><h3 class="card-title">{{ titre }}</h3></div>
+    {% if groupes %}
+    <div class="accordion accordion-flush" id="acc-{{ kind }}">
+    {% for g in groupes %}
+      <div class="accordion-item">
+        <h4 class="accordion-header"><button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#g-{{ g.id }}" aria-expanded="false">{{ g.nom }} <span class="badge bg-secondary-lt ms-2">{{ (g.membres if kind == 'utilisateurs' else g.salles)|length }}</span></button></h4>
+        <div id="g-{{ g.id }}" class="accordion-collapse collapse" data-bs-parent="#acc-{{ kind }}">
+          <div class="accordion-body">
+            <form method="post" action="/admin/groupes/{{ kind }}">
+              {{ ui.csrf_input(csrf) }}<input type="hidden" name="id" value="{{ g.id }}"><input type="hidden" name="etablissement_id" value="{{ g.etablissement_id }}">
+              <div class="mb-2"><label class="form-label">Nom</label><input type="text" class="form-control" name="nom" value="{{ g.nom }}"></div>
+              {% set ids = (g.membres if kind == 'utilisateurs' else g.salles)|map(attribute='id')|list %}
+              <div class="mb-2">{% for it in items %}<label class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="membres" value="{{ it.id }}" {{ 'checked' if it.id in ids }}><span class="form-check-label">{{ it.login if kind == 'utilisateurs' else it.nom }}</span></label>{% endfor %}</div>
+              <button class="btn btn-primary btn-sm">Enregistrer</button>
+            </form>
+            <form class="mt-2" hx-post="/admin/groupes/{{ kind }}/{{ g.id }}/supprimer" hx-confirm="Supprimer ce groupe ?"><button class="btn btn-sm btn-ghost-danger">Supprimer le groupe</button></form>
+          </div>
+        </div>
+      </div>
+    {% endfor %}
+    </div>
+    {% endif %}
+    <form method="post" action="/admin/groupes/{{ kind }}" class="card-footer">
+      {{ ui.csrf_input(csrf) }}
+      <div class="row g-2 align-items-end">
+        <div class="col"><label class="form-label">Nouveau groupe</label><input type="text" class="form-control" name="nom" required></div>
+        <div class="col"><label class="form-label">Établissement</label><select class="form-select" name="etablissement_id">{% for e in etabs %}<option value="{{ e.id }}">{{ e.nom }}</option>{% endfor %}</select></div>
+        <div class="col-auto"><button class="btn">Créer</button></div>
+      </div>
+    </form>
+  </div>
 </div>
 {% endfor %}
 </div>

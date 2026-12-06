@@ -1,13 +1,30 @@
 {% extends "base.html" %}
-{% block titre %}Alertes{% endblock %}
+{% import "_ui.html" as ui %}
+{% block titre %}{{ 'Réglages' if ctx.au_moins('admin') else 'Alertes' }}{% endblock %}
 {% block contenu %}
-<h1>Réglages</h1>{% if ctx.au_moins('admin') %}{% include "admin/_reglages_nav.html" %}{% endif %}
-<div class="entete"><h2>Alertes {{ '' if toutes else 'ouvertes' }}</h2><a href="?toutes={{ 'false' if toutes else 'true' }}">{{ 'Ouvertes seulement' if toutes else 'Voir aussi les alertes closes' }}</a></div>
-<table class="t"><tr><th>Depuis</th><th>Type</th><th>Message</th><th>État</th><th></th></tr>
-{% for a in alertes %}
-<tr><td>{{ a.created_at|dt }}</td><td><span class="tag err">{{ a.type }}</span></td><td>{{ a.message }}</td><td>{{ 'ouverte' if a.ouverte else 'close le ' ~ a.resolue_at|dt }}</td>
-<td>{% if a.ouverte and ctx.au_moins('admin') %}<form method="post" action="/admin/alertes/{{ a.id }}/clore"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="sec petit">Clore</button></form>{% endif %}</td></tr>
-{% else %}<tr><td colspan="5" class="aide">Aucune alerte.</td></tr>{% endfor %}
-</table>
-<p class="aide">Une alerte se ferme d'elle-même quand la boucle constate le retour à la normale. Les admins la reçoivent par courriel.</p>
+{% if ctx.au_moins('admin') %}{% include "admin/_reglages_nav.html" %}{% endif %}
+<div class="card">
+  <div class="card-header"><h3 class="card-title">Alertes {{ '' if toutes else 'ouvertes' }}</h3>
+    <div class="card-actions"><a href="?toutes={{ 'false' if toutes else 'true' }}">{{ 'Ouvertes seulement' if toutes else 'Voir aussi les alertes closes' }}</a></div></div>
+  {% if not alertes %}
+    {{ ui.vide("Aucune alerte", "Tout fonctionne normalement.", "bell-check") }}
+  {% else %}
+  <div class="table-responsive">
+  <table class="table table-vcenter card-table">
+    <thead><tr><th>Depuis</th><th>Type</th><th>Message</th><th>État</th><th></th></tr></thead>
+    <tbody>
+    {% for a in alertes %}
+    <tr>
+      <td class="text-nowrap text-secondary">{{ a.created_at|dt }}</td>
+      <td><span class="badge bg-red-lt">{{ a.type|replace('_', ' ') }}</span></td><td>{{ a.message }}</td>
+      <td>{% if a.ouverte %}<span class="status status-red"><span class="status-dot status-dot-animated"></span>ouverte</span>{% else %}<span class="text-secondary">close le {{ a.resolue_at|dt }}</span>{% endif %}</td>
+      <td class="text-end">{% if a.ouverte and ctx.au_moins('admin') %}<form method="post" action="/admin/alertes/{{ a.id }}/clore">{{ ui.csrf_input(csrf) }}<button class="btn btn-sm">Clore</button></form>{% endif %}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% endif %}
+  <div class="card-footer text-secondary small">Une alerte se ferme d'elle-même quand la boucle constate le retour à la normale. Les admins la reçoivent par courriel.</div>
+</div>
 {% endblock %}

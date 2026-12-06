@@ -1,4 +1,4 @@
-// QuietHive — comportements de l'interface (sans script inline : CSP stricte)
+// QuietHive — comportements de l'interface (sans script inline : CSP stricte). Tabler fournit Bootstrap.
 (function () {
   "use strict";
   const csrf = () => (document.querySelector('meta[name="csrf"]') || {}).content || "";
@@ -8,48 +8,56 @@
   });
 
   // Modale unique : tout contenu chargé dans #modale-contenu ouvre la boîte de dialogue
-  const modale = () => document.getElementById("modale");
+  const modaleEl = () => document.getElementById("modale");
+  const modale = () => (window.tabler && modaleEl() ? window.tabler.Modal.getOrCreateInstance(modaleEl()) : null);
   document.addEventListener("htmx:afterSwap", (e) => {
-    if (e.detail.target && e.detail.target.id === "modale-contenu") {
-      const d = modale();
-      if (d && !d.open) d.showModal();
+    const t = e.detail.target;
+    if (!t) return;
+    if (t.id === "modale-contenu") {
+      const m = modale();
+      if (m && !modaleEl().classList.contains("show")) m.show();
     }
-    if (e.detail.target && e.detail.target.id === "toast") {
-      setTimeout(() => { e.detail.target.innerHTML = ""; }, 6000);
+    if (t.id === "toast") {
+      setTimeout(() => { t.innerHTML = ""; }, 7000);
     }
+    if (window.tabler && window.tabler.init) window.tabler.init(t);
   });
-  document.body.addEventListener("fermer-modale", () => { const d = modale(); if (d && d.open) d.close(); });
+  document.addEventListener("hidden.bs.modal", (e) => {
+    if (e.target.id === "modale") document.getElementById("modale-contenu").innerHTML = "";
+  });
+  document.body.addEventListener("fermer-modale", () => { const m = modale(); if (m) m.hide(); });
+
   document.addEventListener("click", (e) => {
     const t = e.target;
-    if (t.matches("[data-fermer]")) { const d = t.closest("dialog"); if (d) d.close(); }
-    if (t.closest && t.closest("[data-port]")) {
-      const b = t.closest("[data-port]");
+    if (t.closest("[data-fermer]")) { const m = modale(); if (m) m.hide(); }
+    const b = t.closest("[data-port]");
+    if (b) {
+      e.preventDefault();
       const input = document.getElementById(b.dataset.cible || "port");
       if (input) { input.value = b.dataset.port; input.focus(); }
       document.querySelectorAll("[data-port].choisi").forEach((x) => x.classList.remove("choisi"));
       b.classList.add("choisi");
     }
-    if (t.matches("[data-copier]")) {
-      const el = document.getElementById(t.dataset.copier);
-      if (el && navigator.clipboard) navigator.clipboard.writeText(el.textContent.trim()).then(() => { t.textContent = "Copié"; });
+    const c = t.closest("[data-copier]");
+    if (c) {
+      const el = document.getElementById(c.dataset.copier);
+      if (el && navigator.clipboard) navigator.clipboard.writeText(el.textContent.trim()).then(() => { c.textContent = "Copié"; });
     }
   });
-  const d = modale();
-  if (d) d.addEventListener("click", (e) => { if (e.target === d) d.close(); });
 
-  // Affiche ou masque des blocs selon la valeur d'un champ : data-montrer="nom=valeur"
+  // Affiche ou masque des blocs selon la valeur d'un champ : data-montrer="nom=valeur1|valeur2"
   function maj() {
     document.querySelectorAll("[data-montrer]").forEach((el) => {
       const [nom, vals] = el.dataset.montrer.split("=");
       const champ = document.querySelector(`[name="${nom}"]:checked`) || document.querySelector(`select[name="${nom}"]`) || document.querySelector(`[name="${nom}"]`);
-      let v = champ ? (champ.type === "checkbox" ? (champ.checked ? "on" : "") : champ.value) : "";
+      const v = champ ? (champ.type === "checkbox" ? (champ.checked ? "on" : "") : champ.value) : "";
       el.hidden = !vals.split("|").includes(v);
     });
   }
   document.addEventListener("change", maj);
   document.addEventListener("htmx:afterSettle", maj);
-  document.addEventListener("DOMContentLoaded", maj);
+  maj();
 
-  // Toast serveur (messages flash) : disparition automatique
-  document.querySelectorAll(".flash[data-auto]").forEach((f) => setTimeout(() => f.remove(), 8000));
+  // Messages de confirmation : disparition automatique
+  document.querySelectorAll(".alert[data-auto]").forEach((f) => setTimeout(() => f.remove(), 8000));
 })();

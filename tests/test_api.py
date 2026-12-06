@@ -25,15 +25,17 @@ def test_chaque_action_de_l_interface_a_son_point_d_api():
 
 @pytest.fixture
 async def client(demo):
-    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=APP), base_url="http://test",
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=APP), base_url="http://quiethive.test",
                                  follow_redirects=True) as c:
         yield c
 
 
 async def _login(c, tenant, login, pw=MDP):
+    """Connexion sur l'adresse de la collectivité (<slug>.quiethive.test) : rien à choisir."""
+    c.base_url = f"http://{tenant}.quiethive.test"
     r = await c.get("/connexion")
     csrf = re.search(r'name="csrf" content="([^"]+)"', r.text).group(1)
-    r = await c.post("/connexion", data={"csrf": csrf, "tenant": tenant, "login": login, "mot_de_passe": pw})
+    r = await c.post("/connexion", data={"csrf": csrf, "login": login, "mot_de_passe": pw})
     return r, re.search(r'name="csrf" content="([^"]+)"', r.text).group(1)
 
 

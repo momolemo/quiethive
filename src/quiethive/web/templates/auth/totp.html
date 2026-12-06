@@ -1,28 +1,31 @@
 {% extends "base.html" %}
+{% import "_ui.html" as ui %}
 {% block titre %}Double authentification{% endblock %}
-{% block contenu %}
-<div class="centre"><div class="panneau">
+{% block simple %}
+<div class="card card-md">
+  <div class="card-body">
 {% if mode == 'verifier' %}
-  <h1>Code de vérification</h1>
-  <p class="aide">Saisissez le code à 6 chiffres affiché par votre application d'authentification.</p>
-  {% if erreur %}<div class="flash err">{{ erreur }}</div>{% endif %}
-  <form method="post" action="/connexion/totp">
-    <input type="hidden" name="csrf" value="{{ csrf }}">
-    <input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" required autofocus>
-    <p><button class="btn-grand">Valider</button></p>
-  </form>
+    <h2 class="h2 text-center mb-1">Code de vérification</h2>
+    <p class="text-secondary text-center mb-4">Saisissez le code à 6 chiffres affiché par votre application d'authentification.</p>
+    {% if erreur %}{{ ui.alerte('err', erreur) }}{% endif %}
+    <form method="post" action="/connexion/totp">
+      {{ ui.csrf_input(csrf) }}
+      <input type="text" class="form-control form-control-lg text-center mb-3" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" aria-label="Code" required autofocus>
+      <button class="btn btn-primary w-100">Valider</button>
+    </form>
 {% else %}
-  <h1>Activer la double authentification</h1>
-  {% if obligatoire %}<p class="flash">Votre collectivité l'exige pour votre compte.</p>{% endif %}
-  <p class="aide">Scannez ce code avec une application TOTP (FreeOTP, Aegis, Google Authenticator…), puis saisissez le code affiché.</p>
-  <div class="qr">{{ qr | safe }}</div>
-  <p class="aide">Saisie manuelle : <span class="mono">{{ secret }}</span></p>
-  {% if request.query_params.get('erreur') %}<div class="flash err">Code incorrect, réessayez.</div>{% endif %}
-  <form method="post" action="/connexion/totp/activer">
-    <input type="hidden" name="csrf" value="{{ csrf }}">
-    <input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" required autofocus>
-    <p><button class="btn-grand">Activer</button></p>
-  </form>
+    <h2 class="h2 text-center mb-1">Activer la double authentification</h2>
+    {% if obligatoire %}<p class="text-center"><span class="badge bg-yellow-lt">Exigée pour votre compte</span></p>{% endif %}
+    <p class="text-secondary text-center">Scannez ce code avec une application TOTP (FreeOTP, Aegis, Google Authenticator…), puis saisissez le code affiché.</p>
+    <div class="qr text-center mb-2">{{ qr | safe }}</div>
+    <p class="text-secondary text-center small">Saisie manuelle : <span class="mono user-select-all">{{ secret }}</span></p>
+    {% if request.query_params.get('erreur') %}{{ ui.alerte('err', 'Code incorrect, réessayez.') }}{% endif %}
+    <form method="post" action="/connexion/totp/activer">
+      {{ ui.csrf_input(csrf) }}
+      <input type="text" class="form-control form-control-lg text-center mb-3" name="code" inputmode="numeric" autocomplete="one-time-code" aria-label="Code" required autofocus>
+      <button class="btn btn-primary w-100">Activer</button>
+    </form>
 {% endif %}
-</div></div>
+  </div>
+</div>
 {% endblock %}

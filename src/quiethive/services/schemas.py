@@ -150,7 +150,16 @@ class CreneauIn(_M):
 
 
 class TenantIn(_M):
-    slug: str = Field(pattern=r"^[a-z0-9][a-z0-9-]{1,61}$")
+    slug: str = Field(pattern=r"^[a-z0-9][a-z0-9-]{0,61}[a-z0-9]$",
+                      description="Sous-domaine de la collectivité : <slug>.<domaine>")
     nom: str = Field(min_length=2, max_length=200)
     admin_login: str = Field("admin", min_length=2)
     admin_email: str = ""
+
+    @field_validator("slug")
+    @classmethod
+    def _pas_reserve(cls, v: str) -> str:
+        from ..web.site import slug_reserve
+        if slug_reserve(v):
+            raise ValueError("ce sous-domaine est réservé")
+        return v

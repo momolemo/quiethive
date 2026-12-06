@@ -1,43 +1,69 @@
 {% extends "base.html" %}
+{% import "_ui.html" as ui %}
 {% block titre %}Utilisateurs{% endblock %}
-{% block contenu %}
-<div class="entete"><h1>Utilisateurs</h1><a class="btn sec" href="/admin/droits">Droits et groupes</a></div>
+{% block actions %}
 {% if ctx.au_moins('admin') and etabs|length > 1 %}
-<form class="filtres" method="get"><div><label>Établissement</label><select name="etablissement"><option value="">Tous</option>{% for e in etabs %}<option value="{{ e.id }}" {{ 'selected' if etab_choisi == e.id }}>{{ e.nom }}</option>{% endfor %}</select></div><button class="sec">Filtrer</button></form>
-{% endif %}
-<table class="t">
-<tr><th>Identifiant</th><th>Nom</th><th>Rôle</th><th>Établissement</th><th>Connexion via</th><th>2FA</th><th>Dernière connexion</th></tr>
-{% for u in users %}
-<tr><td><a href="/admin/utilisateurs/{{ u.id }}">{{ u.login }}</a>{% if u.secours %} <span class="tag plan">secours</span>{% endif %}{% if not u.actif %} <span class="tag err">désactivé</span>{% endif %}</td>
-<td>{{ u.nom }}</td><td>{{ ROLE_LABEL[u.role] }}</td><td>{{ u.etablissement.nom if u.etablissement else '' }}</td>
-<td>{{ u.provider.nom }}</td><td>{{ 'oui' if u.totp_actif else '' }}</td><td>{{ u.last_login|dt('%d/%m/%Y %H:%M') }}</td></tr>
-{% endfor %}
-</table>
-<p class="aide">Les comptes LDAP et OIDC sont créés à la première connexion ; leur rôle vient des groupes ou des claims (voir Réglages → Authentification). Les droits sur les salles s'attribuent ici : les annuaires ne connaissent pas les salles.</p>
-<div class="panneau">
-<h2>Créer un compte local</h2>
-<form method="post" action="/admin/utilisateurs">
-  <input type="hidden" name="csrf" value="{{ csrf }}">
-  <div class="ligne">
-    <div><label>Identifiant</label><input type="text" name="login" required></div>
-    <div><label>Nom</label><input type="text" name="nom"></div>
-    <div><label>Courriel</label><input type="email" name="email"></div>
-  </div>
-  <div class="ligne">
-    <div><label>Rôle</label><select name="role">
-      <option value="enseignant">Enseignant</option>
-      {% if ctx.au_moins('admin') %}<option value="directeur">Directeur ou référent</option><option value="admin">Admin collectivité</option><option value="service">Compte de service (API)</option>{% endif %}
-    </select></div>
-    <div><label>Établissement</label><select name="etablissement_id">{% if ctx.au_moins('admin') %}<option value="">—</option>{% endif %}{% for e in etabs %}<option value="{{ e.id }}">{{ e.nom }}</option>{% endfor %}</select></div>
-    <div><label>Mot de passe (vide = généré)</label><input type="password" name="mot_de_passe" autocomplete="new-password"></div>
-  </div>
-  {% if oidc %}
-  <div class="ligne" data-montrer="role=service">
-    <div><label>Ou : client OIDC autorisé (client credentials), sans mot de passe</label><input type="text" name="client_oidc" class="mono" placeholder="client_id chez le fournisseur"></div>
-    <div><label>Fournisseur</label><select name="fournisseur_id">{% for p in oidc %}<option value="{{ p.id }}">{{ p.nom }}</option>{% endfor %}</select></div>
-  </div>
-  {% endif %}
-  <p><button>Créer</button></p>
+<form method="get" class="d-flex gap-2">
+  <select name="etablissement" class="form-select" aria-label="Établissement"><option value="">Tous les établissements</option>{% for e in etabs %}<option value="{{ e.id }}" {{ 'selected' if etab_choisi == e.id }}>{{ e.nom }}</option>{% endfor %}</select>
+  <button class="btn">Filtrer</button>
 </form>
+{% endif %}
+<a class="btn" href="/admin/droits"><i class="ti ti-key me-2" aria-hidden="true"></i>Droits et groupes</a>
+{% endblock %}
+{% block contenu %}
+<div class="card mb-3">
+  <div class="table-responsive">
+  <table class="table table-vcenter card-table">
+    <thead><tr><th>Utilisateur</th><th>Rôle</th><th>Établissement</th><th>Connexion via</th><th>2FA</th><th>Dernière connexion</th></tr></thead>
+    <tbody>
+    {% for u in users %}
+    <tr>
+      <td>
+        <div class="d-flex align-items-center">
+          <span class="avatar avatar-sm me-2 bg-secondary-lt">{{ (u.nom or u.login)[:2]|upper }}</span>
+          <div>
+            <a href="/admin/utilisateurs/{{ u.id }}" class="fw-medium">{{ u.nom or u.login }}</a>
+            {% if u.secours %}<span class="badge bg-blue-lt ms-1">secours</span>{% endif %}{% if not u.actif %}<span class="badge bg-red-lt ms-1">désactivé</span>{% endif %}
+            <div class="text-secondary small mono">{{ u.login }}</div>
+          </div>
+        </div>
+      </td>
+      <td>{{ ROLE_LABEL[u.role] }}</td>
+      <td class="text-secondary">{{ u.etablissement.nom if u.etablissement else '' }}</td>
+      <td><span class="badge bg-secondary-lt">{{ u.provider.nom }}</span></td>
+      <td>{% if u.totp_actif %}<i class="ti ti-shield-check text-green" aria-label="activée"></i>{% endif %}</td>
+      <td class="text-secondary text-nowrap">{{ u.last_login|dt('%d/%m/%Y %H:%M') }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <div class="card-footer text-secondary small">Les comptes LDAP et OIDC sont créés à la première connexion ; leur rôle vient des groupes ou des claims (voir Réglages → Authentification). Les droits sur les salles s'attribuent ici : les annuaires ne connaissent pas les salles.</div>
 </div>
+<form method="post" action="/admin/utilisateurs" class="card">
+  {{ ui.csrf_input(csrf) }}
+  <div class="card-header"><h3 class="card-title">Créer un compte local</h3></div>
+  <div class="card-body">
+    <div class="row g-2 mb-3">
+      <div class="col-md-4"><label class="form-label">Identifiant</label><input type="text" class="form-control" name="login" required></div>
+      <div class="col-md-4"><label class="form-label">Nom</label><input type="text" class="form-control" name="nom"></div>
+      <div class="col-md-4"><label class="form-label">Courriel</label><input type="email" class="form-control" name="email"></div>
+    </div>
+    <div class="row g-2">
+      <div class="col-md-4"><label class="form-label">Rôle</label><select class="form-select" name="role">
+        <option value="enseignant">Enseignant</option>
+        {% if ctx.au_moins('admin') %}<option value="directeur">Directeur ou référent</option><option value="admin">Admin collectivité</option><option value="service">Compte de service (API)</option>{% endif %}
+      </select></div>
+      <div class="col-md-4"><label class="form-label">Établissement</label><select class="form-select" name="etablissement_id">{% if ctx.au_moins('admin') %}<option value="">—</option>{% endif %}{% for e in etabs %}<option value="{{ e.id }}">{{ e.nom }}</option>{% endfor %}</select></div>
+      <div class="col-md-4"><label class="form-label">Mot de passe <span class="form-label-description">vide = généré</span></label><input type="password" class="form-control" name="mot_de_passe" autocomplete="new-password"></div>
+    </div>
+    {% if oidc %}
+    <div class="row g-2 mt-1" data-montrer="role=service">
+      <div class="col-md-8"><label class="form-label">Ou : client OIDC autorisé (client credentials), sans mot de passe</label><input type="text" class="form-control mono" name="client_oidc" placeholder="client_id chez le fournisseur"></div>
+      <div class="col-md-4"><label class="form-label">Fournisseur</label><select class="form-select" name="fournisseur_id">{% for p in oidc %}<option value="{{ p.id }}">{{ p.nom }}</option>{% endfor %}</select></div>
+    </div>
+    {% endif %}
+  </div>
+  <div class="card-footer text-end"><button class="btn btn-primary"><i class="ti ti-user-plus me-2" aria-hidden="true"></i>Créer</button></div>
+</form>
 {% endblock %}

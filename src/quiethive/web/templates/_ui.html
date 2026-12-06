@@ -1,0 +1,57 @@
+{# Petits composants Tabler partagés par les gabarits #}
+{% macro i(nom, cls="") %}<i class="ti ti-{{ nom }} {{ cls }}" aria-hidden="true"></i>{% endmacro %}
+
+{% macro vide(titre, texte="", icone="mood-empty", action=None) %}
+<div class="empty">
+  <div class="empty-icon"><i class="ti ti-{{ icone }}" aria-hidden="true"></i></div>
+  <p class="empty-title">{{ titre }}</p>
+  {% if texte %}<p class="empty-subtitle text-secondary">{{ texte }}</p>{% endif %}
+  {% if action %}<div class="empty-action">{{ action }}</div>{% endif %}
+</div>
+{% endmacro %}
+
+{% macro alerte(kind, msg, auto=False) %}
+{% set c = {'ok': 'success', 'err': 'danger', 'warn': 'warning', 'info': 'info'}.get(kind, 'info') %}
+{% set ic = {'ok': 'circle-check', 'err': 'alert-circle', 'warn': 'alert-triangle'}.get(kind, 'info-circle') %}
+<div class="alert alert-{{ c }} alert-dismissible" role="alert" {% if auto %}data-auto{% endif %}>
+  <div class="alert-icon"><i class="ti ti-{{ ic }}" aria-hidden="true"></i></div>
+  <div class="text-break">{{ msg }}</div>
+  <a class="btn-close" data-bs-dismiss="alert" aria-label="Fermer"></a>
+</div>
+{% endmacro %}
+
+{% macro kpi(valeur, libelle, icone, couleur="primary", alerte=False, cls="col-sm-6 col-lg-4") %}
+<div class="{{ cls }}">
+  <div class="card card-sm h-100">
+    <div class="card-body">
+      <div class="row align-items-center">
+        <div class="col-auto"><span class="bg-{{ 'danger' if alerte else couleur }} text-white avatar"><i class="ti ti-{{ icone }} fs-2" aria-hidden="true"></i></span></div>
+        <div class="col">
+          <div class="h2 mb-0 {{ 'text-danger' if alerte }}">{{ valeur }}</div>
+          <div class="text-secondary small">{{ libelle }}</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endmacro %}
+
+{# Badge d'état d'une borne / salle #}
+{% macro etat(e, texte=None) %}
+{% set c = {'actif': 'green', 'emet': 'green', 'demarrage': 'yellow', 'planifie': 'blue', 'injoignable': 'red',
+            'hors_plage': 'red', 'eteint': 'secondary', 'sans_borne': 'secondary', 'inconnu': 'secondary'}.get(e, 'secondary') %}
+<span class="badge bg-{{ c }}-lt">{{ texte or e|replace('_', ' ') }}</span>
+{% endmacro %}
+
+{% macro oui_non(v, oui="oui", non="non") %}
+{% if v %}<span class="badge bg-green-lt">{{ oui }}</span>{% else %}<span class="badge bg-secondary-lt">{{ non }}</span>{% endif %}
+{% endmacro %}
+
+{% macro csrf_input(csrf) %}<input type="hidden" name="csrf" value="{{ csrf }}">{% endmacro %}
+
+{% macro modale_entete(titre) %}
+<div class="modal-header">
+  <h5 class="modal-title">{{ titre }}</h5>
+  <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+</div>
+{% endmacro %}

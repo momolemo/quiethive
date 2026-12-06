@@ -19,22 +19,17 @@ from ...services import admin as svc
 from ...services import schemas as sc
 from ...services.ctx import ServiceError
 from ..common import (
-    CtxDep, check_csrf, flash, form_dict, redirect, render, save_session, slug_depuis_hote, web_session,
+    CtxDep, check_csrf, flash, form_dict, redirect, render, save_session, web_session,
 )
+from ..site import site, url_tenant
 from ..ratelimit import ECHECS_CONNEXION
 
 router = APIRouter()
-PLATEFORME = "__plateforme__"
 
 
 def _cookie(resp, tok: str) -> None:
     resp.set_cookie(ab.COOKIE, tok, httponly=True, secure=settings().qh_cookie_secure, samesite="lax",
                     max_age=12 * 3600, path="/")
-
-
-async def _tenants() -> list[Tenant]:
-    async with dbm.session() as s:
-        return list((await s.scalars(select(Tenant).where(Tenant.actif.is_(True)).order_by(Tenant.nom))).all())
 
 
 async def _providers_oidc(t: Tenant) -> list[AuthProvider]:
@@ -44,25 +39,25 @@ async def _providers_oidc(t: Tenant) -> list[AuthProvider]:
                                      .order_by(AuthProvider.ordre))).all())
 
 
-@router.get("/connexion")
-async def page_connexion(request: Request, t: str | None = None, erreur: str | None = None):
-    slug = slug_depuis_hote(request) or t
-    tenant = None
-    tenants = await _tenants()
-    if slug and slug != PLATEFORME:
-        tenant = next((x for x in tenants if x.slug == slug), None)
-    oidc = await _providers_oidc(tenant) if tenant else []
+async def _page_connexion(request: Request, erreur: str | None = None, status: int = 200):
+    st = site(request)
+    oidc = await _providers_oidc(st.tenant) if st.tenant else []
     ws = await web_session(request)
+    tok = None
     if ws is None:
         async with dbm.session() as s:
             tok, ws = await ab.creer_session(s, etape="anonyme")
         request.state.ws = ws
-        resp = await render(request, "auth/connexion.html", tenants=tenants, choisi=tenant, slug=slug,
-                            oidc=oidc, erreur=erreur, sous_domaine=bool(slug_depuis_hote(request)))
+    resp = await render(request, "auth/connexion.html", status=status, oidc=oidc, erreur=erreur,
+                        plateforme=st.kind == "plateforme", collectivite=st.tenant)
+    if tok:
         _cookie(resp, tok)
-        return resp
-    return await render(request, "auth/connexion.html", tenants=tenants, choisi=tenant, slug=slug, oidc=oidc,
-                        erreur=erreur, sous_domaine=bool(slug_depuis_hote(request)))
+    return resp
+
+
+@router.get("/connexion")
+async def page_connexion(request: Request, erreur: str | None = None):
+    return await _page_connexion(request, erreur)
 
 
 async def _ouvrir_session(request: Request, **kw) -> RedirectResponse:
@@ -88,14 +83,14 @@ async def post_connexion(request: Request):
     if ws is None:
         return RedirectResponse("/connexion", status_code=303)
     check_csrf(request, ws, form.get("csrf"))
-    slug = slug_depuis_hote(request) or str(form.get("tenant", ""))
+    st = site(request)
+    slug = st.slug or "plateforme"
     login, pw = str(form.get("login", "")).strip(), str(form.get("mot_de_passe", ""))
     ip = request.client.host if request.client else ""
     cle = f"{ip}|{slug}|{login.lower()}"
     if ECHECS_CONNEXION.depasse(cle) or ECHECS_CONNEXION.depasse(ip + "|*"):
-        return await render(request, "auth/connexion.html", tenants=await _tenants(), choisi=None, slug=slug,
-                            oidc=[], erreur="trop de tentatives : patientez quelques minutes", status=429)
-    if slug == PLATEFORME:
+        return await _page_connexion(request, "trop de tentatives : patientez quelques minutes", 429)
+    if st.kind == "plateforme":
         async with dbm.session() as s:
             pu = await s.scalar(select(PlatformUser).where(PlatformUser.login == login.lower()))
             ok = pu is not None and pu.actif and ab.verify_password(pu.password_hash, pw)
@@ -105,13 +100,13 @@ async def post_connexion(request: Request):
         if not ok:
             ECHECS_CONNEXION.ajouter(cle)
             ECHECS_CONNEXION.ajouter(ip + "|*")
-            return RedirectResponse(f"/connexion?t={PLATEFORME}&erreur=identifiant+ou+mot+de+passe+incorrect", 303)
+            return RedirectResponse("/connexion?erreur=identifiant+ou+mot+de+passe+incorrect", 303)
         ECHECS_CONNEXION.reset(cle)
         etape = "totp" if pu.totp_actif else "totp_setup"   # obligatoire pour les admins plateforme
         return await _ouvrir_session(request, platform_user_id=pu.id, etape=etape)
-    tenant = next((x for x in await _tenants() if x.slug == slug), None)
+    tenant = st.tenant
     if tenant is None:
-        return RedirectResponse("/connexion?erreur=choisissez+votre+collectivit%C3%A9", 303)
+        return RedirectResponse("/", 303)
     async with dbm.session(tenant.id) as s:
         try:
             u = await connexion_mot_de_passe(s, tenant, login, pw)
@@ -123,7 +118,7 @@ async def post_connexion(request: Request):
                           acteur=login[:100], details={"ip": ip}))
             await s.commit()
             from urllib.parse import quote
-            return RedirectResponse(f"/connexion?t={tenant.slug}&erreur={quote(str(e))}", 303)
+            return RedirectResponse(f"/connexion?erreur={quote(str(e))}", 303)
         await s.refresh(u, ["provider"])
         ECHECS_CONNEXION.reset(cle)
         etape = "totp" if u.totp_actif else ("totp_setup" if totp_exige(tenant, u) else "ok")
@@ -248,35 +243,11 @@ async def deconnexion(request: Request):
 # ---------------------------------------------------------------------------
 # OIDC
 # ---------------------------------------------------------------------------
-def _redirect_uri(request: Request) -> str:
-    return settings().qh_public_url.rstrip("/") + "/connexion/oidc/retour"
+def _redirect_uri(tenant: Tenant) -> str:
+    return url_tenant(tenant.slug) + "/connexion/oidc/retour"
 
 
-@router.get("/connexion/oidc/{slug}/{provider}")
-async def oidc_depart(request: Request, slug: str, provider: str):
-    tenant = next((x for x in await _tenants() if x.slug == slug), None)
-    if tenant is None:
-        return RedirectResponse("/connexion", 303)
-    async with dbm.session(tenant.id) as s:
-        p = await s.scalar(select(AuthProvider).where(AuthProvider.slug == provider, AuthProvider.type == "oidc",
-                                                      AuthProvider.actif.is_(True)))
-    if p is None:
-        return RedirectResponse(f"/connexion?t={slug}", 303)
-    try:
-        cfg = oidcm.OidcConfig(**p.config)
-        secret = (await vault().read(p.secret_ref)).get("client_secret", "") if p.secret_ref else ""
-        url, pending = await oidcm.url_autorisation(cfg, secret, _redirect_uri(request))
-    except (oidcm.OidcError, SecretError, Exception) as e:
-        from urllib.parse import quote
-        return RedirectResponse(f"/connexion?t={slug}&erreur={quote('fournisseur indisponible : ' + str(e)[:120])}", 303)
-    async with dbm.session() as s:
-        tok, ws = await ab.creer_session(s, etape="oidc", data={"oidc": {**pending, "tenant": str(tenant.id),
-                                                                         "provider": str(p.id)}})
-    resp = RedirectResponse(url, status_code=303)
-    _cookie(resp, tok)
-    return resp
-
-
+# Déclarée avant /connexion/oidc/{provider}, qui sinon la capterait.
 @router.get("/connexion/oidc/retour")
 async def oidc_retour(request: Request, code: str = "", state: str = "", error: str = ""):
     from urllib.parse import quote
@@ -284,28 +255,55 @@ async def oidc_retour(request: Request, code: str = "", state: str = "", error: 
     if ws is None or ws.etape != "oidc":
         return RedirectResponse("/connexion?erreur=session+expir%C3%A9e", 303)
     pending = (ws.data or {}).get("oidc", {})
-    tenant_id = uuid.UUID(pending["tenant"])
-    async with dbm.session() as s0:
-        tenant = await s0.get(Tenant, tenant_id)
+    tenant = site(request).tenant
+    if tenant is None or pending.get("tenant") != str(tenant.id):
+        return RedirectResponse("/connexion?erreur=session+expir%C3%A9e", 303)
+    tenant_id = tenant.id
     if error or not code or state != pending.get("state"):
-        return RedirectResponse(f"/connexion?t={tenant.slug}&erreur={quote('connexion refusée par le fournisseur')}", 303)
+        return RedirectResponse(f"/connexion?erreur={quote('connexion refusée par le fournisseur')}", 303)
     async with dbm.session(tenant_id) as s:
         p = await s.get(AuthProvider, uuid.UUID(pending["provider"]))
         try:
             cfg = oidcm.OidcConfig(**p.config)
             secret = (await vault().read(p.secret_ref)).get("client_secret", "") if p.secret_ref else ""
-            claims = await oidcm.echanger_code(cfg, secret, _redirect_uri(request), code, pending)
+            claims = await oidcm.echanger_code(cfg, secret, _redirect_uri(tenant), code, pending)
             u = await upsert(s, tenant, p, oidcm.identite(cfg, claims))
             if not u.actif:
                 raise LoginError("compte désactivé")
         except (oidcm.OidcError, LoginError, SecretError) as e:
             await s.rollback()
-            return RedirectResponse(f"/connexion?t={tenant.slug}&erreur={quote(str(e)[:200])}", 303)
+            return RedirectResponse(f"/connexion?erreur={quote(str(e)[:200])}", 303)
         await s.refresh(u, ["provider"])
         marquer_connexion(s, tenant, u, "oidc", request.client.host if request.client else "")
         await s.commit()
         uid = u.id
     return await _ouvrir_session(request, tenant_id=tenant_id, utilisateur_id=uid, etape="ok")
+
+
+@router.get("/connexion/oidc/{provider}")
+async def oidc_depart(request: Request, provider: str):
+    tenant = site(request).tenant
+    if tenant is None:
+        return RedirectResponse("/", 303)
+    async with dbm.session(tenant.id) as s:
+        p = await s.scalar(select(AuthProvider).where(AuthProvider.slug == provider, AuthProvider.type == "oidc",
+                                                      AuthProvider.actif.is_(True)))
+    if p is None:
+        return RedirectResponse("/connexion", 303)
+    try:
+        cfg = oidcm.OidcConfig(**p.config)
+        secret = (await vault().read(p.secret_ref)).get("client_secret", "") if p.secret_ref else ""
+        url, pending = await oidcm.url_autorisation(cfg, secret, _redirect_uri(tenant))
+    except (oidcm.OidcError, SecretError, Exception) as e:
+        from urllib.parse import quote
+        return RedirectResponse(f"/connexion?erreur={quote('fournisseur indisponible : ' + str(e)[:120])}", 303)
+    async with dbm.session() as s:
+        await ab.detruire_session(s, request.cookies.get(ab.COOKIE))
+        tok, ws = await ab.creer_session(s, etape="oidc", data={"oidc": {**pending, "tenant": str(tenant.id),
+                                                                         "provider": str(p.id)}})
+    resp = RedirectResponse(url, status_code=303)
+    _cookie(resp, tok)
+    return resp
 
 
 # ---------------------------------------------------------------------------

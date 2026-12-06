@@ -1,19 +1,30 @@
 {% extends "base.html" %}
+{% import "_ui.html" as ui %}
 {% block titre %}Créneaux{% endblock %}
+{% block pretitre %}<div class="page-pretitle">Les trois prochaines semaines</div>{% endblock %}
+{% block actions %}{% if salle %}<a class="btn" href="/creneaux"><i class="ti ti-list me-2" aria-hidden="true"></i>Toutes les salles</a>{% endif %}{% endblock %}
 {% block contenu %}
-<div class="entete"><h1>Créneaux à venir</h1>{% if salle %}<a class="btn sec" href="/creneaux">Toutes les salles</a>{% endif %}</div>
-<p class="aide">Les trois prochaines semaines. Un créneau hebdomadaire apparaît à chaque occurrence.</p>
-{% if not occs %}<div class="vide">Aucun créneau planifié.</div>{% else %}
-<table class="t">
-<tr><th>Jour</th><th>Horaire</th><th>Salle</th><th>Répétition</th><th>Commentaire</th><th></th></tr>
-{% for o in occs %}
-<tr>
-  <td>{{ o.debut|dt('%a %d/%m') }}</td><td>{{ o.debut|h }} – {{ o.fin|h }}</td><td>{{ o.salle }}</td>
-  <td>{% if o.hebdo %}chaque semaine{% if o.jusqu_au %} jusqu'au {{ o.jusqu_au.strftime('%d/%m') }}{% endif %}{% endif %}</td>
-  <td>{{ o.commentaire }}</td>
-  <td>{% if o.modifiable %}<button class="sec petit" hx-get="/creneaux/{{ o.id }}?depuis=agenda&date={{ local(o.debut).date().isoformat() }}" hx-target="#modale-contenu">Modifier</button>{% endif %}</td>
-</tr>
-{% endfor %}
-</table>
+<div class="card">
+{% if not occs %}
+  {{ ui.vide("Aucun créneau planifié", "Planifiez un créneau depuis la carte d'une salle.", "calendar-off") }}
+{% else %}
+  <div class="table-responsive">
+  <table class="table table-vcenter card-table">
+    <thead><tr><th>Jour</th><th>Horaire</th><th>Salle</th><th>Répétition</th><th>Commentaire</th><th></th></tr></thead>
+    <tbody>
+    {% for o in occs %}
+    <tr>
+      <td class="text-nowrap">{{ o.debut|dt('%a %d/%m') }}</td>
+      <td class="text-nowrap">{{ o.debut|h }} – {{ o.fin|h }}</td>
+      <td>{{ o.salle }}</td>
+      <td>{% if o.hebdo %}<span class="badge bg-blue-lt"><i class="ti ti-repeat me-1" aria-hidden="true"></i>chaque semaine{% if o.jusqu_au %} jusqu'au {{ o.jusqu_au.strftime('%d/%m') }}{% endif %}</span>{% endif %}</td>
+      <td class="text-secondary">{{ o.commentaire }}</td>
+      <td class="text-end">{% if o.modifiable %}<button class="btn btn-sm" hx-get="/creneaux/{{ o.id }}?depuis=agenda&date={{ local(o.debut).date().isoformat() }}" hx-target="#modale-contenu"><i class="ti ti-pencil me-1" aria-hidden="true"></i>Modifier</button>{% endif %}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
 {% endif %}
+</div>
 {% endblock %}

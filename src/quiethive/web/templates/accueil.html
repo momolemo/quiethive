@@ -1,24 +1,28 @@
 {% extends "base.html" %}
+{% import "_ui.html" as ui %}
 {% block titre %}Mes salles{% endblock %}
-{% block contenu %}
-<div class="entete">
-  <h1>Mes salles</h1>
+{% block pretitre %}<div class="page-pretitle d-lg-none">{{ tenant.nom }}</div>{% endblock %}
+{% block actions %}
   {% if etabs|length > 1 %}
-  <form class="filtres" method="get" action="/">
-    <select name="etablissement" aria-label="Établissement">
+  <form method="get" action="/" class="d-flex gap-2">
+    <select name="etablissement" class="form-select" aria-label="Établissement">
       <option value="">Tous les établissements</option>
       {% for id, nom in etabs %}<option value="{{ id }}" {{ 'selected' if etab_choisi == id }}>{{ nom }}</option>{% endfor %}
-    </select><button class="sec petit">Filtrer</button>
+    </select><button class="btn">Filtrer</button>
   </form>
   {% endif %}
-</div>
+{% endblock %}
+{% block contenu %}
 {% if user and not user.totp_actif and tenant.totp_politique == 'recommande' and user.provider.type != 'oidc' and ctx.au_moins('directeur') %}
-<div class="flash">La double authentification est recommandée pour votre compte : <a href="/connexion/totp/activer">l'activer</a>.</div>
+<div class="alert alert-info" role="alert">
+  <div class="alert-icon"><i class="ti ti-shield-lock" aria-hidden="true"></i></div>
+  <div>La double authentification est recommandée pour votre compte : <a href="/connexion/totp/activer" class="alert-link">l'activer</a>.</div>
+</div>
 {% endif %}
 {% if not cartes %}
-  <div class="vide">Aucune salle ne vous est attribuée. Demandez à votre directeur ou référent de vous donner un droit.</div>
+  <div class="card">{{ ui.vide("Aucune salle ne vous est attribuée", "Demandez à votre directeur ou référent de vous donner un droit.", "wifi-off") }}</div>
 {% else %}
-<div id="cartes" class="cartes" hx-get="/cartes{{ '?etablissement=' ~ etab_choisi if etab_choisi else '' }}" hx-trigger="every 5s" hx-swap="innerHTML">
+<div id="cartes" class="row row-cards" hx-get="/cartes{{ '?etablissement=' ~ etab_choisi if etab_choisi else '' }}" hx-trigger="every 5s" hx-swap="innerHTML">
   {% include "partials/cartes.html" %}
 </div>
 {% endif %}

@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block titre %}QuietHive{% endblock %}
+{% block simple %}
+<div class="card card-md">
+  <div class="card-body text-center">
+  {% if inconnu %}
+    <h2 class="h2">Adresse inconnue</h2>
+    <p class="text-secondary">Cette adresse ne correspond à aucun espace QuietHive actif.</p>
+  {% else %}
+    <h2 class="h2">Pilotage du Wi-Fi des écoles</h2>
+    <p class="text-secondary">Chaque collectivité a sa propre adresse, communiquée par son service informatique.</p>
+  {% endif %}
+  </div>
+</div>
+{% endblock %}

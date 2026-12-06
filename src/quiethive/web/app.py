@@ -36,9 +36,14 @@ def create_app() -> FastAPI:
     app.include_router(v1.router)
     app.mount("/static", StaticFiles(directory=str(Path(__file__).parent / "static")), name="static")
 
+    from .common import TEMPLATES
+    from .site import domaine_autorise, resoudre
+
+    LIBRES = ("/static/", "/sante", "/_tls/")
+
     @app.middleware("http")
     async def entetes(request: Request, call_next):
-        resp = await call_next(request)
+        resp = await _par_site(request, call_next)
         h = resp.headers
         h.setdefault("X-Content-Type-Options", "nosniff")
         h.setdefault("X-Frame-Options", "DENY")
@@ -50,6 +55,33 @@ def create_app() -> FastAPI:
         if request.url.path.startswith(("/admin", "/plateforme", "/compte", "/api")):
             h.setdefault("Cache-Control", "no-store")
         return resp
+
+    async def _par_site(request: Request, call_next):
+        """Route selon l'hôte : collectivité, administration de la plateforme ou page neutre."""
+        path = request.url.path
+        if path.startswith(LIBRES):
+            return await call_next(request)
+        st = await resoudre(request)
+        refus = None
+        if st.kind == "neutre":
+            refus = 200 if path == "/" else 404
+        elif st.kind == "tenant" and st.tenant is None:
+            refus = 404
+        elif st.kind == "tenant" and path.startswith("/plateforme"):
+            refus = 404
+        elif st.kind == "plateforme" and path.startswith("/api/v1") and not path.startswith("/api/v1/openapi"):
+            refus = 404
+        if refus is None:
+            return await call_next(request)
+        if path.startswith("/api/"):
+            return JSONResponse({"detail": "introuvable"}, 404)
+        return TEMPLATES.TemplateResponse(request, "neutre.html", {"request": request, "inconnu": refus == 404},
+                                          status_code=refus)
+
+    @app.get("/_tls/ask", include_in_schema=False)
+    async def tls_ask(domain: str = ""):
+        """Caddy (TLS à la demande) ne délivre un certificat qu'aux hôtes servis ; bloqué de l'extérieur."""
+        return JSONResponse({}, 200 if await domaine_autorise(domain) else 404)
 
     def api(request: Request) -> bool:
         return request.url.path.startswith("/api/")

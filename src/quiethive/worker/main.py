@@ -23,6 +23,7 @@ from ..models import Alerte, Journal, Tenant, Utilisateur
 from ..services import stats
 from ..services.salles import CANAL_RECONCILE
 from ..services.temps import local
+from ..web.site import url_tenant
 from . import metrics, taches
 from .reconcile import passage_tenant
 
@@ -185,7 +186,7 @@ class Worker:
                 msg["Subject"] = f"[QuietHive] {len(nouvelles)} alerte(s) — {t.nom}"
                 msg["From"] = self.cfg.smtp_from
                 msg["To"] = ", ".join(sorted(dests))
-                msg.set_content(f"Nouvelles alertes pour {t.nom} :\n\n{corps}\n\n{self.cfg.qh_public_url}/admin/alertes\n")
+                msg.set_content(f"Nouvelles alertes pour {t.nom} :\n\n{corps}\n\n{url_tenant(t.slug)}/admin/alertes\n")
                 try:
                     await asyncio.to_thread(self._smtp, msg)
                 except Exception as e:

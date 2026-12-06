@@ -1,27 +1,51 @@
 {% extends "base.html" %}
-{% block titre %}Jetons d'API{% endblock %}
+{% import "_ui.html" as ui %}
+{% block titre %}Réglages{% endblock %}
 {% block contenu %}
-<h1>Réglages</h1>{% include "admin/_reglages_nav.html" %}
-<p class="aide">Jetons personnels et de comptes de service, avec portées (lecture, pilotage, admin), expiration et révocation ; stockés hachés. Documentation : <a href="/api/docs">/api/docs</a>.</p>
-{% if nouveau %}<div class="flash">Copiez ce jeton maintenant, il ne sera plus affiché :<br><span class="mono" id="jeton">{{ nouveau }}</span> <button class="sec petit" data-copier="jeton">Copier</button></div>{% endif %}
-<table class="t"><tr><th>Nom</th><th>Propriétaire</th><th>Préfixe</th><th>Portées</th><th>Expire</th><th>Dernier usage</th><th></th></tr>
-{% for j in jetons %}<tr><td>{{ j.nom }}</td><td>{{ j.utilisateur.login }}</td><td class="mono">qh_{{ j.prefixe }}_…</td><td>{% for p in j.portees %}<span class="tag">{{ p }}</span> {% endfor %}</td>
-<td>{{ j.expire_at|dt('%d/%m/%Y') or 'jamais' }}</td><td>{{ j.derniere_utilisation|dt }}</td>
-<td>{% if j.revoque_at %}<span class="tag err">révoqué</span>{% else %}<form method="post" action="/admin/jetons/{{ j.id }}/revoquer"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="danger petit">Révoquer</button></form>{% endif %}</td></tr>
-{% else %}<tr><td colspan="7" class="aide">Aucun jeton.</td></tr>{% endfor %}
-</table>
-<div class="panneau" style="margin-top:1rem">
-<h2>Nouveau jeton de compte de service</h2>
-{% if not services %}<p class="aide">Créez d'abord un utilisateur de rôle « Compte de service » dans Utilisateurs, et donnez-lui des droits sur les salles s'il doit piloter.</p>{% else %}
-<form method="post" action="/admin/jetons">
-  <input type="hidden" name="csrf" value="{{ csrf }}">
-  <div class="ligne"><div><label>Compte de service</label><select name="utilisateur_id">{% for u in services %}<option value="{{ u.id }}">{{ u.login }}</option>{% endfor %}</select></div>
-  <div><label>Nom du jeton</label><input type="text" name="nom" required></div><div><label>Expire le</label><input type="date" name="expire_le"></div></div>
-  <label class="check"><input type="checkbox" name="portees" value="lecture" checked> lecture</label>
-  <label class="check"><input type="checkbox" name="portees" value="pilotage"> pilotage</label>
-  <label class="check"><input type="checkbox" name="portees" value="admin"> admin</label>
-  <button>Créer</button>
-</form>{% endif %}
-<p class="aide">Vos jetons personnels se créent dans <a href="/compte">Mon compte</a>.</p>
+{% include "admin/_reglages_nav.html" %}
+{% if nouveau %}
+<div class="alert alert-warning" role="alert"><div class="alert-icon"><i class="ti ti-key" aria-hidden="true"></i></div>
+  <div>Copiez ce jeton maintenant, il ne sera plus affiché :
+    <div class="mt-2 d-flex gap-2 align-items-center"><code class="text-break" id="jeton">{{ nouveau }}</code><button class="btn btn-sm" data-copier="jeton">Copier</button></div></div></div>
+{% endif %}
+<div class="card mb-3">
+  <div class="card-header"><h3 class="card-title">Jetons d'API</h3></div>
+  <div class="card-body pb-0"><p class="text-secondary">Jetons personnels et de comptes de service, avec portées (lecture, pilotage, admin), expiration et révocation ; stockés hachés. Documentation : <a href="/api/docs">/api/docs</a>.</p></div>
+  <div class="table-responsive">
+  <table class="table table-vcenter card-table">
+    <thead><tr><th>Nom</th><th>Propriétaire</th><th>Préfixe</th><th>Portées</th><th>Expire</th><th>Dernier usage</th><th></th></tr></thead>
+    <tbody>
+    {% for j in jetons %}
+    <tr>
+      <td>{{ j.nom }}</td><td>{{ j.utilisateur.login }}</td><td class="mono">qh_{{ j.prefixe }}_…</td>
+      <td>{% for p in j.portees %}<span class="badge bg-blue-lt me-1">{{ p }}</span>{% endfor %}</td>
+      <td class="text-secondary">{{ j.expire_at|dt('%d/%m/%Y') or 'jamais' }}</td><td class="text-secondary">{{ j.derniere_utilisation|dt }}</td>
+      <td class="text-end">{% if j.revoque_at %}<span class="badge bg-red-lt">révoqué</span>{% else %}<form method="post" action="/admin/jetons/{{ j.id }}/revoquer">{{ ui.csrf_input(csrf) }}<button class="btn btn-sm btn-ghost-danger">Révoquer</button></form>{% endif %}</td>
+    </tr>
+    {% else %}<tr><td colspan="7" class="text-secondary">Aucun jeton.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+<div class="card">
+  <div class="card-header"><h3 class="card-title">Nouveau jeton de compte de service</h3></div>
+  {% if not services %}
+  <div class="card-body text-secondary">Créez d'abord un utilisateur de rôle « Compte de service » dans Utilisateurs, et donnez-lui des droits sur les salles s'il doit piloter.</div>
+  {% else %}
+  <form method="post" action="/admin/jetons">
+    {{ ui.csrf_input(csrf) }}
+    <div class="card-body">
+      <div class="row g-2 mb-3">
+        <div class="col-md-4"><label class="form-label">Compte de service</label><select class="form-select" name="utilisateur_id">{% for u in services %}<option value="{{ u.id }}">{{ u.login }}</option>{% endfor %}</select></div>
+        <div class="col-md-5"><label class="form-label">Nom du jeton</label><input type="text" class="form-control" name="nom" required></div>
+        <div class="col-md-3"><label class="form-label">Expire le</label><input type="date" class="form-control" name="expire_le"></div>
+      </div>
+      <label class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="portees" value="lecture" checked><span class="form-check-label">lecture</span></label>
+      <label class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="portees" value="pilotage"><span class="form-check-label">pilotage</span></label>
+      <label class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="portees" value="admin"><span class="form-check-label">admin</span></label>
+    </div>
+    <div class="card-footer d-flex align-items-center"><span class="text-secondary small me-auto">Vos jetons personnels se créent dans <a href="/compte">Mon compte</a>.</span><button class="btn btn-primary">Créer</button></div>
+  </form>
+  {% endif %}
 </div>
 {% endblock %}

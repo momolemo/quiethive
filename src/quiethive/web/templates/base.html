@@ -1,62 +1,169 @@
-<!doctype html>
+{% import "_ui.html" as ui %}<!doctype html>
 <html lang="fr">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="csrf" content="{{ csrf }}">
 <title>{% block titre %}QuietHive{% endblock %}{% if tenant %} · {{ tenant.nom }}{% endif %}</title>
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/vendor/tabler/tabler.min.css">
+<link rel="stylesheet" href="/static/vendor/tabler-icons/tabler-icons.min.css">
 <link rel="stylesheet" href="/static/app.css">
+<script src="/static/vendor/tabler/tabler.min.js" defer></script>
 <script src="/static/htmx.min.js" defer></script>
 <script src="/static/app.js" defer></script>
 </head>
-<body>
+<body{% if not (ctx or pu) %} class="d-flex flex-column"{% endif %}>
+<script src="/static/vendor/tabler/tabler-theme.min.js"></script>
+<a href="#contenu" class="visually-hidden-focusable skip-link">Aller au contenu</a>
 {% if ctx or pu %}
-<header class="top">
-  <a class="logo" href="{{ '/' if ctx else '/plateforme' }}">QuietHive</a>
-  {% if tenant %}<span class="tenant">{{ tenant.nom }}</span>{% endif %}
-  <nav>
-  {% if ctx %}
-    <a href="/" class="{{ 'actif' if path == '/' }}">Mes salles</a>
-    <a href="/creneaux" class="{{ 'actif' if path.startswith('/creneaux') }}">Créneaux</a>
-    {% if ctx.au_moins('directeur') %}
-      <a href="/admin" class="{{ 'actif' if path == '/admin' }}">Tableau de bord</a>
+{% macro lien(href, libelle, icone, actif) %}
+<li class="nav-item {{ 'active' if actif }}">
+  <a class="nav-link" href="{{ href }}" {% if actif %}aria-current="page"{% endif %}>
+    <span class="nav-link-icon"><i class="ti ti-{{ icone }}" aria-hidden="true"></i></span>
+    <span class="nav-link-title">{{ libelle }}</span>
+  </a>
+</li>
+{% endmacro %}
+{% macro groupe(libelle, icone, actif, id) %}
+<li class="nav-item dropdown {{ 'active' if actif }}">
+  <a class="nav-link dropdown-toggle" href="#{{ id }}" data-bs-toggle="dropdown" data-bs-auto-close="outside" role="button" aria-expanded="false">
+    <span class="nav-link-icon"><i class="ti ti-{{ icone }}" aria-hidden="true"></i></span>
+    <span class="nav-link-title">{{ libelle }}</span>
+  </a>
+  <div class="dropdown-menu">{{ caller() }}</div>
+</li>
+{% endmacro %}
+{% macro item(href, libelle, icone) %}
+<a class="dropdown-item {{ 'active' if path.startswith(href) }}" href="{{ href }}"><i class="ti ti-{{ icone }} me-2" aria-hidden="true"></i>{{ libelle }}</a>
+{% endmacro %}
+<div class="page">
+  <header class="navbar navbar-expand-md d-print-none">
+    <div class="container-xl">
+      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#menu" aria-controls="menu" aria-expanded="false" aria-label="Menu">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+      <div class="navbar-brand navbar-brand-autodark d-none-navbar-horizontal pe-0 pe-md-3">
+        <a href="{{ '/' if ctx else '/plateforme' }}" class="d-flex align-items-center gap-2 text-reset text-decoration-none">
+          <span class="logo-qh"><i class="ti ti-wifi" aria-hidden="true"></i></span>
+          <span>QuietHive</span>
+        </a>
+        {% if tenant %}<span class="text-secondary fw-normal ms-3 d-none d-lg-inline">{{ tenant.nom }}</span>
+        {% elif pu %}<span class="badge bg-purple-lt ms-3">Plateforme</span>{% endif %}
+      </div>
+      <div class="navbar-nav flex-row order-md-last">
+        <div class="nav-item d-none d-md-flex me-2">
+          <a href="?theme=dark" class="nav-link px-0 hide-theme-dark" title="Thème sombre" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="ti ti-moon fs-2" aria-hidden="true"></i><span class="visually-hidden">Thème sombre</span></a>
+          <a href="?theme=light" class="nav-link px-0 hide-theme-light" title="Thème clair" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="ti ti-sun fs-2" aria-hidden="true"></i><span class="visually-hidden">Thème clair</span></a>
+        </div>
+        <div class="nav-item dropdown">
+          <a href="#" class="nav-link d-flex lh-1 text-reset p-0" data-bs-toggle="dropdown" aria-label="Mon compte">
+            {% set nom = (user.nom or user.login) if user else (pu.nom or pu.login) %}
+            <span class="avatar avatar-sm bg-primary-lt">{{ nom[:2]|upper }}</span>
+            <div class="d-none d-xl-block ps-2">
+              <div>{{ nom }}</div>
+              <div class="mt-1 small text-secondary">{{ ROLE_LABEL.get(user.role, user.role) if user else 'admin plateforme' }}</div>
+            </div>
+          </a>
+          <div class="dropdown-menu dropdown-menu-end dropdown-menu-arrow">
+            {% if user %}<a href="/compte" class="dropdown-item"><i class="ti ti-user-circle me-2" aria-hidden="true"></i>Mon compte</a>
+            <div class="dropdown-divider"></div>{% endif %}
+            <form method="post" action="/deconnexion">{{ ui.csrf_input(csrf) }}
+              <button class="dropdown-item"><i class="ti ti-logout me-2" aria-hidden="true"></i>Déconnexion</button></form>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+  <header class="navbar-expand-md">
+    <div class="collapse navbar-collapse" id="menu">
+      <div class="navbar">
+        <div class="container-xl">
+          <ul class="navbar-nav">
+          {% if ctx %}
+            {{ lien('/', 'Mes salles', 'wifi', path == '/') }}
+            {{ lien('/creneaux', 'Créneaux', 'calendar-event', path.startswith('/creneaux')) }}
+            {% if ctx.au_moins('directeur') %}
+              {{ lien('/admin', 'Tableau de bord', 'layout-dashboard', path == '/admin') }}
+            {% endif %}
+            {% if ctx.au_moins('admin') %}
+              {% call groupe('Parc', 'building-community', path.startswith(('/admin/etablissements', '/admin/salles', '/admin/equipements', '/admin/bornes', '/admin/profils')), 'parc') %}
+                {{ item('/admin/etablissements', 'Établissements et salles', 'school') }}
+                {{ item('/admin/equipements', 'Switchs et contrôleurs', 'server-2') }}
+                {{ item('/admin/bornes', 'Bornes', 'access-point') }}
+                {{ item('/admin/profils', 'Profils constructeurs', 'file-code') }}
+              {% endcall %}
+            {% endif %}
+            {% if ctx.au_moins('directeur') %}
+              {{ lien('/admin/utilisateurs', 'Utilisateurs', 'users', path.startswith(('/admin/utilisateurs', '/admin/droits'))) }}
+              {% call groupe('Suivi', 'chart-bar', path.startswith(('/admin/stats', '/admin/journal', '/admin/alertes')), 'suivi') %}
+                {{ item('/admin/stats', 'Statistiques', 'chart-bar') }}
+                {{ item('/admin/journal', 'Journal', 'list-details') }}
+                {% if ctx.au_moins('admin') %}{{ item('/admin/alertes', 'Alertes', 'bell') }}{% endif %}
+              {% endcall %}
+            {% endif %}
+            {% if ctx.au_moins('admin') %}
+              {{ lien('/admin/parametres', 'Réglages', 'settings', path.startswith(('/admin/parametres', '/admin/fournisseurs', '/admin/fichiers', '/admin/jetons'))) }}
+            {% endif %}
+          {% elif pu %}
+            {{ lien('/plateforme', 'Collectivités', 'building-community', path == '/plateforme') }}
+            {{ lien('/plateforme/profils', 'Profils partagés', 'file-code', path.startswith('/plateforme/profils')) }}
+            {{ lien('/plateforme/stats', 'Vue agrégée', 'chart-bar', path.startswith('/plateforme/stats')) }}
+            {{ lien('/plateforme/admins', 'Admins plateforme', 'shield-lock', path.startswith('/plateforme/admins')) }}
+          {% endif %}
+          </ul>
+        </div>
+      </div>
+    </div>
+  </header>
+  <div class="page-wrapper">
+    {% if ctx and ctx.platform_user %}
+    <div class="alert alert-important alert-purple m-0 rounded-0 py-2" role="status">
+      <div class="container-xl d-flex align-items-center gap-3 flex-wrap">
+        <i class="ti ti-eye" aria-hidden="true"></i>
+        <div class="flex-fill">Vous consultez <strong>{{ tenant.nom }}</strong> en tant qu'admin plateforme : chaque accès est journalisé et visible par la collectivité.</div>
+        <form method="post" action="/plateforme/sortir">{{ ui.csrf_input(csrf) }}<button class="btn btn-sm">Revenir à la plateforme</button></form>
+      </div>
+    </div>
     {% endif %}
-    {% if ctx.au_moins('admin') %}
-      <a href="/admin/etablissements" class="{{ 'actif' if path.startswith('/admin/etablissements') or path.startswith('/admin/salles') }}">Salles</a>
-      <a href="/admin/equipements" class="{{ 'actif' if path.startswith('/admin/equipements') or path.startswith('/admin/bornes') }}">Équipements</a>
-      <a href="/admin/profils" class="{{ 'actif' if path.startswith('/admin/profils') }}">Profils</a>
-    {% endif %}
-    {% if ctx.au_moins('directeur') %}
-      <a href="/admin/utilisateurs" class="{{ 'actif' if path.startswith('/admin/utilisateurs') or path.startswith('/admin/droits') }}">Utilisateurs</a>
-      <a href="/admin/stats" class="{{ 'actif' if path.startswith('/admin/stats') }}">Statistiques</a>
-      <a href="/admin/journal" class="{{ 'actif' if path.startswith('/admin/journal') }}">Journal</a>
-    {% endif %}
-    {% if ctx.au_moins('admin') %}
-      <a href="/admin/parametres" class="{{ 'actif' if path.startswith('/admin/parametres') or path.startswith('/admin/fournisseurs') or path.startswith('/admin/fichiers') or path.startswith('/admin/jetons') }}">Réglages</a>
-    {% endif %}
-  {% elif pu %}
-    <a href="/plateforme" class="{{ 'actif' if path == '/plateforme' }}">Collectivités</a>
-    <a href="/plateforme/profils" class="{{ 'actif' if path.startswith('/plateforme/profils') }}">Profils partagés</a>
-    <a href="/plateforme/stats" class="{{ 'actif' if path.startswith('/plateforme/stats') }}">Vue agrégée</a>
-    <a href="/plateforme/admins" class="{{ 'actif' if path.startswith('/plateforme/admins') }}">Admins plateforme</a>
-  {% endif %}
-  </nav>
-  <div class="moi">
-    {% if user %}<a href="/compte">{{ user.nom or user.login }}</a>{% elif pu %}<span>{{ pu.login }} (plateforme)</span>{% endif %}
-    <form method="post" action="/deconnexion"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="lien">Déconnexion</button></form>
+    {% block entete %}
+    <div class="page-header d-print-none">
+      <div class="container-xl">
+        <div class="row g-2 align-items-center">
+          <div class="col">
+            {% block pretitre %}{% endblock %}
+            <h2 class="page-title">{% block titre_page %}{{ self.titre() }}{% endblock %}</h2>
+          </div>
+          <div class="col-auto ms-auto d-print-none"><div class="btn-list">{% block actions %}{% endblock %}</div></div>
+        </div>
+      </div>
+    </div>
+    {% endblock %}
+    <main class="page-body" id="contenu">
+      <div class="container-xl">
+        {% for kind, msg in flashes %}{{ ui.alerte(kind, msg, auto=kind == 'ok') }}{% endfor %}
+        {% block contenu %}{% endblock %}
+      </div>
+    </main>
+    <footer class="footer footer-transparent d-print-none">
+      <div class="container-xl text-secondary small">QuietHive — pilotage du Wi-Fi des écoles (loi n° 2015-136, art. 7)</div>
+    </footer>
   </div>
-</header>
-{% if ctx and ctx.platform_user %}
-<div class="bandeau-plateforme">Vous consultez {{ tenant.nom }} en tant qu'admin plateforme : chaque accès est journalisé et visible par la collectivité.
-  <form method="post" action="/plateforme/sortir"><input type="hidden" name="csrf" value="{{ csrf }}"><button>Revenir à la plateforme</button></form></div>
-{% endif %}
-{% endif %}
-<main>
-{% for kind, msg in flashes %}<div class="flash {{ kind }}" {% if kind == 'ok' %}data-auto{% endif %}>{{ msg }}</div>{% endfor %}
-{% block contenu %}{% endblock %}
+</div>
+{% else %}
+<main class="page page-center" id="contenu">
+  <div class="container container-tight py-4">
+    <div class="text-center mb-4">
+      <span class="navbar-brand navbar-brand-autodark fs-2 gap-2"><span class="logo-qh"><i class="ti ti-wifi" aria-hidden="true"></i></span>QuietHive</span>
+    </div>
+    {% for kind, msg in flashes %}{{ ui.alerte(kind, msg) }}{% endfor %}
+    {% block simple %}{% endblock %}
+  </div>
 </main>
-<div id="toast" aria-live="polite"></div>
-<dialog id="modale"><div id="modale-contenu"></div></dialog>
-<footer>QuietHive — pilotage du Wi-Fi des écoles (loi n° 2015-136, art. 7)</footer>
+{% endif %}
+<div id="toast" class="toast-zone" aria-live="polite"></div>
+<div class="modal modal-blur fade" id="modale" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered" role="document"><div class="modal-content" id="modale-contenu"></div></div>
+</div>
 </body>
 </html>

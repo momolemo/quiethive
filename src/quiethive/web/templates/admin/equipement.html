@@ -1,37 +1,51 @@
 {% extends "base.html" %}
+{% import "_ui.html" as ui %}
 {% block titre %}{{ e.nom }}{% endblock %}
+{% block pretitre %}<div class="page-pretitle"><a href="/admin/equipements">Switchs et contrôleurs</a></div>{% endblock %}
+{% block titre_page %}{{ e.nom }} <span class="ms-2">{% if e.etat == 'ok' %}<span class="badge bg-green-lt">joignable</span>{% elif e.etat == 'injoignable' %}<span class="badge bg-red-lt">injoignable</span>{% else %}<span class="badge bg-secondary-lt">{{ e.etat }}</span>{% endif %}</span>{% endblock %}
+{% block actions %}
+<button class="btn btn-primary" hx-post="/admin/equipements/{{ e.id }}/tester" hx-target="#resultat"><i class="ti ti-plug-connected me-2" aria-hidden="true"></i>Tester la connexion</button>
+{% if e.methode == 'ssh' %}<button class="btn" hx-post="/admin/equipements/{{ e.id }}/detecter" hx-target="#detection"><i class="ti ti-radar me-2" aria-hidden="true"></i>Détecter le type</button>{% endif %}
+{% endblock %}
 {% block contenu %}
-<p><a href="/admin/equipements">← Équipements</a></p>
-<div class="entete"><h1>{{ e.nom }} <span class="tag {{ e.etat }}">{{ e.etat }}</span></h1>
-<div>
-  <button hx-post="/admin/equipements/{{ e.id }}/tester" hx-target="#resultat">Tester la connexion</button>
-  {% if e.methode == 'ssh' %}<button class="sec" hx-post="/admin/equipements/{{ e.id }}/detecter" hx-target="#detection">Détecter le type</button>{% endif %}
-</div></div>
-{% if e.derniere_erreur %}<div class="flash err">Dernière erreur : {{ e.derniere_erreur }}</div>{% endif %}
+{% if e.derniere_erreur %}{{ ui.alerte('err', 'Dernière erreur : ' ~ e.derniere_erreur) }}{% endif %}
 <div id="detection">{% if detect and detect.statut in ('attente','encours') %}{% with t=detect, cible='detect', equipement_id=e.id %}{% include "partials/tache.html" %}{% endwith %}{% endif %}</div>
-<div id="resultat" class="panneau">
-  {% if derniere %}{% with t=derniere, cible='test' %}{% include "partials/tache.html" %}{% endwith %}
-  {% else %}<p class="aide">« Tester la connexion » lit l'état PoE de tous les ports (ou la liste des bornes d'un contrôleur).</p>{% endif %}
+<div class="card mb-3">
+  <div class="card-header"><h3 class="card-title">Dernier test</h3></div>
+  <div class="card-body" id="resultat">
+    {% if derniere %}{% with t=derniere, cible='test' %}{% include "partials/tache.html" %}{% endwith %}
+    {% else %}<p class="text-secondary mb-0">« Tester la connexion » lit l'état PoE de tous les ports (ou la liste des bornes d'un contrôleur).</p>{% endif %}
+  </div>
 </div>
-<div class="grille2">
-<form method="post" action="/admin/equipements/{{ e.id }}" class="panneau">
-  <h2>Paramètres</h2>
-  <input type="hidden" name="csrf" value="{{ csrf }}">
-  {% set methode = e.methode %}{% include "admin/_equipement_champs.html" %}
-  <p><button>Enregistrer</button></p>
-</form>
-<div>
-<form method="post" action="/admin/equipements/{{ e.id }}/secret" class="panneau">
-  <h2>Remplacer le secret</h2>
-  <input type="hidden" name="csrf" value="{{ csrf }}">
-  <p class="aide">{% if e.secret_ref %}Secret enregistré le {{ e.secret_maj_at|dt }}.{% else %}<span class="tag err">aucun secret</span>{% endif %}</p>
-  {% set m = e.methode %}{% include "admin/_secret_champs.html" %}
-  <p><button>Remplacer</button></p>
-</form>
-<div class="panneau"><h2>Bornes raccordées</h2>
-{% for b in bornes %}<p><a href="/admin/bornes/{{ b.id }}">{{ b.libelle }}</a> · port <span class="mono">{{ b.port or b.ap_ref }}</span> <span class="tag {{ b.etat }}">{{ b.etat }}</span></p>{% else %}<p class="aide">Aucune.</p>{% endfor %}
-<form hx-post="/admin/equipements/{{ e.id }}/supprimer" hx-confirm="Supprimer cet équipement et son secret ?"><button class="danger">Supprimer l'équipement</button></form>
+<div class="row row-cards">
+<div class="col-lg-7">
+  <form method="post" action="/admin/equipements/{{ e.id }}" class="card">
+    {{ ui.csrf_input(csrf) }}
+    <div class="card-header"><h3 class="card-title">Paramètres</h3></div>
+    <div class="card-body">{% set methode = e.methode %}{% include "admin/_equipement_champs.html" %}</div>
+    <div class="card-footer text-end"><button class="btn btn-primary">Enregistrer</button></div>
+  </form>
 </div>
+<div class="col-lg-5">
+  <form method="post" action="/admin/equipements/{{ e.id }}/secret" class="card mb-3">
+    {{ ui.csrf_input(csrf) }}
+    <div class="card-header"><h3 class="card-title">Remplacer le secret</h3>
+      <div class="card-actions">{% if e.secret_ref %}<span class="text-secondary small">enregistré le {{ e.secret_maj_at|dt }}</span>{% else %}<span class="badge bg-red-lt">aucun secret</span>{% endif %}</div></div>
+    <div class="card-body">{% set m = e.methode %}{% include "admin/_secret_champs.html" %}</div>
+    <div class="card-footer text-end"><button class="btn btn-primary">Remplacer</button></div>
+  </form>
+  <div class="card">
+    <div class="card-header"><h3 class="card-title">Bornes raccordées</h3></div>
+    <div class="list-group list-group-flush">
+    {% for b in bornes %}
+      <a href="/admin/bornes/{{ b.id }}" class="list-group-item list-group-item-action d-flex align-items-center">
+        <span class="flex-fill">{{ b.libelle }} <span class="text-secondary small">· port <span class="mono">{{ b.port or b.ap_ref }}</span></span></span>{{ ui.etat(b.etat) }}</a>
+    {% else %}<div class="list-group-item text-secondary">Aucune.</div>{% endfor %}
+    </div>
+    <div class="card-footer">
+      <form hx-post="/admin/equipements/{{ e.id }}/supprimer" hx-confirm="Supprimer cet équipement et son secret ?"><button class="btn btn-outline-danger btn-sm"><i class="ti ti-trash me-1" aria-hidden="true"></i>Supprimer l'équipement</button></form>
+    </div>
+  </div>
 </div>
 </div>
 {% endblock %}

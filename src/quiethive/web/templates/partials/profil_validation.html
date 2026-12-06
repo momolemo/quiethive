@@ -1,1 +1,2 @@
-{% if erreurs %}<ul class="erreurs">{% for e in erreurs %}<li>{{ e }}</li>{% endfor %}</ul>{% else %}<p class="ok-txt">Profil valide.</p>{% endif %}
+{% if erreurs %}<div class="alert alert-danger mb-0" role="alert"><div class="alert-icon"><i class="ti ti-alert-circle" aria-hidden="true"></i></div><ul class="mb-0 ps-3">{% for e in erreurs %}<li>{{ e }}</li>{% endfor %}</ul></div>
+{% else %}<div class="text-green"><i class="ti ti-circle-check me-1" aria-hidden="true"></i>Profil valide.</div>{% endif %}

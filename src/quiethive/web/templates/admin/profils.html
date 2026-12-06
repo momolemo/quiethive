@@ -1,18 +1,34 @@
 {% extends "base.html" %}
+{% import "_ui.html" as ui %}
 {% block titre %}Profils constructeurs{% endblock %}
+{% block pretitre %}<div class="page-pretitle">Parc</div>{% endblock %}
+{% block actions %}<a class="btn btn-primary" href="/admin/profils/nouveau"><i class="ti ti-plus me-2" aria-hidden="true"></i>Nouveau profil</a>{% endblock %}
 {% block contenu %}
-<div class="entete"><h1>Profils constructeurs</h1><a class="btn" href="/admin/profils/nouveau">Nouveau profil</a></div>
-<p class="aide">Un profil décrit les commandes SSH d'un modèle de switch. Les profils de la plateforme servent à toutes les collectivités ; dupliquez-en un pour l'adapter.</p>
-<table class="t"><tr><th>Profil</th><th>Type Netmiko</th><th>Modèles</th><th>Portée</th><th></th></tr>
-{% for p in profils %}
-<tr><td><a href="/admin/profils/{{ p.id }}">{{ p.nom }}</a></td><td class="mono">{{ p.data.netmiko_type }}</td><td>{{ (p.data.modeles or [])|join(', ') }}</td>
-<td>{% if p.tenant_id %}<span class="tag ok">collectivité</span>{% else %}<span class="tag plan">plateforme</span>{% endif %}</td>
-<td><a class="btn sec petit" href="/admin/profils/nouveau?depuis={{ p.id }}">Dupliquer</a> <a class="btn sec petit" href="/admin/profils/{{ p.id }}/yaml">YAML</a></td></tr>
-{% endfor %}</table>
-<form method="post" action="/admin/profils/importer" enctype="multipart/form-data" class="panneau ligne" style="margin-top:1rem">
-  <input type="hidden" name="csrf" value="{{ csrf }}">
-  <div><label>Importer un profil YAML</label><input type="file" name="fichier" accept=".yaml,.yml" required></div>
-  <div class="serre"><button class="sec">Importer</button></div>
+<div class="card mb-3">
+  <div class="card-body pb-0"><p class="text-secondary">Un profil décrit les commandes SSH d'un modèle de switch. Les profils de la plateforme servent à toutes les collectivités ; dupliquez-en un pour l'adapter.</p></div>
+  <div class="table-responsive">
+  <table class="table table-vcenter card-table">
+    <thead><tr><th>Profil</th><th>Type Netmiko</th><th>Modèles</th><th>Portée</th><th></th></tr></thead>
+    <tbody>
+    {% for p in profils %}
+    <tr>
+      <td><a href="/admin/profils/{{ p.id }}" class="fw-medium">{{ p.nom }}</a></td>
+      <td class="mono">{{ p.data.netmiko_type }}</td>
+      <td class="text-secondary">{{ (p.data.modeles or [])|join(', ') }}</td>
+      <td>{% if p.tenant_id %}<span class="badge bg-green-lt">collectivité</span>{% else %}<span class="badge bg-blue-lt">plateforme</span>{% endif %}</td>
+      <td class="text-end text-nowrap"><a class="btn btn-sm" href="/admin/profils/nouveau?depuis={{ p.id }}"><i class="ti ti-copy me-1" aria-hidden="true"></i>Dupliquer</a> <a class="btn btn-sm" href="/admin/profils/{{ p.id }}/yaml"><i class="ti ti-download me-1" aria-hidden="true"></i>YAML</a></td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+<form method="post" action="/admin/profils/importer" enctype="multipart/form-data" class="card">
+  {{ ui.csrf_input(csrf) }}
+  <div class="card-body">
+    <label class="form-label">Importer un profil YAML</label>
+    <div class="input-group"><input type="file" class="form-control" name="fichier" accept=".yaml,.yml" required><button class="btn">Importer</button></div>
+    <div class="form-hint mt-2">Schéma JSON du profil, pour un éditeur ou une IA : <a href="/api/v1/profils/schema">/api/v1/profils/schema</a></div>
+  </div>
 </form>
-<p class="aide">Schéma JSON du profil, pour un éditeur ou une IA : <a href="/api/v1/profils/schema">/api/v1/profils/schema</a></p>
 {% endblock %}

@@ -1,54 +1,60 @@
 {# Éditeur de profil : formulaire ou YAML, même donnée, même schéma #}
 <div id="editeur">
 <input type="hidden" name="mode" value="{{ mode }}">
-<div class="onglets">
-  <button type="button" class="{{ 'actif' if mode == 'form' }}" hx-post="/admin/profils/basculer" hx-vals='{"cible":"form"}' hx-target="#editeur" hx-swap="outerHTML" hx-include="closest form">Formulaire</button>
-  <button type="button" class="{{ 'actif' if mode == 'yaml' }}" hx-post="/admin/profils/basculer" hx-vals='{"cible":"yaml"}' hx-target="#editeur" hx-swap="outerHTML" hx-include="closest form">YAML</button>
+<div class="card-header">
+  <ul class="nav nav-tabs card-header-tabs">
+    <li class="nav-item"><button type="button" class="nav-link {{ 'active' if mode == 'form' }}" hx-post="/admin/profils/basculer" hx-vals='{"cible":"form"}' hx-target="#editeur" hx-swap="outerHTML" hx-include="closest form"><i class="ti ti-forms me-2" aria-hidden="true"></i>Formulaire</button></li>
+    <li class="nav-item"><button type="button" class="nav-link {{ 'active' if mode == 'yaml' }}" hx-post="/admin/profils/basculer" hx-vals='{"cible":"yaml"}' hx-target="#editeur" hx-swap="outerHTML" hx-include="closest form"><i class="ti ti-code me-2" aria-hidden="true"></i>YAML</button></li>
+  </ul>
 </div>
-{% if erreurs %}<ul class="erreurs">{% for e in erreurs %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+<div class="card-body">
+{% if erreurs %}<div class="alert alert-danger"><ul class="mb-0">{% for e in erreurs %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
 {% if mode == 'yaml' %}
-  <p class="aide">Collez un profil préparé à partir de la documentation du constructeur (par exemple avec une IA à qui vous donnez le <a href="/api/v1/profils/schema" target="_blank">schéma JSON</a>), puis vérifiez-le avec le panneau de test.</p>
-  <textarea class="yaml" name="yaml" spellcheck="false" hx-post="/admin/profils/valider" hx-trigger="keyup changed delay:600ms" hx-target="#validation" hx-include="closest form">{{ yaml }}</textarea>
+  <p class="text-secondary">Collez un profil préparé à partir de la documentation du constructeur (par exemple avec une IA à qui vous donnez le <a href="/api/v1/profils/schema" target="_blank">schéma JSON</a>), puis vérifiez-le avec le panneau de test.</p>
+  <textarea class="form-control yaml" name="yaml" spellcheck="false" aria-label="Profil YAML" hx-post="/admin/profils/valider" hx-trigger="keyup changed delay:600ms" hx-target="#validation" hx-include="closest form">{{ yaml }}</textarea>
 {% else %}
   {% set e = data.etat or {} %}
-  <div class="ligne">
-    <div><label>Nom du profil</label><input type="text" name="nom" value="{{ data.nom or '' }}" required></div>
-    <div><label>Constructeur</label><input type="text" name="constructeur" value="{{ data.constructeur or '' }}"></div>
+  <div class="row g-2 mb-3">
+    <div class="col-md-6"><label class="form-label">Nom du profil</label><input type="text" class="form-control" name="nom" value="{{ data.nom or '' }}" required></div>
+    <div class="col-md-6"><label class="form-label">Constructeur</label><input type="text" class="form-control" name="constructeur" value="{{ data.constructeur or '' }}"></div>
   </div>
-  <div class="ligne">
-    <div><label>Modèles (séparés par des virgules)</label><input type="text" name="modeles" value="{{ (data.modeles or [])|join(', ') }}"></div>
-    <div><label>Type Netmiko</label><select name="netmiko_type">{% for t in netmiko_types %}<option {{ 'selected' if data.netmiko_type == t }}>{{ t }}</option>{% endfor %}</select></div>
+  <div class="row g-2 mb-3">
+    <div class="col-md-6"><label class="form-label">Modèles <span class="form-label-description">séparés par des virgules</span></label><input type="text" class="form-control" name="modeles" value="{{ (data.modeles or [])|join(', ') }}"></div>
+    <div class="col-md-6"><label class="form-label">Type Netmiko</label><select class="form-select" name="netmiko_type">{% for t in netmiko_types %}<option {{ 'selected' if data.netmiko_type == t }}>{{ t }}</option>{% endfor %}</select></div>
   </div>
-  <div class="grille2">
-    <div><label>Commandes pour allumer (une par ligne, {port} remplacé)</label><textarea name="allumer">{{ (data.allumer or [])|join('\n') }}</textarea></div>
-    <div><label>Commandes pour éteindre</label><textarea name="eteindre">{{ (data.eteindre or [])|join('\n') }}</textarea></div>
+  <div class="row g-2 mb-3">
+    <div class="col-md-6"><label class="form-label">Commandes pour allumer</label><textarea class="form-control mono" rows="4" name="allumer">{{ (data.allumer or [])|join('\n') }}</textarea><div class="form-hint">Une par ligne ; {port} est remplacé.</div></div>
+    <div class="col-md-6"><label class="form-label">Commandes pour éteindre</label><textarea class="form-control mono" rows="4" name="eteindre">{{ (data.eteindre or [])|join('\n') }}</textarea></div>
   </div>
-  <label>Commande d'état</label><input type="text" class="mono" name="etat_commande" value="{{ e.commande or '' }}">
-  <div class="ligne">
-    <div><label>Expression d'état (un groupe capturant)</label><input type="text" class="mono" name="etat_expression" value="{{ e.expression or '' }}"></div>
-    <div class="serre" style="min-width:110px"><label>Valeur allumé</label><input type="text" name="etat_allume" value="{{ e.allume or '' }}"></div>
-    <div class="serre" style="min-width:110px"><label>Valeur éteint</label><input type="text" name="etat_eteint" value="{{ e.eteint or '' }}"></div>
+  <fieldset class="form-fieldset">
+    <div class="mb-2"><label class="form-label">Commande d'état</label><input type="text" class="form-control mono" name="etat_commande" value="{{ e.commande or '' }}"></div>
+    <div class="row g-2">
+      <div class="col-md-6"><label class="form-label">Expression d'état <span class="form-label-description">un groupe capturant</span></label><input type="text" class="form-control mono" name="etat_expression" value="{{ e.expression or '' }}"></div>
+      <div class="col-6 col-md-3"><label class="form-label">Valeur allumé</label><input type="text" class="form-control" name="etat_allume" value="{{ e.allume or '' }}"></div>
+      <div class="col-6 col-md-3"><label class="form-label">Valeur éteint</label><input type="text" class="form-control" name="etat_eteint" value="{{ e.eteint or '' }}"></div>
+    </div>
+  </fieldset>
+  <div class="row g-2 mb-3">
+    <div class="col-md-6"><label class="form-label">Expression de puissance <span class="form-label-description">facultatif, W</span></label><input type="text" class="form-control mono" name="puissance_expression" value="{{ (data.puissance or {}).expression or '' }}"></div>
+    <div class="col-md-6"><label class="form-label">Commande de puissance <span class="form-label-description">vide = sortie d'état</span></label><input type="text" class="form-control mono" name="puissance_commande" value="{{ (data.puissance or {}).commande or '' }}"></div>
   </div>
-  <div class="ligne">
-    <div><label>Expression de puissance (facultatif, W)</label><input type="text" class="mono" name="puissance_expression" value="{{ (data.puissance or {}).expression or '' }}"></div>
-    <div><label>Commande de puissance (vide = sortie d'état)</label><input type="text" class="mono" name="puissance_commande" value="{{ (data.puissance or {}).commande or '' }}"></div>
+  <div class="row g-2 mb-3">
+    <div class="col-md-6"><label class="form-label">Commande de liste des ports <span class="form-label-description">facultatif</span></label><input type="text" class="form-control mono" name="liste_commande" value="{{ (data.liste_ports or {}).commande or '' }}"></div>
+    <div class="col-md-6"><label class="form-label">Expression par port <span class="form-label-description">groupes port, etat, puissance</span></label><input type="text" class="form-control mono" name="liste_expression" value="{{ (data.liste_ports or {}).expression or '' }}"></div>
   </div>
-  <div class="ligne">
-    <div><label>Commande de liste des ports (facultatif)</label><input type="text" class="mono" name="liste_commande" value="{{ (data.liste_ports or {}).commande or '' }}"></div>
-    <div><label>Expression par port (groupes port, etat, puissance)</label><input type="text" class="mono" name="liste_expression" value="{{ (data.liste_ports or {}).expression or '' }}"></div>
+  <div class="row g-2 align-items-end mb-1">
+    <div class="col-md-6"><label class="form-check form-switch mb-2"><input class="form-check-input" type="checkbox" name="sauvegarder_config" {{ 'checked' if data.sauvegarder_config }}><span class="form-check-label">Sauvegarder la config après chaque changement</span></label></div>
+    <div class="col-md-6"><label class="form-label">Commande de sauvegarde</label><input type="text" class="form-control mono" name="commande_sauvegarde" value="{{ data.commande_sauvegarde or 'write memory' }}"></div>
   </div>
-  <div class="ligne">
-    <label class="check serre"><input type="checkbox" name="sauvegarder_config" {{ 'checked' if data.sauvegarder_config }}> Sauvegarder la config après chaque changement</label>
-    <div><label>Commande de sauvegarde</label><input type="text" class="mono" name="commande_sauvegarde" value="{{ data.commande_sauvegarde or 'write memory' }}"></div>
-  </div>
-  <p class="aide">Sauvegarde décochée par défaut pour ménager la flash : après un redémarrage du switch, la boucle rétablit l'état voulu.</p>
+  <div class="form-hint mb-3">Sauvegarde désactivée par défaut pour ménager la flash : après un redémarrage du switch, la boucle rétablit l'état voulu.</div>
   <div data-montrer="netmiko_type=generic">
-    <div class="ligne">
-      <div><label>Prompt (expression)</label><input type="text" class="mono" name="prompt" value="{{ data.prompt or '' }}"></div>
-      <div><label>Désactiver la pagination</label><input type="text" class="mono" name="pagination" value="{{ data.pagination or '' }}"></div>
-      <label class="check serre"><input type="checkbox" name="enable" {{ 'checked' if data.enable }}> enable</label>
+    <div class="row g-2 align-items-end">
+      <div class="col-md-5"><label class="form-label">Prompt (expression)</label><input type="text" class="form-control mono" name="prompt" value="{{ data.prompt or '' }}"></div>
+      <div class="col-md-5"><label class="form-label">Désactiver la pagination</label><input type="text" class="form-control mono" name="pagination" value="{{ data.pagination or '' }}"></div>
+      <div class="col-md-2"><label class="form-check mb-2"><input class="form-check-input" type="checkbox" name="enable" {{ 'checked' if data.enable }}><span class="form-check-label">enable</span></label></div>
     </div>
   </div>
 {% endif %}
-<div id="validation"></div>
+<div id="validation" class="mt-3"></div>
+</div>
 </div>
