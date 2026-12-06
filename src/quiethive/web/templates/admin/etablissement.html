@@ -9,7 +9,7 @@
 <div class="row row-cards">
 <div class="col-lg-6">
   <div class="card mb-3">
-    <div class="card-header"><h3 class="card-title">Salles</h3></div>
+    <div class="card-header"><h3 class="card-title">Salles</h3><div class="card-actions">{{ ui.bouton_modale("m-salle", "Ajouter une salle", cls="btn-sm") }}</div></div>
     {% if not salles %}<div class="card-body text-secondary">Aucune salle.</div>{% else %}
     <div class="table-responsive">
     <table class="table table-vcenter card-table">
@@ -20,13 +20,6 @@
       </tbody>
     </table>
     </div>{% endif %}
-    <form method="post" action="/admin/salles" class="card-footer">
-      {{ ui.csrf_input(csrf) }}<input type="hidden" name="etablissement_id" value="{{ e.id }}">
-      <div class="input-group">
-        <input type="text" class="form-control" name="nom" required placeholder="Nouvelle salle : ex. Salle 12, CM1-CM2" aria-label="Nouvelle salle">
-        <button class="btn btn-primary"><i class="ti ti-plus me-1" aria-hidden="true"></i>Ajouter</button>
-      </div>
-    </form>
   </div>
   <form method="post" action="/admin/etablissements/{{ e.id }}" class="card">
     {{ ui.csrf_input(csrf) }}
@@ -44,7 +37,7 @@
 </div>
 <div class="col-lg-6">
   <div class="card mb-3">
-    <div class="card-header"><h3 class="card-title">Plages autorisées</h3></div>
+    <div class="card-header"><h3 class="card-title">Plages autorisées</h3><div class="card-actions">{{ ui.bouton_modale("m-plage", "Ajouter une plage", cls="btn-sm") }}</div></div>
     <div class="card-body pb-0"><p class="text-secondary">Le Wi-Fi ne peut émettre que dans ces plages. Hors plage, la boucle l'éteint, même s'il a été demandé.</p></div>
     <div class="table-responsive">
     <table class="table table-vcenter card-table">
@@ -55,18 +48,9 @@
       </tbody>
     </table>
     </div>
-    <form method="post" action="/admin/plages" class="card-footer">
-      {{ ui.csrf_input(csrf) }}<input type="hidden" name="etablissement_id" value="{{ e.id }}">
-      <div class="mb-2">{% for j in range(7) %}<label class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="jours" value="{{ j }}" {{ 'checked' if j < 5 and j != 2 }}><span class="form-check-label">{{ JOURS_COURTS[j] }}</span></label>{% endfor %}</div>
-      <div class="row g-2 align-items-end">
-        <div class="col"><label class="form-label">De</label><input type="time" class="form-control" name="debut" value="08:15" required></div>
-        <div class="col"><label class="form-label">À</label><input type="time" class="form-control" name="fin" value="16:45" required></div>
-        <div class="col-auto"><button class="btn btn-primary">Ajouter</button></div>
-      </div>
-    </form>
   </div>
   <div class="card">
-    <div class="card-header"><h3 class="card-title">Vacances et fermetures</h3></div>
+    <div class="card-header"><h3 class="card-title">Vacances et fermetures</h3><div class="card-actions">{{ ui.bouton_modale("m-fermeture", "Ajouter une période", cls="btn-sm") }}</div></div>
     <div class="table-responsive">
     <table class="table table-vcenter card-table">
       <tbody>
@@ -76,19 +60,32 @@
       </tbody>
     </table>
     </div>
-    <form method="post" action="/admin/fermetures" class="card-footer">
-      {{ ui.csrf_input(csrf) }}<input type="hidden" name="retour" value="/admin/etablissements/{{ e.id }}">
-      <div class="row g-2 mb-2">
-        <div class="col-md-7"><label class="form-label">Libellé</label><input type="text" class="form-control" name="libelle" placeholder="Vacances de Noël" required></div>
-        <div class="col-md-5"><label class="form-label">Portée</label><select class="form-select" name="etablissement_id"><option value="{{ e.id }}">Cet établissement</option><option value="">Toute la collectivité</option></select></div>
-      </div>
-      <div class="row g-2 align-items-end">
-        <div class="col"><label class="form-label">Du</label><input type="date" class="form-control" name="debut" required></div>
-        <div class="col"><label class="form-label">Au</label><input type="date" class="form-control" name="fin" required></div>
-        <div class="col-auto"><button class="btn btn-primary">Ajouter</button></div>
-      </div>
-    </form>
   </div>
 </div>
 </div>
+{% call ui.modale("m-salle", "Nouvelle salle", "/admin/salles", csrf, bouton="Ajouter") %}
+  <input type="hidden" name="etablissement_id" value="{{ e.id }}">
+  <label class="form-label" for="s-nom">Nom de la salle</label>
+  <input type="text" class="form-control" id="s-nom" name="nom" required placeholder="Salle 12, CM1-CM2…">
+  <div class="form-hint mt-2">Associez ensuite une ou plusieurs bornes depuis la fiche de la salle.</div>
+{% endcall %}
+{% call ui.modale("m-plage", "Nouvelle plage autorisée", "/admin/plages", csrf, bouton="Ajouter") %}
+  <input type="hidden" name="etablissement_id" value="{{ e.id }}">
+  <label class="form-label">Jours</label>
+  <div class="form-selectgroup mb-3">{% for j in range(7) %}<label class="form-selectgroup-item"><input class="form-selectgroup-input" type="checkbox" name="jours" value="{{ j }}" {{ 'checked' if j < 5 and j != 2 }}><span class="form-selectgroup-label">{{ JOURS_COURTS[j] }}</span></label>{% endfor %}</div>
+  <div class="row g-3">
+    <div class="col"><label class="form-label" for="p-debut">De</label><input type="time" class="form-control" id="p-debut" name="debut" value="08:15" required></div>
+    <div class="col"><label class="form-label" for="p-fin">À</label><input type="time" class="form-control" id="p-fin" name="fin" value="16:45" required></div>
+  </div>
+  <div class="form-hint mt-2">Hors des plages, le Wi-Fi ne peut pas s'allumer et la boucle l'éteint.</div>
+{% endcall %}
+{% call ui.modale("m-fermeture", "Nouvelle période de fermeture", "/admin/fermetures", csrf, bouton="Ajouter") %}
+  <input type="hidden" name="retour" value="/admin/etablissements/{{ e.id }}">
+  <div class="mb-3"><label class="form-label" for="f-lib">Libellé</label><input type="text" class="form-control" id="f-lib" name="libelle" placeholder="Vacances de Noël" required></div>
+  <div class="mb-3"><label class="form-label" for="f-portee">Portée</label><select class="form-select" id="f-portee" name="etablissement_id"><option value="{{ e.id }}">Cet établissement</option><option value="">Toute la collectivité</option></select></div>
+  <div class="row g-3">
+    <div class="col"><label class="form-label" for="f-debut">Du</label><input type="date" class="form-control" id="f-debut" name="debut" required></div>
+    <div class="col"><label class="form-label" for="f-fin">Au</label><input type="date" class="form-control" id="f-fin" name="fin" required></div>
+  </div>
+{% endcall %}
 {% endblock %}

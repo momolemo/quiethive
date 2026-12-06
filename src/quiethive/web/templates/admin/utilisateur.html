@@ -44,7 +44,7 @@
     </div>
   </div>
   <div class="card">
-    <div class="card-header"><h3 class="card-title">Droits sur les salles</h3></div>
+    <div class="card-header"><h3 class="card-title">Droits sur les salles</h3><div class="card-actions">{{ ui.bouton_modale("m-droit", "Attribuer", "key", cls="btn-sm") }}</div></div>
     <div class="list-group list-group-flush">
     {% for d in droits %}
       <div class="list-group-item d-flex align-items-center">
@@ -54,16 +54,14 @@
       </div>
     {% else %}<div class="list-group-item text-secondary">Aucun droit direct{% if u.etablissement and u.etablissement.profil == 'secondaire' %} : en secondaire, l'enseignant a droit à toutes les salles de son établissement{% endif %}.</div>{% endfor %}
     </div>
-    <form method="post" action="/admin/droits" class="card-footer">
-      {{ ui.csrf_input(csrf) }}<input type="hidden" name="qui" value="u:{{ u.id }}"><input type="hidden" name="retour" value="/admin/utilisateurs/{{ u.id }}">
-      <div class="row g-2 align-items-center">
-        <div class="col-md-6"><select class="form-select" name="ou" aria-label="Salle">{% for s in salles.values() %}<option value="s:{{ s.id }}">{{ s.nom }} — {{ s.etablissement.nom }}</option>{% endfor %}{% for g in groupes_salles %}<option value="g:{{ g.id }}">Groupe : {{ g.nom }}</option>{% endfor %}</select></div>
-        <div class="col-auto"><label class="form-check form-check-inline mb-0"><input class="form-check-input" type="checkbox" name="allumer" checked><span class="form-check-label">allumer</span></label>
-          <label class="form-check form-check-inline mb-0"><input class="form-check-input" type="checkbox" name="planifier" checked><span class="form-check-label">planifier</span></label></div>
-        <div class="col-auto ms-auto"><button class="btn btn-primary">Attribuer</button></div>
-      </div>
-    </form>
   </div>
 </div>
 </div>
+{% call ui.modale("m-droit", "Attribuer un droit à " ~ (u.nom or u.login), "/admin/droits", csrf, bouton="Attribuer", icone="key") %}
+  <input type="hidden" name="qui" value="u:{{ u.id }}"><input type="hidden" name="retour" value="/admin/utilisateurs/{{ u.id }}">
+  <div class="mb-3"><label class="form-label" for="d-ou">Salle</label><select class="form-select" id="d-ou" name="ou">{% for s in salles.values() %}<option value="s:{{ s.id }}">{{ s.nom }} — {{ s.etablissement.nom }}</option>{% endfor %}{% for g in groupes_salles %}<option value="g:{{ g.id }}">Groupe : {{ g.nom }}</option>{% endfor %}</select></div>
+  <label class="form-label">Peut</label>
+  <label class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="allumer" checked><span class="form-check-label">allumer</span></label>
+  <label class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="planifier" checked><span class="form-check-label">planifier</span></label>
+{% endcall %}
 {% endblock %}

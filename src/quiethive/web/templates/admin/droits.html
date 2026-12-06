@@ -2,6 +2,9 @@
 {% import "_ui.html" as ui %}
 {% block titre %}Droits sur les salles{% endblock %}
 {% block pretitre %}<div class="page-pretitle"><a href="/admin/utilisateurs">Utilisateurs</a></div>{% endblock %}
+{% block actions %}
+{{ ui.bouton_modale("m-droit", "Attribuer un droit", "key") }}
+{% endblock %}
 {% block contenu %}
 <div class="card mb-3">
   <div class="card-body pb-0"><p class="text-secondary">Droit = (utilisateur ou groupe) × (salle ou groupe de salles) × (allumer, planifier). En primaire, le directeur attribue chaque enseignant à sa salle ; en secondaire, tous les enseignants ont un droit sur toutes les salles de l'établissement.</p></div>
@@ -20,22 +23,12 @@
     </tbody>
   </table>
   </div>
-  <form method="post" action="/admin/droits" class="card-footer">
-    {{ ui.csrf_input(csrf) }}
-    <div class="row g-2 align-items-end">
-      <div class="col-md-4"><label class="form-label">Qui</label><select class="form-select" name="qui">{% for u in users.values() if u.role in ('enseignant','directeur','service') %}<option value="u:{{ u.id }}">{{ u.nom or u.login }} ({{ u.login }})</option>{% endfor %}{% for g in gu %}<option value="g:{{ g.id }}">Groupe : {{ g.nom }}</option>{% endfor %}</select></div>
-      <div class="col-md-4"><label class="form-label">Où</label><select class="form-select" name="ou">{% for s in salles.values() %}<option value="s:{{ s.id }}">{{ s.nom }} — {{ s.etablissement.nom }}</option>{% endfor %}{% for g in gs %}<option value="g:{{ g.id }}">Groupe : {{ g.nom }}</option>{% endfor %}</select></div>
-      <div class="col-auto"><label class="form-check form-check-inline mb-2"><input class="form-check-input" type="checkbox" name="allumer" checked><span class="form-check-label">allumer</span></label>
-        <label class="form-check form-check-inline mb-2"><input class="form-check-input" type="checkbox" name="planifier" checked><span class="form-check-label">planifier</span></label></div>
-      <div class="col-auto ms-auto"><button class="btn btn-primary">Attribuer</button></div>
-    </div>
-  </form>
 </div>
 <div class="row row-cards">
 {% for kind, titre, groupes, items in [('utilisateurs', "Groupes d'utilisateurs", gu, users.values()|list), ('salles', 'Groupes de salles', gs, salles.values()|list)] %}
 <div class="col-lg-6">
   <div class="card">
-    <div class="card-header"><h3 class="card-title">{{ titre }}</h3></div>
+    <div class="card-header"><h3 class="card-title">{{ titre }}</h3><div class="card-actions">{{ ui.bouton_modale("m-groupe-" ~ kind, "Nouveau groupe", cls="btn-sm") }}</div></div>
     {% if groupes %}
     <div class="accordion accordion-flush" id="acc-{{ kind }}">
     {% for g in groupes %}
@@ -56,17 +49,25 @@
       </div>
     {% endfor %}
     </div>
+    {% else %}
+    <div class="card-body text-secondary">Aucun groupe.</div>
     {% endif %}
-    <form method="post" action="/admin/groupes/{{ kind }}" class="card-footer">
-      {{ ui.csrf_input(csrf) }}
-      <div class="row g-2 align-items-end">
-        <div class="col"><label class="form-label">Nouveau groupe</label><input type="text" class="form-control" name="nom" required></div>
-        <div class="col"><label class="form-label">Établissement</label><select class="form-select" name="etablissement_id">{% for e in etabs %}<option value="{{ e.id }}">{{ e.nom }}</option>{% endfor %}</select></div>
-        <div class="col-auto"><button class="btn">Créer</button></div>
-      </div>
-    </form>
   </div>
 </div>
 {% endfor %}
 </div>
+{% call ui.modale("m-droit", "Attribuer un droit", "/admin/droits", csrf, bouton="Attribuer", icone="key") %}
+  <div class="mb-3"><label class="form-label" for="d-qui">Qui</label><select class="form-select" id="d-qui" name="qui">{% for u in users.values() if u.role in ('enseignant','directeur','service') %}<option value="u:{{ u.id }}">{{ u.nom or u.login }} ({{ u.login }})</option>{% endfor %}{% for g in gu %}<option value="g:{{ g.id }}">Groupe : {{ g.nom }}</option>{% endfor %}</select></div>
+  <div class="mb-3"><label class="form-label" for="d-ou">Où</label><select class="form-select" id="d-ou" name="ou">{% for s in salles.values() %}<option value="s:{{ s.id }}">{{ s.nom }} — {{ s.etablissement.nom }}</option>{% endfor %}{% for g in gs %}<option value="g:{{ g.id }}">Groupe : {{ g.nom }}</option>{% endfor %}</select></div>
+  <label class="form-label">Peut</label>
+  <label class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="allumer" checked><span class="form-check-label">allumer</span></label>
+  <label class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="planifier" checked><span class="form-check-label">planifier</span></label>
+{% endcall %}
+{% for kind, titre in [('utilisateurs', "Nouveau groupe d'utilisateurs"), ('salles', 'Nouveau groupe de salles')] %}
+{% call ui.modale("m-groupe-" ~ kind, titre, "/admin/groupes/" ~ kind, csrf) %}
+  <div class="mb-3"><label class="form-label" for="g-nom-{{ kind }}">Nom</label><input type="text" class="form-control" id="g-nom-{{ kind }}" name="nom" required></div>
+  <label class="form-label" for="g-etab-{{ kind }}">Établissement</label><select class="form-select" id="g-etab-{{ kind }}" name="etablissement_id">{% for e in etabs %}<option value="{{ e.id }}">{{ e.nom }}</option>{% endfor %}</select>
+  <div class="form-hint mt-2">Choisissez les membres ensuite, en dépliant le groupe.</div>
+{% endcall %}
+{% endfor %}
 {% endblock %}

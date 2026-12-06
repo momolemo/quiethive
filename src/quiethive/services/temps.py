@@ -56,6 +56,16 @@ class Calendrier:
                 return a, b
         return None
 
+    def ouverture(self, t: dt.datetime, jours: int = 62) -> dt.datetime | None:
+        """Début de la prochaine fenêtre autorisée après t (None si aucune dans les `jours` à venir)."""
+        d = local(t).date()
+        for _ in range(jours):
+            for a, _b in self.fenetres(d):
+                if a > t:
+                    return a
+            d += dt.timedelta(days=1)
+        return None
+
     def contient(self, debut: dt.datetime, fin: dt.datetime) -> bool:
         """Vrai si [debut, fin] tient dans une seule fenêtre autorisée."""
         w = self.fenetre(debut)
@@ -107,8 +117,27 @@ def chevauchent(a: Iterable[tuple[dt.datetime, dt.datetime]], b: Iterable[tuple[
 
 def fmt_h(t: dt.datetime) -> str:
     lt = local(t)
-    return f"{lt.hour} h {lt.minute:02d}" if lt.minute else f"{lt.hour} h"
+    # espaces insécables : « 15 h 00 » ne se coupe jamais en fin de ligne
+    return f"{lt.hour}\u00a0h\u00a0{lt.minute:02d}" if lt.minute else f"{lt.hour}\u00a0h"
 
 
 def fmt_plage(a: dt.datetime, b: dt.datetime) -> str:
     return f"{fmt_h(a)} – {fmt_h(b)}"
+
+
+MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre",
+        "novembre", "décembre"]
+
+
+def fmt_quand(t: dt.datetime, now: dt.datetime) -> str:
+    """« à 7 h 30 », « demain à 8 h », « lundi à 8 h 15 », « le 5 janvier à 8 h »."""
+    lt, ln = local(t), local(now)
+    ecart = (lt.date() - ln.date()).days
+    h = fmt_h(t)
+    if ecart <= 0:
+        return f"à {h}"
+    if ecart == 1:
+        return f"demain à {h}"
+    if ecart < 7:
+        return f"{JOURS[lt.weekday()]} à {h}"
+    return f"le {lt.day}{'er' if lt.day == 1 else ''} {MOIS[lt.month - 1]} à {h}"

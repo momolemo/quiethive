@@ -5,11 +5,12 @@
 {% block actions %}
 <a class="btn" href="/admin/bornes"><i class="ti ti-access-point me-2" aria-hidden="true"></i>Toutes les bornes</a>
 <a class="btn" href="/admin/fichiers"><i class="ti ti-file-import me-2" aria-hidden="true"></i>Import / export</a>
+{{ ui.bouton_modale("m-etab", "Nouvel établissement") }}
 {% endblock %}
 {% block contenu %}
 <div class="card mb-3">
 {% if not etabs %}
-  {{ ui.vide("Aucun établissement", "Créez le premier ci-dessous, ou importez un fichier.", "school") }}
+  {{ ui.vide("Aucun établissement", "Créez le premier avec « Nouvel établissement », ou importez un fichier.", "school") }}
 {% else %}
   <div class="table-responsive">
   <table class="table table-vcenter card-table">
@@ -29,16 +30,15 @@
   </div>
 {% endif %}
 </div>
-<form method="post" action="/admin/etablissements" class="card">
-  {{ ui.csrf_input(csrf) }}
-  <div class="card-header"><h3 class="card-title">Nouvel établissement</h3></div>
-  <div class="card-body">
-    <div class="row g-2 align-items-end">
-      <div class="col-md-5"><label class="form-label">Nom</label><input type="text" class="form-control" name="nom" required></div>
-      <div class="col-md-2"><label class="form-label">UAI</label><input type="text" class="form-control" name="code"></div>
-      <div class="col-md-4"><label class="form-label">Profil</label><select class="form-select" name="profil"><option value="primaire">Primaire : salles attitrées</option><option value="secondaire">Secondaire : tous les enseignants, réservation</option></select></div>
-      <div class="col-md-1"><button class="btn btn-primary w-100">Créer</button></div>
-    </div>
+{% call ui.modale("m-etab", "Nouvel établissement", "/admin/etablissements", csrf) %}
+  <div class="mb-3"><label class="form-label" for="e-nom">Nom</label><input type="text" class="form-control" id="e-nom" name="nom" required placeholder="École Jean-Jaurès"></div>
+  <div class="mb-3"><label class="form-label" for="e-code">UAI <span class="form-label-description">facultatif</span></label><input type="text" class="form-control mono" id="e-code" name="code" placeholder="0450001A"></div>
+  <label class="form-label">Profil</label>
+  <div class="form-selectgroup form-selectgroup-boxes d-flex flex-column">
+    <label class="form-selectgroup-item flex-fill"><input type="radio" name="profil" value="primaire" class="form-selectgroup-input" checked>
+      <div class="form-selectgroup-label d-flex align-items-center p-3"><span class="form-selectgroup-check me-3"></span><span class="text-start"><strong>Primaire</strong><span class="d-block text-secondary small">Salles attitrées : le directeur attribue chaque enseignant à sa salle.</span></span></div></label>
+    <label class="form-selectgroup-item flex-fill"><input type="radio" name="profil" value="secondaire" class="form-selectgroup-input">
+      <div class="form-selectgroup-label d-flex align-items-center p-3"><span class="form-selectgroup-check me-3"></span><span class="text-start"><strong>Secondaire</strong><span class="d-block text-secondary small">Tous les enseignants ont droit à toutes les salles, réservation par créneau.</span></span></div></label>
   </div>
-</form>
+{% endcall %}
 {% endblock %}

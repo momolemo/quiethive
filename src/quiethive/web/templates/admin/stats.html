@@ -15,7 +15,7 @@
 {% set d = ind.as_dict() %}
 {% set c3 = "col-sm-6 col-lg-4" %}
 <div class="row row-cards mb-3">
-  {{ ui.kpi(d.heures_emission ~ ' h', "d'émission Wi-Fi (" ~ d.bornes ~ " bornes)", 'wifi', cls=c3) }}
+  {{ ui.kpi(d.heures_emission ~ ' h', "d'émission Wi-Fi (" ~ d.bornes ~ " bornes)", 'wifi', 'miel', cls=c3) }}
   {{ ui.kpi(d.heures_hors_plage ~ ' h', 'hors plages autorisées (cible : 0)', 'clock-exclamation', 'green', alerte=d.heures_hors_plage, cls=c3) }}
   {{ ui.kpi(d.allumages.clic ~ ' / ' ~ d.allumages.creneau, 'allumages par clic / par créneau', 'hand-click', 'azure', cls=c3) }}
   {{ ui.kpi((d.duree_moyenne_session_min if d.duree_moyenne_session_min is not none else '—') ~ ' min', "durée moyenne d'une session", 'hourglass', 'indigo', cls=c3) }}

@@ -19,7 +19,7 @@ from ...services import admin as svc
 from ...services import schemas as sc
 from ...services.ctx import ServiceError
 from ..common import (
-    CtxDep, check_csrf, flash, form_dict, redirect, render, save_session, web_session,
+    CtxDep, check_csrf, echec, en_modale, flash, secret_modale, form_dict, redirect, render, save_session, web_session,
 )
 from ..site import site, url_tenant
 from ..ratelimit import ECHECS_CONNEXION
@@ -359,8 +359,10 @@ async def compte_jeton(request: Request, ctx=CtxDep):
         _, full = await svc.creer_jeton(ctx, sc.JetonIn(nom=f.get("nom", ""), portees=portees,
                                                         expire_le=f.get("expire_le") or None))
     except (ServiceError, ValueError) as e:
-        await flash(request, f"Jeton non créé : {getattr(e, 'message', e)}", "err")
-        return redirect("/compte", request)
+        return await echec(request, f"Jeton non créé : {getattr(e, 'message', e)}", "/compte")
+    if en_modale(request):
+        return await secret_modale(request, "Jeton créé", "Votre jeton est créé. Il s'utilise dans l'en-tête Authorization: Bearer.",
+                                   [("Jeton", full)])
     jetons = [j for j in await svc.jetons(ctx) if j.utilisateur_id == ctx.user.id]
     return await render(request, "compte.html", jetons=jetons, nouveau=full)
 

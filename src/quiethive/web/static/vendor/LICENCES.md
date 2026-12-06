@@ -8,3 +8,6 @@
 
 Mise à jour : `npm pack @tabler/core@<v> @tabler/icons-webfont@<v>`, puis copier `dist/css/tabler.min.css`,
 `dist/js/tabler.min.js`, `dist/js/tabler-theme.min.js`, `dist/tabler-icons.min.css` et `dist/fonts/tabler-icons.*.woff2`.
+
+Polices de la charte (`../marque/fonts/`) : Inter (Rasmus Andersson) et Space Grotesk (Florian Karsten),
+SIL Open Font License 1.1 — https://openfontlicense.org

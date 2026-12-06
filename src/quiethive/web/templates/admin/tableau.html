@@ -5,7 +5,7 @@
 {% block contenu %}
 {% set i = ind.as_dict() %}
 <div class="row row-cards mb-3">
-  {{ ui.kpi(n.emettent ~ ' / ' ~ n.bornes, 'bornes qui émettent', 'wifi', 'green') }}
+  {{ ui.kpi(n.emettent ~ ' / ' ~ n.bornes, 'bornes qui émettent', 'wifi', 'miel') }}
   {{ ui.kpi(n.injoignables, 'équipements injoignables (sur ' ~ n.equipements ~ ')', 'plug-connected-x', 'secondary', alerte=n.injoignables) }}
   {{ ui.kpi(i.heures_emission ~ ' h', "d'émission sur 7 jours", 'clock', 'primary') }}
   {{ ui.kpi(i.heures_hors_plage ~ ' h', 'hors plages autorisées (cible : 0)', 'clock-exclamation', 'green', alerte=ind.hors_plage_s) }}

@@ -12,7 +12,7 @@ from ..models import Creneau, Demande, Salle
 from . import droits
 from .ctx import Conflit, Ctx, Introuvable, Invalide, Refus
 from .etat import EtatSalle, calendrier_de, calendriers, etats_salles
-from .temps import chevauchent, fmt_h, fmt_plage, local, occurrences, to_utc
+from .temps import chevauchent, fmt_h, fmt_plage, fmt_quand, local, occurrences, to_utc
 
 CANAL_RECONCILE = "qh_reconcile"
 
@@ -28,6 +28,9 @@ class Carte:
     peut_allumer: bool
     peut_planifier: bool
     activite_ids: list[uuid.UUID]
+    autorise: bool = True                   # l'heure permet-elle d'allumer ? (plages et fermetures)
+    ouverture: dt.datetime | None = None    # sinon : début de la prochaine plage autorisée
+    motif: str | None = None                # sinon : explication pour l'enseignant
 
     def as_dict(self) -> dict:
         return {
@@ -36,12 +39,24 @@ class Carte:
             "etat": self.etat, "texte": self.texte, "appareils": self.clients,
             "jusqu_a": self.fin.isoformat() if self.fin else None,
             "prochain_creneau": [self.prochain[0].isoformat(), self.prochain[1].isoformat()] if self.prochain else None,
+            "autorise": self.autorise, "autorise_a_partir_de": self.ouverture.isoformat() if self.ouverture else None,
             "bornes": [{"id": str(b.id), "libelle": b.libelle, "etat": b.etat, "clients": b.clients}
                        for b in self.salle.bornes],
         }
 
 
-def _carte(e: EtatSalle, peut_allumer: bool, peut_planifier: bool) -> Carte:
+def _motif(e: EtatSalle, now: dt.datetime) -> str | None:
+    if e.autorise:
+        return None
+    if e.ouverture is None:
+        return "Aucune plage autorisée à venir : contactez votre administrateur."
+    quand = fmt_quand(e.ouverture, now)
+    if e.fermeture:
+        return f"{e.fermeture} : le Wi-Fi pourra s'allumer {quand}."
+    return f"Wi-Fi non autorisé à cette heure. Possible {quand}."
+
+
+def _carte(e: EtatSalle, peut_allumer: bool, peut_planifier: bool, now: dt.datetime) -> Carte:
     s = e.salle
     bornes = s.bornes
     clients = None
@@ -50,7 +65,8 @@ def _carte(e: EtatSalle, peut_allumer: bool, peut_planifier: bool) -> Carte:
     prochain = (e.prochain.debut, e.prochain.fin) if e.prochain else None
     ids = [a.ref for a in e.activites]
     base = dict(salle=s, clients=clients, fin=e.fin, prochain=prochain, peut_allumer=peut_allumer,
-                peut_planifier=peut_planifier, activite_ids=ids)
+                peut_planifier=peut_planifier, activite_ids=ids,
+                autorise=e.autorise, ouverture=e.ouverture, motif=_motif(e, now))
     if not bornes:
         return Carte(etat="sans_borne", texte="Aucune borne associée", **base)
     if any(b.etat == "injoignable" for b in bornes):
@@ -65,7 +81,7 @@ def _carte(e: EtatSalle, peut_allumer: bool, peut_planifier: bool) -> Carte:
             parts.append(f"jusqu'à {fmt_h(e.fin)}")
         return Carte(etat="actif", texte=" · ".join(parts), **base)
     if e.activites and not e.autorise:
-        return Carte(etat="hors_plage", texte="Hors plage autorisée", **base)
+        return Carte(etat="hors_plage", texte="En attente des horaires autorisés", **base)
     if any(b.etat in ("actif", "demarrage") for b in bornes):
         return Carte(etat="eteint", texte="Extinction…", **base)
     if prochain:
@@ -77,13 +93,13 @@ async def cartes(ctx: Ctx, etablissement_id: uuid.UUID | None = None) -> list[Ca
     salles = await droits.salles_visibles(ctx, "allumer", etablissement_id)
     planif = {s.id for s in await droits.salles_visibles(ctx, "planifier", etablissement_id)}
     etats = await etats_salles(ctx.db, ctx.tenant, salles, ctx.now)
-    return [_carte(etats[s.id], True, s.id in planif) for s in salles]
+    return [_carte(etats[s.id], True, s.id in planif, ctx.now) for s in salles]
 
 
 async def carte(ctx: Ctx, salle_id: uuid.UUID) -> Carte:
     s = await droits.salle_autorisee(ctx, salle_id, "allumer")
     e = (await etats_salles(ctx.db, ctx.tenant, [s], ctx.now))[s.id]
-    return _carte(e, True, await droits.peut(ctx, s, "planifier"))
+    return _carte(e, True, await droits.peut(ctx, s, "planifier"), ctx.now)
 
 
 async def _reconcilier(ctx: Ctx) -> None:

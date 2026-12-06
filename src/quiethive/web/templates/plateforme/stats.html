@@ -11,7 +11,7 @@
 {% endblock %}
 {% block contenu %}
 <div class="row row-cards mb-3">
-  {{ ui.kpi(total.heures|round(1) ~ ' h', "d'émission (" ~ total.bornes ~ " bornes)", 'wifi', cls='col-md-4') }}
+  {{ ui.kpi(total.heures|round(1) ~ ' h', "d'émission (" ~ total.bornes ~ " bornes)", 'wifi', 'miel', cls='col-md-4') }}
   {{ ui.kpi(total.hors|round(1) ~ ' h', 'hors plages autorisées', 'clock-exclamation', 'green', alerte=total.hors, cls='col-md-4') }}
   {{ ui.kpi(total.kwh|round(1) ~ ' kWh', 'énergie estimée non consommée', 'leaf', 'lime', cls='col-md-4') }}
 </div>
