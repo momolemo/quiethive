@@ -36,12 +36,11 @@
     <div class="table-responsive">
     <table class="table table-vcenter card-table table-sm">
       <tbody>
-      {% for j in journal %}
-      <tr>
-        <td class="text-secondary text-nowrap">{{ j.ts|dt('%d/%m %H:%M') }}</td>
-        <td>{{ j.action|replace('_',' ') }}{% if j.details.borne %} — {{ j.details.borne }}{% elif j.details.salle %} — {{ j.details.salle }}{% endif %}</td>
-        <td>{% if j.origine == 'boucle' %}<span class="badge bg-orange-lt">boucle</span>{% else %}<span class="badge bg-secondary-lt">{{ j.origine }}</span>{% endif %}</td>
-        <td class="text-secondary">{{ j.acteur }}</td>
+      {% for x in journal %}
+      <tr class="{{ 'journal-correction' if x.correction }}">
+        <td class="text-secondary text-nowrap align-top" title="{{ x.ts|dt('%d/%m/%Y %H:%M:%S') }}">{{ x.ts|dt('%d/%m') }} · {{ x.ts|h }}</td>
+        <td class="align-top"><div>{{ x.phrase }}</div>{% if x.correction %}<div class="small text-blue"><i class="ti ti-refresh me-1" aria-hidden="true"></i>Correction automatique</div>{% endif %}</td>
+        <td class="text-secondary align-top"><div>{{ x.qui }}</div>{% if x.comment and not x.correction %}<div class="small">{{ x.comment }}</div>{% endif %}</td>
       </tr>
       {% endfor %}
       </tbody>

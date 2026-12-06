@@ -237,7 +237,8 @@ async def modifier_creneau(ctx: Ctx, creneau_id: uuid.UUID, debut: dt.datetime, 
     await _valider_creneau(ctx, s, debut, fin, hebdo, jusqu_au, ignorer=c.id)
     c.debut, c.fin, c.hebdo, c.jusqu_au, c.commentaire = debut, fin, hebdo, jusqu_au if hebdo else None, commentaire[:200]
     ctx.journal("pilotage", "creneau_modifie", salle_id=c.salle_id,
-                details={"creneau": str(c.id), "debut": debut.isoformat(), "fin": fin.isoformat(), "hebdo": hebdo})
+                details={"salle": s.nom, "creneau": str(c.id), "debut": debut.isoformat(), "fin": fin.isoformat(),
+                         "hebdo": hebdo, "jusqu_au": jusqu_au.isoformat() if hebdo and jusqu_au else None})
     await _reconcilier(ctx)
     await ctx.db.commit()
     return c
@@ -246,14 +247,16 @@ async def modifier_creneau(ctx: Ctx, creneau_id: uuid.UUID, debut: dt.datetime, 
 async def annuler_creneau(ctx: Ctx, creneau_id: uuid.UUID, occurrence: dt.date | None = None) -> None:
     ctx.exiger_portee("pilotage")
     c = await get_creneau(ctx, creneau_id, modifier=True)
+    s = await ctx.db.get(Salle, c.salle_id)
+    nom_salle = s.nom if s else ""
     if occurrence and c.hebdo:
         c.exceptions = sorted({*(c.exceptions or []), occurrence})
         ctx.journal("pilotage", "occurrence_annulee", salle_id=c.salle_id,
-                    details={"creneau": str(c.id), "date": occurrence.isoformat()})
+                    details={"salle": nom_salle, "creneau": str(c.id), "date": occurrence.isoformat()})
     else:
         ctx.journal("pilotage", "creneau_supprime", salle_id=c.salle_id,
-                    details={"creneau": str(c.id), "debut": c.debut.isoformat(), "fin": c.fin.isoformat(),
-                             "hebdo": c.hebdo})
+                    details={"salle": nom_salle, "creneau": str(c.id), "debut": c.debut.isoformat(),
+                             "fin": c.fin.isoformat(), "hebdo": c.hebdo})
         await ctx.db.delete(c)
     await _reconcilier(ctx)
     await ctx.db.commit()

@@ -585,9 +585,12 @@ async def journal(ctx: Ctx = C, du: dt.date | None = None, au: dt.date | None = 
                   format: str = "json", limite: int = Query(500, le=10000)):
     entries = await svc.journal(ctx, categorie, du, au, limite=limite)
     if format == "csv":
-        return Response(("﻿" + svc.journal_csv(entries)).encode(), media_type="text/csv; charset=utf-8")
-    return [ser(j, "id", "ts", "categorie", "action", "origine", "acteur", "salle_id", "borne_id", "equipement_id",
-                "jeton_id", "details") for j in entries]
+        return Response(("﻿" + await svc.journal_csv(ctx, entries)).encode(), media_type="text/csv; charset=utf-8")
+    from ...services.journal_texte import lignes
+    return [{**ser(x.j, "id", "ts", "categorie", "action", "origine", "acteur", "salle_id", "borne_id",
+                   "equipement_id", "jeton_id", "details"),
+             "texte": {"type": x.type, "evenement": x.phrase, "precision": x.precision, "par": x.qui,
+                       "comment": x.comment}} for x in await lignes(ctx, entries)]
 
 
 @router.get("/alertes", tags=["administration"])

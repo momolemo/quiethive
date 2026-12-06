@@ -164,3 +164,7 @@ textarea.mono{font-family:var(--tblr-font-monospace);font-size:.85rem}
 .table td.num,.table th.num{text-align:right;font-variant-numeric:tabular-nums}
 .htmx-request .btn[type=submit],.btn.htmx-request{opacity:.65;pointer-events:none}
 .page-title .badge{font-size:.75rem;vertical-align:middle;font-weight:500}
+/* Journal lisible : la correction automatique est signalée par un filet bleu, le détail technique reste discret */
+.journal .badge{font-weight:500}
+.journal-correction td:first-child{box-shadow:inset 3px 0 0 var(--qh-planifie)}
+.journal-technique{color:var(--qh-texte-doux);font-family:var(--tblr-font-monospace);font-size:.75rem;overflow-wrap:anywhere}
