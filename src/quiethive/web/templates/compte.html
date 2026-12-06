@@ -49,7 +49,7 @@
     </div>
   </div>
   <div class="card">
-    <div class="card-header"><h3 class="card-title">Mes jetons d'API</h3></div>
+    <div class="card-header"><h3 class="card-title">Mes jetons d'API</h3><div class="card-actions">{{ ui.bouton_modale("m-jeton", "Créer un jeton", "key", cls="btn-sm") }}</div></div>
     <div class="card-body">
       <p class="text-secondary">Un jeton n'a jamais plus de droits que vous. Documentation : <a href="/api/docs">/api/docs</a>.</p>
       {% if nouveau %}
@@ -76,20 +76,18 @@
       </table>
     </div>
     {% endif %}
-    <form class="card-body border-top" method="post" action="/compte/jetons">
-      {{ ui.csrf_input(csrf) }}
-      <div class="row g-2 mb-2">
-        <div class="col-md-7"><label class="form-label">Nom</label><input type="text" class="form-control" name="nom" required></div>
-        <div class="col-md-5"><label class="form-label">Expire le</label><input type="date" class="form-control" name="expire_le"></div>
-      </div>
-      <div class="mb-3">
-        <label class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="portees" value="lecture" checked><span class="form-check-label">lecture</span></label>
-        <label class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="portees" value="pilotage"><span class="form-check-label">pilotage</span></label>
-        {% if user.role == 'admin' %}<label class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="portees" value="admin"><span class="form-check-label">admin</span></label>{% endif %}
-      </div>
-      <button class="btn btn-primary"><i class="ti ti-key me-2" aria-hidden="true"></i>Créer un jeton</button>
-    </form>
   </div>
 </div>
 </div>
+{% call ui.modale("m-jeton", "Nouveau jeton personnel", "/compte/jetons", csrf, icone="key") %}
+  <div class="row g-3 mb-3">
+    <div class="col-md-7"><label class="form-label" for="j-nom">Nom</label><input type="text" class="form-control" id="j-nom" name="nom" required placeholder="Script, tableur…"></div>
+    <div class="col-md-5"><label class="form-label" for="j-exp">Expire le</label><input type="date" class="form-control" id="j-exp" name="expire_le"></div>
+  </div>
+  <label class="form-label">Portées</label>
+  <label class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="portees" value="lecture" checked><span class="form-check-label">lecture</span></label>
+  <label class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="portees" value="pilotage"><span class="form-check-label">pilotage</span></label>
+  {% if user.role == 'admin' %}<label class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="portees" value="admin"><span class="form-check-label">admin</span></label>{% endif %}
+  <div class="form-hint mt-2">Un jeton n'a jamais plus de droits que vous.</div>
+{% endcall %}
 {% endblock %}

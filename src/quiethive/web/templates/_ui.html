@@ -25,7 +25,7 @@
   <div class="card card-sm h-100">
     <div class="card-body">
       <div class="row align-items-center">
-        <div class="col-auto"><span class="bg-{{ 'danger' if alerte else couleur }} text-white avatar"><i class="ti ti-{{ icone }} fs-2" aria-hidden="true"></i></span></div>
+        <div class="col-auto"><span class="avatar kpi-icone {{ 'kpi-alerte' if alerte else ('kpi-miel' if couleur == 'miel' else '') }}"><i class="ti ti-{{ icone }} fs-2" aria-hidden="true"></i></span></div>
         <div class="col">
           <div class="h2 mb-0 {{ 'text-danger' if alerte }}">{{ valeur }}</div>
           <div class="text-secondary small">{{ libelle }}</div>
@@ -38,9 +38,10 @@
 
 {# Badge d'état d'une borne / salle #}
 {% macro etat(e, texte=None) %}
-{% set c = {'actif': 'green', 'emet': 'green', 'demarrage': 'yellow', 'planifie': 'blue', 'injoignable': 'red',
-            'hors_plage': 'red', 'eteint': 'secondary', 'sans_borne': 'secondary', 'inconnu': 'secondary'}.get(e, 'secondary') %}
-<span class="badge bg-{{ c }}-lt">{{ texte or e|replace('_', ' ') }}</span>
+{# Charte : le miel signale ce qui émet ; les autres états en bleu (planifié), rouge (injoignable) ou gris #}
+{% set c = {'actif': 'badge-miel', 'emet': 'badge-miel', 'demarrage': 'badge-miel-pale', 'planifie': 'bg-blue-lt', 'injoignable': 'bg-red-lt',
+            'hors_plage': 'bg-secondary-lt', 'eteint': 'bg-secondary-lt', 'sans_borne': 'bg-secondary-lt', 'inconnu': 'bg-secondary-lt'}.get(e, 'bg-secondary-lt') %}
+<span class="badge {{ c }}">{{ texte or e|replace('_', ' ') }}</span>
 {% endmacro %}
 
 {% macro oui_non(v, oui="oui", non="non") %}
@@ -53,5 +54,35 @@
 <div class="modal-header">
   <h5 class="modal-title">{{ titre }}</h5>
   <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+</div>
+{% endmacro %}
+
+{# Bouton qui ouvre une modale de formulaire déclarée dans la page #}
+{% macro bouton_modale(cible, libelle, icone="plus", cls="btn-primary") %}
+<button type="button" class="btn {{ cls }}" data-bs-toggle="modal" data-bs-target="#{{ cible }}"><i class="ti ti-{{ icone }} me-2" aria-hidden="true"></i>{{ libelle }}</button>
+{% endmacro %}
+
+{# Modale de formulaire : POST classique sans JS ; avec htmx, les erreurs s'affichent dans la modale
+   (zone #<id>-erreur) et le succès recharge la page (HX-Redirect) ou affiche un secret. #}
+{% macro modale(id, titre, action, csrf, bouton="Créer", icone="check", taille="", multipart=False) %}
+<div class="modal modal-blur fade" id="{{ id }}" tabindex="-1" aria-labelledby="{{ id }}-titre" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered {{ taille }}" role="document">
+    <form class="modal-content" method="post" action="{{ action }}" hx-post="{{ action }}" hx-target="#{{ id }}-erreur" hx-swap="innerHTML"
+          {% if multipart %}enctype="multipart/form-data" hx-encoding="multipart/form-data"{% endif %}>
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <div class="modal-header">
+        <h5 class="modal-title" id="{{ id }}-titre">{{ titre }}</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+      </div>
+      <div class="modal-body">
+        <div id="{{ id }}-erreur" aria-live="assertive"></div>
+        {{ caller() }}
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-link link-secondary me-auto" data-bs-dismiss="modal">Annuler</button>
+        <button type="submit" class="btn btn-primary"><i class="ti ti-{{ icone }} me-2" aria-hidden="true"></i>{{ bouton }}</button>
+      </div>
+    </form>
+  </div>
 </div>
 {% endmacro %}

@@ -10,7 +10,7 @@
 <div class="row row-cards">
 <div class="col-lg-8">
   <div class="card">
-    <div class="card-header"><h3 class="card-title">Bornes de la salle</h3></div>
+    <div class="card-header"><h3 class="card-title">Bornes de la salle</h3>{% if autres %}<div class="card-actions">{{ ui.bouton_modale("m-associer", "Associer une borne existante", "link", cls="btn-sm") }}</div>{% endif %}</div>
     {% if not s.bornes %}
       {{ ui.vide("Aucune borne", "Les enseignants ne peuvent pas allumer cette salle.", "access-point-off") }}
     {% else %}
@@ -34,17 +34,6 @@
     </div>{% endif %}
     <div class="card-footer text-secondary small"><i class="ti ti-info-circle me-1" aria-hidden="true"></i>« Tester » coupe la borne 30 secondes : vérifiez sur place que c'est la bonne. Aucune association n'est faite automatiquement.</div>
   </div>
-  {% if autres %}
-  <form method="post" action="/admin/salles/{{ s.id }}/associer" class="card mt-3">
-    {{ ui.csrf_input(csrf) }}
-    <div class="card-body">
-      <label class="form-label">Associer une borne existante <span class="form-label-description">elle couvrira plusieurs salles</span></label>
-      <div class="input-group">
-        <select class="form-select" name="borne_id">{% for b in autres %}<option value="{{ b.id }}">{{ b.libelle }}{% if b.salles %} ({{ b.salles|map(attribute='nom')|join(', ') }}){% endif %}</option>{% endfor %}</select>
-        <button class="btn">Associer</button>
-      </div>
-    </div>
-  </form>{% endif %}
 </div>
 <div class="col-lg-4">
   <form method="post" action="/admin/salles/{{ s.id }}" class="card">
@@ -59,4 +48,11 @@
   </form>
 </div>
 </div>
+{% if autres %}
+{% call ui.modale("m-associer", "Associer une borne existante", "/admin/salles/" ~ s.id ~ "/associer", csrf, bouton="Associer", icone="link") %}
+  <label class="form-label" for="a-borne">Borne</label>
+  <select class="form-select" id="a-borne" name="borne_id">{% for b in autres %}<option value="{{ b.id }}">{{ b.libelle }}{% if b.salles %} ({{ b.salles|map(attribute='nom')|join(', ') }}){% endif %}</option>{% endfor %}</select>
+  <div class="form-hint mt-2">La borne couvrira alors plusieurs salles : elle émet dès que l'une d'elles en a besoin.</div>
+{% endcall %}
+{% endif %}
 {% endblock %}

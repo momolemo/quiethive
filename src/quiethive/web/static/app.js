@@ -23,7 +23,16 @@
     if (window.tabler && window.tabler.init) window.tabler.init(t);
   });
   document.addEventListener("hidden.bs.modal", (e) => {
+    // une modale qui a affiché un résultat (secret, création) recharge la page pour mettre la liste à jour
+    if (e.target.querySelector("[data-recharger]")) { window.location.reload(); return; }
     if (e.target.id === "modale") document.getElementById("modale-contenu").innerHTML = "";
+    const err = e.target.querySelector("[id$='-erreur']");
+    if (err) err.innerHTML = "";
+  });
+  // Modales de formulaire : focus sur le premier champ
+  document.addEventListener("shown.bs.modal", (e) => {
+    const champ = e.target.querySelector("input:not([type=hidden]):not([readonly]), select, textarea");
+    if (champ) champ.focus();
   });
   document.body.addEventListener("fermer-modale", () => { const m = modale(); if (m) m.hide(); });
 
@@ -41,7 +50,9 @@
     const c = t.closest("[data-copier]");
     if (c) {
       const el = document.getElementById(c.dataset.copier);
-      if (el && navigator.clipboard) navigator.clipboard.writeText(el.textContent.trim()).then(() => { c.textContent = "Copié"; });
+      if (!el) return;
+      const v = "value" in el && el.tagName !== "BUTTON" ? el.value : el.textContent;
+      if (el && navigator.clipboard) navigator.clipboard.writeText(v.trim()).then(() => { c.textContent = "Copié"; });
     }
   });
 

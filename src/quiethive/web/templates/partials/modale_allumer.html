@@ -1,10 +1,10 @@
 {% import "_ui.html" as ui %}
-{{ ui.modale_entete("Allumer le Wi-Fi — " ~ c.salle.nom) }}
+{{ ui.modale_entete("Allumer le Wi-Fi : " ~ c.salle.nom) }}
 <div class="modal-body">
-  <p class="text-secondary">Le Wi-Fi s'éteindra automatiquement à la fin de la durée choisie (ou à la fin de la plage autorisée).</p>
+  <p class="text-secondary">Pour combien de temps ? Le Wi-Fi s'éteindra tout seul à la fin de la durée choisie, ou plus tôt si la plage autorisée se termine.</p>
   <div class="row g-2 durees">
   {% for d in durees %}
-    <div class="col-6 col-sm-4"><button class="btn btn-success w-100" hx-post="/salles/{{ c.salle.id }}/allumer" hx-vals='{"duree_min": {{ d }}}' hx-target="#salle-{{ c.salle.id }}" hx-swap="outerHTML">{% if d >= 60 %}{{ d // 60 }} h{% if d % 60 %} {{ d % 60 }}{% endif %}{% else %}{{ d }} min{% endif %}</button></div>
+    <div class="col-6 col-sm-4"><button class="btn btn-miel w-100" hx-post="/salles/{{ c.salle.id }}/allumer" hx-vals='{"duree_min": {{ d }}}' hx-target="#salle-{{ c.salle.id }}" hx-swap="outerHTML">{% if d >= 60 %}{{ d // 60 }} h{% if d % 60 %} {{ d % 60 }}{% endif %}{% else %}{{ d }} min{% endif %}</button></div>
   {% endfor %}
   </div>
 </div>

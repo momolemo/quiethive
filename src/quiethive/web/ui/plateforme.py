@@ -16,7 +16,8 @@ from ...services import schemas as sc
 from ...services import stats
 from ...services.ctx import ServiceError
 from ...services.temps import local
-from ..common import PlatformDep, flash, form_dict, redirect, render, save_session, web_session
+from ..site import url_tenant
+from ..common import PlatformDep, echec, en_modale, flash, secret_modale, form_dict, redirect, render, save_session, web_session
 
 router = APIRouter(prefix="/plateforme")
 
@@ -36,8 +37,13 @@ async def creer_tenant(request: Request, pu=PlatformDep):
                                                    admin_login=f.get("admin_login") or "admin",
                                                    admin_email=f.get("admin_email", "")), f"plateforme:{pu.login}")
     except (ServiceError, ValidationError) as e:
-        await flash(request, getattr(e, "message", None) or str(e), "err")
-        return redirect("/plateforme", request)
+        return await echec(request, getattr(e, "message", None) or str(e), "/plateforme")
+    login = f.get("admin_login") or "admin"
+    if en_modale(request):
+        return await secret_modale(request, "Collectivité créée", f"{t.nom} est accessible à l'adresse",
+                                   [("Identifiant de l'admin de secours", login), ("Mot de passe", pw)],
+                                   "Transmettez-le par un canal sûr. Ce compte local reste utilisable si l'annuaire tombe.",
+                                   lien=(url_tenant(t.slug), url_tenant(t.slug)))
     ts = await svc.tenants()
     resumes = {x.id: await svc.resume_tenant(x) for x in ts}
     return await render(request, "plateforme/accueil.html", tenants=ts, resumes=resumes,
@@ -144,7 +150,9 @@ async def creer_admin(request: Request, pu=PlatformDep):
     try:
         u, pw = await svc.creer_platform_user(f.get("login", ""), None, f.get("nom", ""), f.get("email", ""))
     except ServiceError as e:
-        await flash(request, e.message, "err")
-        return redirect("/plateforme/admins", request)
+        return await echec(request, e.message, "/plateforme/admins")
+    if en_modale(request):
+        return await secret_modale(request, "Admin plateforme créé", f"Le compte « {u.login} » est créé. Il devra activer la double authentification à sa première connexion.",
+                                   [("Mot de passe initial", pw)])
     return await render(request, "plateforme/admins.html", admins=await svc.platform_users(),
                         nouveau={"login": u.login, "mot_de_passe": pw})

@@ -2,7 +2,7 @@
 {% import "_ui.html" as ui %}
 {% block titre %}Bornes{% endblock %}
 {% block pretitre %}<div class="page-pretitle">Parc</div>{% endblock %}
-{% macro onoff(v) %}{% if v is none %}<span class="text-secondary">—</span>{% elif v %}<span class="badge bg-green-lt">ON</span>{% else %}<span class="badge bg-secondary-lt">OFF</span>{% endif %}{% endmacro %}
+{% macro onoff(v) %}{% if v is none %}<span class="text-secondary">—</span>{% elif v %}<span class="badge badge-miel">ON</span>{% else %}<span class="badge bg-secondary-lt">OFF</span>{% endif %}{% endmacro %}
 {% block contenu %}
 <div class="card">
 {% if not bornes %}

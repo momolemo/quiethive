@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from ..models import Borne, Creneau, Demande, Fermeture, PlageAutorisee, Salle, Tenant
-from .temps import Calendrier, occurrences
+from .temps import Calendrier, local, occurrences
 
 
 @dataclass
@@ -33,6 +33,8 @@ class EtatSalle:
     autorise: bool
     activites: list[Activite] = field(default_factory=list)       # en cours (pré-allumage compris)
     prochain: Activite | None = None                               # prochain créneau du jour
+    ouverture: dt.datetime | None = None                           # hors plage : début de la prochaine plage
+    fermeture: str | None = None                                   # hors plage : libellé de la fermeture en cours
 
     @property
     def active(self) -> bool:
@@ -73,6 +75,10 @@ async def etats_salles(db: AsyncSession, tenant: Tenant, salles: list[Salle], no
     for s in salles:
         cal = calendrier_de(cals, s.etablissement_id)
         e = EtatSalle(salle=s, autorise=cal.autorise(now))
+        if not e.autorise:
+            e.ouverture = cal.ouverture(now)
+            f = cal.ferme(local(now).date())
+            e.fermeture = f.libelle if f else None
         for d in demandes:
             if d.salle_id == s.id:
                 e.activites.append(Activite(d.origine, d.debut, d.fin, d.id, d.auteur_id))

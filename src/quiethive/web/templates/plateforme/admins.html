@@ -2,6 +2,7 @@
 {% import "_ui.html" as ui %}
 {% block titre %}Admins plateforme{% endblock %}
 {% block pretitre %}<div class="page-pretitle">Plateforme</div>{% endblock %}
+{% block actions %}{{ ui.bouton_modale("m-admin", "Nouvel admin plateforme", "user-plus") }}{% endblock %}
 {% block contenu %}
 {% if nouveau %}
 <div class="alert alert-success" role="alert"><div class="alert-icon"><i class="ti ti-circle-check" aria-hidden="true"></i></div>
@@ -15,16 +16,10 @@
   </table>
   </div>
 </div>
-<form method="post" action="/plateforme/admins" class="card">
-  {{ ui.csrf_input(csrf) }}
-  <div class="card-header"><h3 class="card-title">Nouvel admin plateforme</h3></div>
-  <div class="card-body">
-    <div class="row g-2">
-      <div class="col-md-4"><label class="form-label">Identifiant</label><input type="text" class="form-control" name="login" required></div>
-      <div class="col-md-4"><label class="form-label">Nom</label><input type="text" class="form-control" name="nom"></div>
-      <div class="col-md-4"><label class="form-label">Courriel</label><input type="email" class="form-control" name="email"></div>
-    </div>
-  </div>
-  <div class="card-footer d-flex align-items-center"><span class="text-secondary small me-auto">La double authentification est obligatoire pour les admins plateforme.</span><button class="btn btn-primary">Créer</button></div>
-</form>
+{% call ui.modale("m-admin", "Nouvel admin plateforme", "/plateforme/admins", csrf, icone="user-plus") %}
+  <div class="mb-3"><label class="form-label" for="a-login">Identifiant</label><input type="text" class="form-control" id="a-login" name="login" required autocomplete="off"></div>
+  <div class="mb-3"><label class="form-label" for="a-nom">Nom</label><input type="text" class="form-control" id="a-nom" name="nom"></div>
+  <div class="mb-3"><label class="form-label" for="a-mail">Courriel</label><input type="email" class="form-control" id="a-mail" name="email"></div>
+  <div class="form-hint">La double authentification est obligatoire pour les admins plateforme. Le mot de passe initial s'affiche une seule fois.</div>
+{% endcall %}
 {% endblock %}

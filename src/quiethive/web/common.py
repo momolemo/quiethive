@@ -21,7 +21,7 @@ from ..auth.base import COOKIE, lire_session
 from ..config import settings
 from ..models import PlatformUser, Tenant, Utilisateur, WebSession
 from ..services.ctx import ROLE_LABEL, Ctx
-from ..services.temps import JOURS, JOURS_COURTS, fmt_h, fmt_plage, local
+from ..services.temps import JOURS, JOURS_COURTS, fmt_h, fmt_plage, fmt_quand, local
 from .site import Site, base_domain, resoudre, url_admin, url_tenant
 
 TEMPLATES = Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
@@ -49,7 +49,7 @@ def _duree(s: float | int | None) -> str:
 
 
 TEMPLATES.env.filters.update(dt=_fmt_dt, h=fmt_h, plage=fmt_plage, duree=_duree, urlq=lambda s: quote(str(s)))
-TEMPLATES.env.globals.update(JOURS=JOURS, JOURS_COURTS=JOURS_COURTS, ROLE_LABEL=ROLE_LABEL, local=local,
+TEMPLATES.env.globals.update(JOURS=JOURS, JOURS_COURTS=JOURS_COURTS, ROLE_LABEL=ROLE_LABEL, local=local, fmt_quand=fmt_quand,
                              url_tenant=url_tenant, url_admin=url_admin, base_domain=base_domain)
 
 
@@ -197,6 +197,37 @@ def redirect(url: str, request: Request | None = None) -> Response:
     if request is not None and is_htmx(request):
         return Response(status_code=204, headers={"HX-Redirect": url})
     return RedirectResponse(url, status_code=303)
+
+
+def en_modale(request: Request) -> bool:
+    """Formulaire envoyé depuis une modale (hx-target sur sa zone « …-erreur ») : on répond dans la modale."""
+    return is_htmx(request) and request.headers.get("hx-target", "").endswith("-erreur")
+
+
+def _alerte_html(message: str, kind: str = "err", extra: str = "") -> str:
+    from html import escape
+    c, ic = ("success", "circle-check") if kind == "ok" else ("danger", "alert-circle")
+    return (f'<div class="alert alert-{c} alert-dismissible {extra}" role="alert">'
+            f'<div class="alert-icon"><i class="ti ti-{ic}" aria-hidden="true"></i></div>'
+            f'<div class="text-break">{escape(message)}</div>'
+            f'<a class="btn-close" data-bs-dismiss="alert" aria-label="Fermer"></a></div>')
+
+
+async def echec(request: Request, message: str, url: str) -> Response:
+    """Erreur d'un formulaire : dans la modale (la saisie est conservée), sinon message + retour à la page."""
+    if en_modale(request):
+        return HTMLResponse(_alerte_html(message))
+    await flash(request, message, "err")
+    return redirect(url, request)
+
+
+async def secret_modale(request: Request, titre: str, message: str, secrets: list[tuple[str, str]],
+                        note: str = "", lien: tuple[str, str] | None = None) -> Response:
+    """Affiche un secret (mot de passe, jeton) une seule fois, à la place du formulaire de la modale."""
+    r = await render(request, "partials/secret.html", titre=titre, message=message, secrets=secrets, note=note, lien=lien)
+    r.headers["HX-Retarget"] = "closest .modal-content"
+    r.headers["HX-Reswap"] = "outerHTML"
+    return r
 
 
 def toast(message: str, kind: str = "err", status: int = 200) -> HTMLResponse:

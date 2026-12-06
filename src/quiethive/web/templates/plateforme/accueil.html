@@ -2,6 +2,7 @@
 {% import "_ui.html" as ui %}
 {% block titre %}Collectivités{% endblock %}
 {% block pretitre %}<div class="page-pretitle">Plateforme</div>{% endblock %}
+{% block actions %}{{ ui.bouton_modale("m-tenant", "Nouvelle collectivité") }}{% endblock %}
 {% block contenu %}
 {% if nouveau %}
 <div class="alert alert-success" role="alert"><div class="alert-icon"><i class="ti ti-circle-check" aria-hidden="true"></i></div>
@@ -10,7 +11,7 @@
     <div class="text-secondary mt-1">Transmettez-le par un canal sûr : il ne sera plus affiché. Ce compte local reste utilisable si l'annuaire tombe.</div></div></div>
 {% endif %}
 <div class="card mb-3">
-  {% if not tenants %}{{ ui.vide("Aucune collectivité", "Créez la première ci-dessous.", "building-community") }}{% else %}
+  {% if not tenants %}{{ ui.vide("Aucune collectivité", "Créez la première avec « Nouvelle collectivité ».", "building-community") }}{% else %}
   <div class="table-responsive">
   <table class="table table-vcenter card-table">
     <thead><tr><th>Collectivité</th><th class="num">Établ.</th><th class="num">Salles</th><th class="num">Bornes</th><th class="num">Émettent</th><th class="num">Injoignables</th><th class="num">Comptes</th><th></th></tr></thead>
@@ -40,19 +41,14 @@
   </table>
   </div>{% endif %}
 </div>
-<form method="post" action="/plateforme/tenants" class="card">
-  {{ ui.csrf_input(csrf) }}
-  <div class="card-header"><h3 class="card-title">Nouvelle collectivité</h3></div>
-  <div class="card-body">
-    <div class="row g-2">
-      <div class="col-md-6"><label class="form-label">Nom</label><input type="text" class="form-control" name="nom" required placeholder="Ville de …"></div>
-      <div class="col-md-6"><label class="form-label">Adresse</label>
-        <div class="input-group"><input type="text" class="form-control mono" name="slug" pattern="[a-z0-9][a-z0-9\-]{0,61}[a-z0-9]" required placeholder="ville-exemple" aria-label="Sous-domaine"><span class="input-group-text mono">.{{ base_domain() }}</span></div></div>
-      <div class="col-md-6"><label class="form-label">Identifiant de l'admin de secours</label><input type="text" class="form-control" name="admin_login" value="admin"></div>
-      <div class="col-md-6"><label class="form-label">Courriel de l'admin</label><input type="email" class="form-control" name="admin_email"></div>
-    </div>
-    <div class="form-hint mt-3">Chaque collectivité a sa propre adresse, est isolée par la sécurité au niveau des lignes de PostgreSQL et a son espace dans OpenBao. Ses switchs sont joints par son VPN, depuis le worker uniquement.</div>
+{% call ui.modale("m-tenant", "Nouvelle collectivité", "/plateforme/tenants", csrf, bouton="Créer la collectivité", icone="plus", taille="modal-lg") %}
+  <div class="row g-3">
+    <div class="col-md-6"><label class="form-label" for="t-nom">Nom</label><input type="text" class="form-control" id="t-nom" name="nom" required placeholder="Ville de …"></div>
+    <div class="col-md-6"><label class="form-label" for="t-slug">Adresse</label>
+      <div class="input-group"><input type="text" class="form-control mono" id="t-slug" name="slug" pattern="[a-z0-9][a-z0-9\-]{0,61}[a-z0-9]" required placeholder="ville-exemple"><span class="input-group-text mono">.{{ base_domain() }}</span></div></div>
+    <div class="col-md-6"><label class="form-label" for="t-login">Identifiant de l'admin de secours</label><input type="text" class="form-control" id="t-login" name="admin_login" value="admin"></div>
+    <div class="col-md-6"><label class="form-label" for="t-mail">Courriel de l'admin</label><input type="email" class="form-control" id="t-mail" name="admin_email"></div>
   </div>
-  <div class="card-footer text-end"><button class="btn btn-primary"><i class="ti ti-plus me-2" aria-hidden="true"></i>Créer la collectivité</button></div>
-</form>
+  <div class="form-hint mt-3">Chaque collectivité a sa propre adresse, est isolée par la sécurité au niveau des lignes de PostgreSQL et a son espace dans OpenBao. Ses switchs sont joints par son VPN, depuis le worker uniquement.</div>
+{% endcall %}
 {% endblock %}

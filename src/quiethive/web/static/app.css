@@ -1,19 +1,140 @@
-/* QuietHive — compléments à Tabler (vendored dans /static/vendor) */
-.logo-qh{display:inline-flex;align-items:center;justify-content:center;width:2rem;height:2rem;border-radius:.5rem;
-  background:var(--tblr-primary);color:#fff;font-size:1.25rem}
+/* QuietHive — charte graphique (design system « QuietHive ») appliquée à Tabler, puis compléments.
+   Jetons : bleu-nuit #14213D et miel #F2A900 ; neutres et états en thème clair et sombre (light-dark).
+   Polices : Space Grotesk (titres, noms de salles), Inter (tout le reste) — SIL Open Font License. */
+@font-face{font-family:"Inter";src:url("/static/marque/fonts/Inter-Variable.woff2") format("woff2");font-weight:100 900;font-style:normal;font-display:swap}
+@font-face{font-family:"Space Grotesk";src:url("/static/marque/fonts/SpaceGrotesk-Variable.woff2") format("woff2");font-weight:300 700;font-style:normal;font-display:swap}
+
+:root,[data-bs-theme]{
+  --qh-bleu-nuit:#14213D; --qh-miel:#F2A900;
+  --qh-miel-texte:light-dark(#8A6100,#F2A900); --qh-miel-pale:light-dark(#FFF4D6,#3A2E0A);
+  --qh-fond:light-dark(#FFFFFF,#0E1730); --qh-fond-alt:light-dark(#F5F7FA,#14213D);
+  --qh-texte:light-dark(#14213D,#F5F7FA); --qh-texte-doux:light-dark(#4A5875,#A9B3C7);
+  --qh-bordure:light-dark(#C9CFDA,#3A4865); --qh-bordure-controle:light-dark(#7D879C,#6E7A96);
+  --qh-veille:light-dark(#E3E6EC,#2A3654); --qh-eteint:light-dark(#5F687D,#8A94A8);
+  --qh-planifie:light-dark(#1864AB,#74C0FC); --qh-injoignable:light-dark(#C92A2A,#FF8787);
+  --qh-focus:light-dark(#1864AB,#74C0FC);
+  --qh-display:"Space Grotesk",system-ui,sans-serif; --qh-sans:Inter,system-ui,sans-serif;
+
+  /* Tabler */
+  --tblr-font-sans-serif:var(--qh-sans); --tblr-body-font-family:var(--qh-sans);
+  --tblr-primary:light-dark(#14213D,#74C0FC); --tblr-primary-rgb:20,33,61;
+  --tblr-primary-fg:light-dark(#FFFFFF,#14213D); --tblr-primary-darken:light-dark(#0A1226,#A5D8FF);
+  --tblr-primary-text:var(--qh-texte);
+  --tblr-link-color:var(--qh-planifie); --tblr-link-hover-color:var(--qh-planifie);
+  --tblr-body-bg:var(--qh-fond-alt); --tblr-bg-surface:var(--qh-fond);
+  --tblr-bg-surface-secondary:var(--qh-fond-alt); --tblr-bg-surface-tertiary:var(--qh-fond-alt);
+  --tblr-body-color:var(--qh-texte); --tblr-heading-color:var(--qh-texte);
+  --tblr-secondary-color:var(--qh-texte-doux); --tblr-muted:var(--qh-texte-doux);
+  --tblr-border-color:var(--qh-bordure); --tblr-border-color-translucent:var(--qh-bordure);
+  --tblr-border-radius-sm:6px; --tblr-border-radius:6px; --tblr-border-radius-md:12px; --tblr-border-radius-lg:12px;
+  --tblr-border-radius-xl:16px; --tblr-border-radius-pill:999px;
+  --tblr-bg-forms:var(--qh-fond);
+  --tblr-shadow-card:none; --tblr-shadow-card-hover:none; --tblr-box-shadow-input:none;
+}
+body{font-family:var(--qh-sans);-webkit-font-smoothing:antialiased}
+h1,h2,h3,h4,.h1,.h2,.h3,.h4,.page-title,.card-title,.modal-title,.empty-title,.navbar-brand{font-family:var(--qh-display);letter-spacing:-.01em}
+.page-title{font-size:1.75rem;line-height:2.25rem;font-weight:600}
+@media (min-width:992px){.page-title{font-size:2rem;line-height:2.5rem;letter-spacing:-.3px}}
+.card-title{font-size:1.125rem;font-weight:600}
+.text-secondary,.text-muted,.form-hint,.page-pretitle{color:var(--qh-texte-doux)!important}
+.page-pretitle{letter-spacing:.4px}
+
+/* Bordures plutôt qu'ombres */
+.card{--tblr-card-border-radius:16px;--tblr-card-box-shadow:none;--tblr-card-border-color:var(--qh-bordure);box-shadow:none}
+.modal{--tblr-modal-border-radius:16px;--tblr-modal-box-shadow:none}
+.modal-content{border:1px solid var(--qh-bordure)}
+.dropdown-menu{--tblr-dropdown-border-radius:12px;--tblr-dropdown-box-shadow:none;border:1px solid var(--qh-bordure)}
+.btn{--tblr-btn-border-radius:12px;--tblr-btn-box-shadow:none;--tblr-btn-gradient:none;box-shadow:none;background-image:none;font-weight:600}
+.btn:not([class*=btn-ghost]):not(.btn-link):not(.btn-primary):not(.btn-success):not(.btn-danger):not(.btn-eteindre):not(.btn-close){--tblr-btn-border-color:var(--qh-bordure-controle)}
+.badge{border-radius:6px;font-weight:600}
+.form-control,.form-select,.form-check-input,.form-selectgroup-label,.input-group-text{border-color:var(--qh-bordure-controle)}
+.form-control,.form-select{border-radius:6px;background-color:var(--qh-fond)}
+.form-label{font-weight:600}
+.form-selectgroup-input:checked+.form-selectgroup-label{background:var(--tblr-primary);border-color:var(--tblr-primary);color:var(--tblr-primary-fg)}
+.form-selectgroup-boxes .form-selectgroup-input:checked+.form-selectgroup-label{background:var(--qh-fond-alt);color:var(--qh-texte);box-shadow:inset 0 0 0 1px var(--tblr-primary)}
+.table thead th{background:var(--qh-fond-alt);color:var(--qh-texte-doux);font-size:.75rem;letter-spacing:.4px}
+.alert{box-shadow:none}
+
+/* Focus clavier : anneau de 2 px décalé de 2 px */
+:focus-visible{outline:2px solid var(--qh-focus)!important;outline-offset:2px!important}
+.form-control:focus,.form-select:focus,.form-check-input:focus{border-color:var(--qh-focus);box-shadow:0 0 0 1px var(--qh-focus)}
+
+/* En-tête : logo horizontal (≥ 120 px de large), menu sur fond-alt */
+.page>header.navbar:first-of-type{background:var(--qh-fond);border-bottom:1px solid var(--qh-bordure)}
+.navbar-expand-md>.navbar-collapse>.navbar,.navbar-expand-md .navbar{background:var(--qh-fond);border-bottom:1px solid var(--qh-bordure)}
+.navbar .nav-link{font-weight:500}
+.logo{display:block;height:38px;width:auto}
+.logo-connexion{height:132px;width:auto}
+.marque{display:flex;align-items:center;gap:1rem;text-decoration:none}
+.marque .collectivite{border-left:1px solid var(--qh-bordure);padding-left:1rem;color:var(--qh-texte-doux);font-family:var(--qh-sans);font-size:.9375rem;font-weight:500}
+[data-bs-theme=dark] .logo-clair,:root:not([data-bs-theme=dark]) .logo-sombre{display:none}
+.footer{border-top:1px solid var(--qh-bordure)}
+
+/* Miel : uniquement en aplat, bleu nuit dessus. Réservé à ce qui émet et à « Allumer ». */
+.btn-miel,.carte-salle .btn-primary{--tblr-btn-variant:var(--qh-miel);--tblr-btn-variant-fg:var(--qh-bleu-nuit);--tblr-btn-variant-darken:#D99700;
+  --tblr-btn-color:var(--qh-bleu-nuit);--tblr-btn-bg:var(--qh-miel);--tblr-btn-border-color:var(--qh-miel);
+  --tblr-btn-hover-color:var(--qh-bleu-nuit);--tblr-btn-hover-bg:#D99700;--tblr-btn-hover-border-color:#D99700;
+  --tblr-btn-active-bg:#C98C00;--tblr-btn-active-color:var(--qh-bleu-nuit)}
+.kpi-icone{background:var(--qh-veille);color:var(--qh-texte);border-radius:12px}
+.kpi-miel{background:var(--qh-miel);color:var(--qh-bleu-nuit)}
+.kpi-alerte{background:color-mix(in oklab,var(--qh-injoignable) 16%,transparent);color:var(--qh-injoignable)}
+.badge-miel{background:var(--qh-miel)!important;color:var(--qh-bleu-nuit)!important}
+.badge-miel-pale{background:var(--qh-miel-pale)!important;color:var(--qh-miel-texte)!important}
+
+/* Cartes des salles : couleur + icône + libellé pour chaque état */
+.carte-salle{border:1px solid var(--qh-bordure);transition:background-color .2s,border-color .2s}
+.carte-salle .card-body{padding:24px}
+.carte-salle .salle-nom{font-family:var(--qh-display);font-size:22px;line-height:28px;font-weight:700;margin:0}
+.carte-salle .salle-etab{color:var(--qh-texte-doux);font-size:14px;line-height:20px}
+.salle-icone{flex:none;width:44px;height:48px;display:grid;place-items:center;font-size:22px;
+  clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:var(--qh-veille);color:var(--qh-eteint)}
+.pastille{display:inline-flex;align-items:center;gap:8px;font-size:14px;line-height:20px;font-weight:600;color:var(--qh-eteint)}
+.pastille .point{width:10px;height:10px;border-radius:999px;background:currentColor;flex:none}
+.carte-salle .motif{font-size:14px;line-height:20px;color:var(--qh-texte-doux)}
+.btn-xl{min-height:48px;padding:.75rem 1rem;font-size:1rem}
+.btn-xl.btn-icon{min-width:48px}
+
+.carte-salle.etat-demarrage{background:var(--qh-miel-pale);border-color:var(--qh-miel)}
+.carte-salle.etat-demarrage .pastille{color:var(--qh-miel-texte)}
+.carte-salle.etat-demarrage .salle-icone{background:var(--qh-miel);color:var(--qh-bleu-nuit)}
+.carte-salle.etat-demarrage .salle-icone i{animation:qh-pulse 1.4s ease-in-out infinite}
+
+.carte-salle.etat-actif{background:var(--qh-miel);border-color:var(--qh-miel);color:var(--qh-bleu-nuit)}
+.carte-salle.etat-actif .salle-nom,.carte-salle.etat-actif .salle-etab,.carte-salle.etat-actif .pastille,.carte-salle.etat-actif .motif{color:var(--qh-bleu-nuit)}
+.carte-salle.etat-actif .salle-icone{background:var(--qh-bleu-nuit);color:var(--qh-miel)}
+.carte-salle.etat-actif .pastille .point{animation:qh-pulse 2s ease-in-out infinite}
+.carte-salle.etat-actif .btn-planifier,.carte-salle.etat-actif .btn-icon{--tblr-btn-bg:transparent;--tblr-btn-color:var(--qh-bleu-nuit);--tblr-btn-border-color:var(--qh-bleu-nuit);--tblr-btn-hover-bg:rgba(20,33,61,.08);--tblr-btn-hover-color:var(--qh-bleu-nuit)}
+.btn-eteindre{--tblr-btn-bg:var(--qh-bleu-nuit);--tblr-btn-color:#fff;--tblr-btn-border-color:var(--qh-bleu-nuit);--tblr-btn-hover-bg:#0A1226;--tblr-btn-hover-color:#fff;--tblr-btn-active-bg:#0A1226;--tblr-btn-active-color:#fff}
+.etat-demarrage .btn-eteindre{--tblr-btn-bg:transparent;--tblr-btn-color:var(--qh-texte);--tblr-btn-border-color:var(--qh-bordure-controle);--tblr-btn-hover-bg:var(--qh-fond-alt);--tblr-btn-hover-color:var(--qh-texte)}
+
+.carte-salle.etat-planifie{border-color:var(--qh-planifie);box-shadow:inset 0 0 0 1px var(--qh-planifie)}
+.carte-salle.etat-planifie .pastille{color:var(--qh-planifie)}
+.carte-salle.etat-planifie .salle-icone{background:color-mix(in oklab,var(--qh-planifie) 14%,transparent);color:var(--qh-planifie)}
+
+.carte-salle.etat-injoignable{border-color:var(--qh-injoignable);box-shadow:inset 0 0 0 1px var(--qh-injoignable)}
+.carte-salle.etat-injoignable .pastille{color:var(--qh-injoignable)}
+.carte-salle.etat-injoignable .salle-icone{background:color-mix(in oklab,var(--qh-injoignable) 14%,transparent);color:var(--qh-injoignable)}
+.carte-salle.etat-sans_borne{opacity:.75}
+
+/* Hors des plages autorisées ou pendant une fermeture : carte grisée, « Allumer » désactivé */
+.carte-salle.carte-fermee{background:var(--qh-fond-alt);border-style:dashed;border-color:var(--qh-bordure-controle);box-shadow:none}
+.carte-salle.carte-fermee .salle-nom{color:var(--qh-texte-doux)}
+.carte-salle.carte-fermee .salle-icone{background:var(--qh-veille);color:var(--qh-eteint)}
+.carte-salle.carte-fermee .pastille{color:var(--qh-eteint)}
+.carte-salle.carte-fermee .motif{color:var(--qh-texte)}
+.carte-salle .btn:disabled{--tblr-btn-disabled-opacity:1;background:var(--qh-veille);border-color:transparent;color:var(--qh-eteint);opacity:1}
+.bandeau-ferme{display:flex;gap:12px;align-items:flex-start;padding:16px 20px;border:1px solid var(--qh-bordure);border-radius:16px;background:var(--qh-fond)}
+.bandeau-ferme>i{font-size:22px;color:var(--qh-texte-doux);line-height:1.2}
+
+@keyframes qh-pulse{0%,100%{opacity:1}50%{opacity:.35}}
+@media (prefers-reduced-motion:reduce){.carte-salle *{animation:none!important}}
+
 .skip-link{position:absolute;top:.5rem;left:.5rem;z-index:2000}
 
 /* Zone des notifications envoyées par le serveur (HX-Retarget #toast) */
 .toast-zone{position:fixed;bottom:1.25rem;left:50%;transform:translateX(-50%);z-index:1090;width:min(560px,94vw)}
 .toast-zone .alert{box-shadow:var(--tblr-shadow-dropdown);background:var(--tblr-bg-surface)}
 
-/* Cartes des salles (enseignant) */
-.carte-salle .etat-salle{font-size:1.05rem;font-weight:600}
-.carte-salle.etat-actif .etat-salle{color:var(--tblr-green)}
-.carte-salle.etat-demarrage .etat-salle{color:var(--tblr-yellow)}
-.carte-salle.etat-planifie .etat-salle{color:var(--tblr-blue)}
-.carte-salle.etat-injoignable .etat-salle,.carte-salle.etat-hors_plage .etat-salle{color:var(--tblr-red)}
-.carte-salle.etat-sans_borne{opacity:.7}
 .btn-xl{padding:.8rem 1rem;font-size:1.05rem}
 .durees .btn{padding:1rem .5rem;font-size:1.1rem}
 

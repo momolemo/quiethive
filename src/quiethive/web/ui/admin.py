@@ -18,7 +18,7 @@ from ...services import fichiers, stats
 from ...services import schemas as sc
 from ...services.ctx import Refus, ServiceError
 from ...services.temps import local
-from ..common import CtxDep, action, flash, form_dict, parse_uuid, redirect, render, toast
+from ..common import CtxDep, action, echec, en_modale, flash, secret_modale, form_dict, parse_uuid, redirect, render, toast
 
 router = APIRouter(prefix="/admin")
 
@@ -28,8 +28,7 @@ async def _err(request: Request, e: Exception, url: str):
         msg = "; ".join(profilm.erreurs(e))
     else:
         msg = getattr(e, "message", None) or str(e)
-    await flash(request, msg, "err")
-    return redirect(url, request)
+    return await echec(request, msg, url)
 
 
 def _liste(v) -> list:
@@ -647,6 +646,9 @@ async def creer_utilisateur(request: Request, ctx=CtxDep):
             fournisseur_id=f.get("fournisseur_id") or None))
     except (ServiceError, ValidationError) as ex:
         return await _err(request, ex, "/admin/utilisateurs")
+    if pw and en_modale(request):
+        return await secret_modale(request, "Compte créé", f"Le compte « {u.login} » est créé. Transmettez-lui son mot de passe initial par un canal sûr.",
+                                   [("Mot de passe initial", pw)])
     msg = f"Compte « {u.login} » créé."
     if pw:
         msg += f" Mot de passe initial, à transmettre : {pw}"
@@ -979,6 +981,9 @@ async def creer_jeton(request: Request, ctx=CtxDep):
                                                         utilisateur_id=f.get("utilisateur_id") or None))
     except (ServiceError, ValidationError) as ex:
         return await _err(request, ex, "/admin/jetons")
+    if en_modale(request):
+        return await secret_modale(request, "Jeton créé", "Le jeton est créé. Il s'utilise dans l'en-tête Authorization: Bearer.",
+                                   [("Jeton", full)])
     services = [u for u in await svc.utilisateurs(ctx) if u.role == "service"]
     return await render(request, "admin/jetons.html", jetons=await svc.jetons(ctx), services=services, nouveau=full)
 

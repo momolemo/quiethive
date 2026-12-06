@@ -1,1 +1,12 @@
+{% set fermees = cartes|rejectattr('autorise')|list %}
+{% if cartes and fermees|length == cartes|length %}
+{% set ouv = fermees|map(attribute='ouverture')|select|sort|first %}
+<div class="col-12">
+  <div class="bandeau-ferme" role="status">
+    <i class="ti ti-moon" aria-hidden="true"></i>
+    <div><strong>Le Wi-Fi n'est pas autorisé en ce moment.</strong>
+      {% if ouv %}Vos salles pourront l'allumer {{ fmt_quand(ouv, now) }}.{% endif %} Vous pouvez déjà planifier un créneau.</div>
+  </div>
+</div>
+{% endif %}
 {% for c in cartes %}<div class="col-sm-6 col-lg-4 col-xl-3">{% include "partials/carte.html" %}</div>{% endfor %}

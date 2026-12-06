@@ -9,7 +9,7 @@
     <div class="mt-2 d-flex gap-2 align-items-center"><code class="text-break" id="jeton">{{ nouveau }}</code><button class="btn btn-sm" data-copier="jeton">Copier</button></div></div></div>
 {% endif %}
 <div class="card mb-3">
-  <div class="card-header"><h3 class="card-title">Jetons d'API</h3></div>
+  <div class="card-header"><h3 class="card-title">Jetons d'API</h3><div class="card-actions">{% if services %}{{ ui.bouton_modale("m-jeton", "Nouveau jeton", "key", cls="btn-sm btn-primary") }}{% else %}<span class="text-secondary small">Créez d'abord un compte de rôle « Compte de service » dans Utilisateurs.</span>{% endif %}</div></div>
   <div class="card-body pb-0"><p class="text-secondary">Jetons personnels et de comptes de service, avec portées (lecture, pilotage, admin), expiration et révocation ; stockés hachés. Documentation : <a href="/api/docs">/api/docs</a>.</p></div>
   <div class="table-responsive">
   <table class="table table-vcenter card-table">
@@ -27,25 +27,18 @@
   </table>
   </div>
 </div>
-<div class="card">
-  <div class="card-header"><h3 class="card-title">Nouveau jeton de compte de service</h3></div>
-  {% if not services %}
-  <div class="card-body text-secondary">Créez d'abord un utilisateur de rôle « Compte de service » dans Utilisateurs, et donnez-lui des droits sur les salles s'il doit piloter.</div>
-  {% else %}
-  <form method="post" action="/admin/jetons">
-    {{ ui.csrf_input(csrf) }}
-    <div class="card-body">
-      <div class="row g-2 mb-3">
-        <div class="col-md-4"><label class="form-label">Compte de service</label><select class="form-select" name="utilisateur_id">{% for u in services %}<option value="{{ u.id }}">{{ u.login }}</option>{% endfor %}</select></div>
-        <div class="col-md-5"><label class="form-label">Nom du jeton</label><input type="text" class="form-control" name="nom" required></div>
-        <div class="col-md-3"><label class="form-label">Expire le</label><input type="date" class="form-control" name="expire_le"></div>
-      </div>
-      <label class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="portees" value="lecture" checked><span class="form-check-label">lecture</span></label>
-      <label class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="portees" value="pilotage"><span class="form-check-label">pilotage</span></label>
-      <label class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="portees" value="admin"><span class="form-check-label">admin</span></label>
-    </div>
-    <div class="card-footer d-flex align-items-center"><span class="text-secondary small me-auto">Vos jetons personnels se créent dans <a href="/compte">Mon compte</a>.</span><button class="btn btn-primary">Créer</button></div>
-  </form>
-  {% endif %}
-</div>
+{% if services %}
+{% call ui.modale("m-jeton", "Nouveau jeton de compte de service", "/admin/jetons", csrf, icone="key") %}
+  <div class="mb-3"><label class="form-label" for="j-user">Compte de service</label><select class="form-select" id="j-user" name="utilisateur_id">{% for u in services %}<option value="{{ u.id }}">{{ u.login }}</option>{% endfor %}</select></div>
+  <div class="row g-3 mb-3">
+    <div class="col-md-7"><label class="form-label" for="j-nom">Nom du jeton</label><input type="text" class="form-control" id="j-nom" name="nom" required placeholder="ENT, supervision…"></div>
+    <div class="col-md-5"><label class="form-label" for="j-exp">Expire le</label><input type="date" class="form-control" id="j-exp" name="expire_le"></div>
+  </div>
+  <label class="form-label">Portées</label>
+  <label class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="portees" value="lecture" checked><span class="form-check-label">lecture</span></label>
+  <label class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="portees" value="pilotage"><span class="form-check-label">pilotage</span></label>
+  <label class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="portees" value="admin"><span class="form-check-label">admin</span></label>
+  <div class="form-hint mt-2">Vos jetons personnels se créent dans <a href="/compte">Mon compte</a>.</div>
+{% endcall %}
+{% endif %}
 {% endblock %}

@@ -73,3 +73,29 @@ async def test_secret_jamais_renvoye_par_l_api(client):
     tok = re.search(r'id="jeton">(qh_[^<]+)<', r.text).group(1)
     eqs = (await client.get("/api/v1/equipements", headers={"Authorization": f"Bearer {tok}"})).text
     assert "labsim-ssh-2026" not in eqs and "labsim-auth-2026" not in eqs and "secret_ref" not in eqs
+
+
+MODALE = {"HX-Request": "true", "HX-Target": "m-jeton-erreur"}
+
+
+async def test_formulaire_en_modale_erreur_affichee_dans_la_modale(client):
+    """Erreur d'un formulaire de modale : alerte rendue dans la modale (pas de redirection, saisie conservée)."""
+    r, csrf = await _login(client, "beaulieu", "mme.martin")
+    r = await client.post("/compte/jetons", data={"csrf": csrf, "nom": "", "portees": ["lecture"]}, headers=MODALE)
+    assert r.status_code == 200 and "HX-Redirect" not in r.headers
+    assert 'class="alert alert-danger' in r.text and "<html" not in r.text
+
+
+async def test_formulaire_en_modale_secret_affiche_une_fois(client):
+    r, csrf = await _login(client, "beaulieu", "mme.martin")
+    r = await client.post("/compte/jetons", data={"csrf": csrf, "nom": "modale", "portees": ["lecture"]}, headers=MODALE)
+    assert r.headers["HX-Retarget"] == "closest .modal-content" and r.headers["HX-Reswap"] == "outerHTML"
+    assert "data-recharger" in r.text and re.search(r'value="qh_[^"]+"', r.text)
+
+
+async def test_page_de_liste_sans_formulaire_en_bas(client):
+    """Les créations passent par des modales ouvertes depuis l'en-tête de la page."""
+    r, _ = await _login(client, "beaulieu", "admin")
+    r = await client.get("/admin/utilisateurs")
+    assert 'data-bs-target="#m-compte"' in r.text and 'id="m-compte"' in r.text
+    assert 'hx-target="#m-compte-erreur"' in r.text

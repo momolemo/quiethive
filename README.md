@@ -15,7 +15,10 @@ prouve la conformité (journal, statistiques).
   collectivité est journalisé et visible par elle.
 
 Interface : [Tabler](https://tabler.io) 1.8 (Bootstrap 5) et Tabler Icons, servis par l'application (aucun
-CDN), HTMX pour les mises à jour ; thème clair ou sombre.
+CDN), HTMX pour les mises à jour ; thème clair ou sombre, aux couleurs de la charte QuietHive (bleu nuit et
+miel, Space Grotesk et Inter, logos officiels). Les cartes des salles sont grisées hors des plages autorisées
+et pendant les fermetures, avec l'heure à partir de laquelle le Wi-Fi pourra s'allumer ; les créations
+(comptes, établissements, salles, plages, droits, jetons…) se font dans des fenêtres modales.
 
 ## Architecture
 

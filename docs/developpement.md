@@ -52,6 +52,8 @@ src/quiethive/
   web/                                       interface (ui/, templates/, static/) et API (api/v1.py) ;
                                              site.py : collectivité déduite du nom d'hôte
                                              static/vendor : Tabler 1.8.1 et Tabler Icons 3.55 (MIT)
+                                             static/marque : logos et polices de la charte ;
+                                             jetons de la charte en tête de static/app.css
   demo.py, cli.py
 labsim/                                      labo simulé (switchs PoE, contrôleur)
 deploy/                                      OpenBao, PostgreSQL, Caddy, fournisseurs d'identité de test
@@ -59,3 +61,12 @@ deploy/                                      OpenBao, PostgreSQL, Caddy, fournis
 
 Ajouter un driver : une classe qui hérite de `quiethive.drivers.base.Driver`, déclarée dans le groupe de
 points d'entrée `quiethive.drivers` de son paquet ; elle apparaît dans la liste des équipements.
+
+## Formulaires en modale
+
+Les formulaires de création sont des modales déclarées dans la page avec la macro `ui.modale(id, titre,
+action, csrf)` et ouvertes par `ui.bouton_modale(id, libellé)`. Sans JavaScript, c'est un POST classique.
+Avec HTMX, le formulaire vise sa zone `#<id>-erreur` : le gestionnaire répond par `echec(request, message,
+url)`, qui rend l'alerte dans la modale (la saisie reste) ou, hors modale, ajoute un message et redirige.
+Un secret affiché une seule fois (mot de passe, jeton) passe par `secret_modale(...)`, qui remplace le
+contenu de la modale ; sa fermeture recharge la page.

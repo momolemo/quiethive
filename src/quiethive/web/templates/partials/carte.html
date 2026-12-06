@@ -1,31 +1,42 @@
-{% set couleur = {'actif': 'green', 'demarrage': 'yellow', 'planifie': 'blue', 'injoignable': 'red', 'hors_plage': 'red'}.get(c.etat) %}
-{% set icone = {'actif': 'wifi', 'demarrage': 'loader-2', 'planifie': 'calendar-time', 'injoignable': 'plug-connected-x', 'hors_plage': 'clock-off', 'sans_borne': 'access-point-off'}.get(c.etat, 'wifi-off') %}
-<article class="card carte-salle etat-{{ c.etat }} h-100" id="salle-{{ c.salle.id }}">
-  {% if couleur %}<div class="card-status-top bg-{{ couleur }}"></div>{% endif %}
+{# Carte d'une salle (enseignant). Chaque état combine couleur, icône et libellé (charte : jamais la couleur seule).
+   Hors des plages autorisées ou pendant une fermeture, la carte est grisée et « Allumer » est désactivé ;
+   la planification reste possible. #}
+{% set icone = {'actif': 'wifi', 'demarrage': 'wifi-2', 'planifie': 'clock', 'injoignable': 'alert-triangle',
+                'hors_plage': 'clock-pause', 'sans_borne': 'access-point-off'}.get(c.etat, 'wifi-off') %}
+{% set ferme = not c.autorise and c.etat not in ('actif', 'demarrage') %}
+<article class="card carte-salle etat-{{ c.etat }} {{ 'carte-fermee' if ferme }} h-100" id="salle-{{ c.salle.id }}" aria-labelledby="nom-{{ c.salle.id }}">
   <div class="card-body d-flex flex-column">
-    <div class="d-flex align-items-start mb-2">
+    <div class="d-flex align-items-start gap-3 mb-3">
       <div class="flex-fill">
-        <h3 class="card-title mb-0">{{ c.salle.nom }}</h3>
-        <div class="text-secondary small">{{ c.salle.etablissement.nom }}</div>
+        <h3 class="salle-nom mb-0" id="nom-{{ c.salle.id }}">{{ c.salle.nom }}</h3>
+        <div class="salle-etab">{{ c.salle.etablissement.nom }}</div>
       </div>
-      <span class="avatar avatar-md {{ 'bg-' ~ couleur ~ '-lt' if couleur else 'bg-secondary-lt' }}"><i class="ti ti-{{ icone }} fs-1 {{ 'ti-spin' if c.etat == 'demarrage' }}" aria-hidden="true"></i></span>
+      <span class="salle-icone" aria-hidden="true"><i class="ti ti-{{ 'clock-off' if ferme else icone }}"></i></span>
     </div>
-    <div class="etat-salle mb-1" role="status">
-      {% if c.etat == 'actif' %}<span class="status-dot status-dot-animated status-green me-1"></span>{% endif %}{{ c.texte }}
+    <div class="etat-salle" role="status">
+      <span class="pastille"><span class="point"></span>{{ c.texte }}</span>
     </div>
-    {% if c.prochain and c.etat in ('actif','demarrage') %}<div class="text-secondary small">Prochain créneau : {{ c.prochain[0]|h }} – {{ c.prochain[1]|h }}</div>{% endif %}
+    {% if ferme %}
+      <p class="motif mt-2 mb-0"><i class="ti ti-clock-off me-1" aria-hidden="true"></i>{{ c.motif }}</p>
+    {% elif c.prochain and c.etat in ('actif','demarrage') %}
+      <p class="motif mt-2 mb-0">Prochain créneau : {{ c.prochain[0]|h }} – {{ c.prochain[1]|h }}</p>
+    {% endif %}
     <div class="mt-auto pt-3 d-flex gap-2">
     {% if c.etat in ('actif','demarrage') %}
-      <button class="btn btn-outline-secondary btn-xl flex-fill" hx-post="/salles/{{ c.salle.id }}/eteindre" hx-target="#salle-{{ c.salle.id }}" hx-swap="outerHTML" {% if c.etat == 'demarrage' %}title="La borne démarre ; vous pouvez déjà l'éteindre"{% endif %}><i class="ti ti-wifi-off me-2" aria-hidden="true"></i>Éteindre</button>
-    {% elif c.etat == 'eteint' or c.etat == 'planifie' %}
-      <button class="btn btn-success btn-xl flex-fill" hx-get="/salles/{{ c.salle.id }}/allumer" hx-target="#modale-contenu"><i class="ti ti-wifi me-2" aria-hidden="true"></i>Allumer</button>
-    {% elif c.etat == 'injoignable' %}
-      <button class="btn btn-xl flex-fill" disabled>Équipement injoignable</button>
+      <button class="btn btn-eteindre btn-xl flex-fill" hx-post="/salles/{{ c.salle.id }}/eteindre" hx-target="#salle-{{ c.salle.id }}" hx-swap="outerHTML" {% if c.etat == 'demarrage' %}title="Le Wi-Fi démarre ; vous pouvez déjà l'éteindre"{% endif %}><i class="ti ti-wifi-off me-2" aria-hidden="true"></i>Éteindre</button>
     {% elif c.etat == 'hors_plage' %}
-      <button class="btn btn-outline-secondary btn-xl flex-fill" hx-post="/salles/{{ c.salle.id }}/eteindre" hx-target="#salle-{{ c.salle.id }}" hx-swap="outerHTML">Annuler la demande</button>
+      <button class="btn btn-xl flex-fill" hx-post="/salles/{{ c.salle.id }}/eteindre" hx-target="#salle-{{ c.salle.id }}" hx-swap="outerHTML">Annuler la demande</button>
+    {% elif c.etat == 'injoignable' %}
+      <button class="btn btn-xl flex-fill" disabled>Wi-Fi indisponible</button>
+    {% elif c.etat in ('eteint', 'planifie') %}
+      {% if ferme %}
+      <button class="btn btn-xl flex-fill" disabled aria-describedby="nom-{{ c.salle.id }}"><i class="ti ti-lock me-2" aria-hidden="true"></i>Allumer</button>
+      {% else %}
+      <button class="btn btn-primary btn-xl flex-fill" hx-get="/salles/{{ c.salle.id }}/allumer" hx-target="#modale-contenu"><i class="ti ti-wifi me-2" aria-hidden="true"></i>Allumer</button>
+      {% endif %}
     {% endif %}
     {% if c.peut_planifier and c.etat != 'sans_borne' %}
-      <button class="btn btn-icon btn-xl" hx-get="/salles/{{ c.salle.id }}/planifier" hx-target="#modale-contenu" title="Planifier un créneau" aria-label="Planifier un créneau"><i class="ti ti-calendar-plus" aria-hidden="true"></i></button>
+      <button class="btn btn-icon btn-xl btn-planifier" hx-get="/salles/{{ c.salle.id }}/planifier" hx-target="#modale-contenu" title="Planifier un créneau" aria-label="Planifier un créneau"><i class="ti ti-calendar-plus" aria-hidden="true"></i></button>
     {% endif %}
     {% if c.etat == 'planifie' and c.activite_ids|length == 0 %}
       <a class="btn btn-icon btn-xl" href="/creneaux?salle={{ c.salle.id }}" title="Créneaux" aria-label="Créneaux"><i class="ti ti-list" aria-hidden="true"></i></a>

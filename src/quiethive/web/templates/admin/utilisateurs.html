@@ -9,6 +9,7 @@
 </form>
 {% endif %}
 <a class="btn" href="/admin/droits"><i class="ti ti-key me-2" aria-hidden="true"></i>Droits et groupes</a>
+{{ ui.bouton_modale("m-compte", "Créer un compte local", "user-plus") }}
 {% endblock %}
 {% block contenu %}
 <div class="card mb-3">
@@ -40,30 +41,26 @@
   </div>
   <div class="card-footer text-secondary small">Les comptes LDAP et OIDC sont créés à la première connexion ; leur rôle vient des groupes ou des claims (voir Réglages → Authentification). Les droits sur les salles s'attribuent ici : les annuaires ne connaissent pas les salles.</div>
 </div>
-<form method="post" action="/admin/utilisateurs" class="card">
-  {{ ui.csrf_input(csrf) }}
-  <div class="card-header"><h3 class="card-title">Créer un compte local</h3></div>
-  <div class="card-body">
-    <div class="row g-2 mb-3">
-      <div class="col-md-4"><label class="form-label">Identifiant</label><input type="text" class="form-control" name="login" required></div>
-      <div class="col-md-4"><label class="form-label">Nom</label><input type="text" class="form-control" name="nom"></div>
-      <div class="col-md-4"><label class="form-label">Courriel</label><input type="email" class="form-control" name="email"></div>
-    </div>
-    <div class="row g-2">
-      <div class="col-md-4"><label class="form-label">Rôle</label><select class="form-select" name="role">
-        <option value="enseignant">Enseignant</option>
-        {% if ctx.au_moins('admin') %}<option value="directeur">Directeur ou référent</option><option value="admin">Admin collectivité</option><option value="service">Compte de service (API)</option>{% endif %}
-      </select></div>
-      <div class="col-md-4"><label class="form-label">Établissement</label><select class="form-select" name="etablissement_id">{% if ctx.au_moins('admin') %}<option value="">—</option>{% endif %}{% for e in etabs %}<option value="{{ e.id }}">{{ e.nom }}</option>{% endfor %}</select></div>
-      <div class="col-md-4"><label class="form-label">Mot de passe <span class="form-label-description">vide = généré</span></label><input type="password" class="form-control" name="mot_de_passe" autocomplete="new-password"></div>
-    </div>
-    {% if oidc %}
-    <div class="row g-2 mt-1" data-montrer="role=service">
-      <div class="col-md-8"><label class="form-label">Ou : client OIDC autorisé (client credentials), sans mot de passe</label><input type="text" class="form-control mono" name="client_oidc" placeholder="client_id chez le fournisseur"></div>
-      <div class="col-md-4"><label class="form-label">Fournisseur</label><select class="form-select" name="fournisseur_id">{% for p in oidc %}<option value="{{ p.id }}">{{ p.nom }}</option>{% endfor %}</select></div>
-    </div>
-    {% endif %}
+{% call ui.modale("m-compte", "Créer un compte local", "/admin/utilisateurs", csrf, icone="user-plus", taille="modal-lg") %}
+  <div class="row g-3 mb-3">
+    <div class="col-md-4"><label class="form-label" for="u-login">Identifiant</label><input type="text" class="form-control" id="u-login" name="login" required autocomplete="off"></div>
+    <div class="col-md-4"><label class="form-label" for="u-nom">Nom</label><input type="text" class="form-control" id="u-nom" name="nom"></div>
+    <div class="col-md-4"><label class="form-label" for="u-email">Courriel</label><input type="email" class="form-control" id="u-email" name="email"></div>
   </div>
-  <div class="card-footer text-end"><button class="btn btn-primary"><i class="ti ti-user-plus me-2" aria-hidden="true"></i>Créer</button></div>
-</form>
+  <div class="row g-3">
+    <div class="col-md-4"><label class="form-label" for="u-role">Rôle</label><select class="form-select" id="u-role" name="role">
+      <option value="enseignant">Enseignant</option>
+      {% if ctx.au_moins('admin') %}<option value="directeur">Directeur ou référent</option><option value="admin">Admin collectivité</option><option value="service">Compte de service (API)</option>{% endif %}
+    </select></div>
+    <div class="col-md-4"><label class="form-label" for="u-etab">Établissement</label><select class="form-select" id="u-etab" name="etablissement_id">{% if ctx.au_moins('admin') %}<option value="">—</option>{% endif %}{% for e in etabs %}<option value="{{ e.id }}">{{ e.nom }}</option>{% endfor %}</select></div>
+    <div class="col-md-4"><label class="form-label" for="u-mdp">Mot de passe</label><input type="password" class="form-control" id="u-mdp" name="mot_de_passe" autocomplete="new-password" placeholder="vide = généré"></div>
+  </div>
+  {% if oidc %}
+  <div class="row g-3 mt-1" data-montrer="role=service">
+    <div class="col-md-8"><label class="form-label" for="u-client">Ou : client OIDC autorisé (client credentials), sans mot de passe</label><input type="text" class="form-control mono" id="u-client" name="client_oidc" placeholder="client_id chez le fournisseur"></div>
+    <div class="col-md-4"><label class="form-label" for="u-fourn">Fournisseur</label><select class="form-select" id="u-fourn" name="fournisseur_id">{% for p in oidc %}<option value="{{ p.id }}">{{ p.nom }}</option>{% endfor %}</select></div>
+  </div>
+  {% endif %}
+  <div class="form-hint mt-3">Un mot de passe généré s'affiche une seule fois, après la création.</div>
+{% endcall %}
 {% endblock %}

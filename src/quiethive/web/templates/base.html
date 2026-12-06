@@ -6,6 +6,8 @@
 <meta name="csrf" content="{{ csrf }}">
 <title>{% block titre %}QuietHive{% endblock %}{% if tenant %} · {{ tenant.nom }}{% endif %}</title>
 <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/static/marque/fonts/Inter-Variable.woff2" as="font" type="font/woff2" crossorigin>
+<meta name="theme-color" content="#14213D">
 <link rel="stylesheet" href="/static/vendor/tabler/tabler.min.css">
 <link rel="stylesheet" href="/static/vendor/tabler-icons/tabler-icons.min.css">
 <link rel="stylesheet" href="/static/app.css">
@@ -43,13 +45,13 @@
       <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#menu" aria-controls="menu" aria-expanded="false" aria-label="Menu">
         <span class="navbar-toggler-icon"></span>
       </button>
-      <div class="navbar-brand navbar-brand-autodark d-none-navbar-horizontal pe-0 pe-md-3">
-        <a href="{{ '/' if ctx else '/plateforme' }}" class="d-flex align-items-center gap-2 text-reset text-decoration-none">
-          <span class="logo-qh"><i class="ti ti-wifi" aria-hidden="true"></i></span>
-          <span>QuietHive</span>
+      <div class="navbar-brand d-none-navbar-horizontal pe-0 pe-md-3">
+        <a href="{{ '/' if ctx else '/plateforme' }}" class="marque" aria-label="QuietHive, accueil">
+          <img src="/static/marque/quiethive-horizontal-clair.svg" class="logo logo-clair" alt="QuietHive" width="130" height="38">
+          <img src="/static/marque/quiethive-horizontal-fond-sombre.svg" class="logo logo-sombre" alt="QuietHive" width="130" height="38">
+          {% if tenant %}<span class="collectivite d-none d-lg-inline">{{ tenant.nom }}</span>
+          {% elif pu %}<span class="collectivite">Plateforme</span>{% endif %}
         </a>
-        {% if tenant %}<span class="text-secondary fw-normal ms-3 d-none d-lg-inline">{{ tenant.nom }}</span>
-        {% elif pu %}<span class="badge bg-purple-lt ms-3">Plateforme</span>{% endif %}
       </div>
       <div class="navbar-nav flex-row order-md-last">
         <div class="nav-item d-none d-md-flex me-2">
@@ -154,7 +156,8 @@
 <main class="page page-center" id="contenu">
   <div class="container container-tight py-4">
     <div class="text-center mb-4">
-      <span class="navbar-brand navbar-brand-autodark fs-2 gap-2"><span class="logo-qh"><i class="ti ti-wifi" aria-hidden="true"></i></span>QuietHive</span>
+      <img src="/static/marque/quiethive-vertical-clair.svg" class="logo-connexion logo-clair" alt="QuietHive" width="141" height="132">
+      <img src="/static/marque/quiethive-vertical-fond-sombre.svg" class="logo-connexion logo-sombre" alt="QuietHive" width="141" height="132">
     </div>
     {% for kind, msg in flashes %}{{ ui.alerte(kind, msg) }}{% endfor %}
     {% block simple %}{% endblock %}
