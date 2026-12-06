@@ -1,7 +1,6 @@
-<div class="onglets">
-  <a class="btn {{ '' if path.startswith('/admin/parametres') else 'sec' }}" href="/admin/parametres">Paramètres</a>
-  <a class="btn {{ '' if path.startswith('/admin/fournisseurs') else 'sec' }}" href="/admin/fournisseurs">Authentification</a>
-  <a class="btn {{ '' if path.startswith('/admin/fichiers') else 'sec' }}" href="/admin/fichiers">Import / export</a>
-  <a class="btn {{ '' if path.startswith('/admin/jetons') else 'sec' }}" href="/admin/jetons">Jetons d'API</a>
-  <a class="btn {{ '' if path.startswith('/admin/alertes') else 'sec' }}" href="/admin/alertes">Alertes</a>
-</div>
+{% set onglets = [('/admin/parametres', 'Paramètres', 'adjustments'), ('/admin/fournisseurs', 'Authentification', 'id-badge-2'), ('/admin/fichiers', 'Import / export', 'file-import'), ('/admin/jetons', "Jetons d'API", 'key'), ('/admin/alertes', 'Alertes', 'bell')] %}
+<ul class="nav nav-pills mb-3 gap-1">
+{% for href, libelle, icone in onglets %}
+  <li class="nav-item"><a class="nav-link {{ 'active' if path.startswith(href) }}" href="{{ href }}" {% if path.startswith(href) %}aria-current="page"{% endif %}><i class="ti ti-{{ icone }} me-2" aria-hidden="true"></i>{{ libelle }}</a></li>
+{% endfor %}
+</ul>

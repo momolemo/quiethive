@@ -1,36 +1,47 @@
 {% extends "base.html" %}
+{% import "_ui.html" as ui %}
 {% block titre %}{{ p.nom if p else 'Nouveau profil' }}{% endblock %}
+{% block pretitre %}<div class="page-pretitle"><a href="/admin/profils">Profils constructeurs</a></div>{% endblock %}
+{% block actions %}
+{% if p and p.tenant_id %}<form hx-post="/admin/profils/{{ p.id }}/supprimer" hx-confirm="Supprimer ce profil ?"><button class="btn btn-outline-danger"><i class="ti ti-trash me-2" aria-hidden="true"></i>Supprimer</button></form>{% endif %}
+{% endblock %}
 {% block contenu %}
-<p><a href="/admin/profils">← Profils</a></p>
-<div class="entete"><h1>{{ p.nom if p else 'Nouveau profil' }}</h1>
-{% if p and p.tenant_id %}<form hx-post="/admin/profils/{{ p.id }}/supprimer" hx-confirm="Supprimer ce profil ?"><button class="danger petit">Supprimer</button></form>{% endif %}</div>
-{% if p and not p.tenant_id and ctx.role != 'plateforme' %}<div class="flash">Profil partagé par la plateforme : en lecture seule ici. <a href="/admin/profils/nouveau?depuis={{ p.id }}">Dupliquez-le</a> pour l'adapter. Le panneau de test reste utilisable.</div>{% endif %}
+{% if p and not p.tenant_id and ctx.role != 'plateforme' %}
+<div class="alert alert-info" role="note"><div class="alert-icon"><i class="ti ti-lock" aria-hidden="true"></i></div>
+  <div>Profil partagé par la plateforme : en lecture seule ici. <a href="/admin/profils/nouveau?depuis={{ p.id }}" class="alert-link">Dupliquez-le</a> pour l'adapter. Le panneau de test reste utilisable.</div></div>
+{% endif %}
 <form id="form-profil" hx-post="/admin/profils" hx-target="#toast">
   <input type="hidden" name="id" value="{{ p.id if p else '' }}">
-  <div class="grille2">
-    <div class="panneau">
-      {% with mode='form', erreurs=[] %}{% include "partials/profil_editeur.html" %}{% endwith %}
-      {% if not p or p.tenant_id or ctx.role == 'plateforme' %}
-      <div class="boutons" style="display:flex;gap:.5rem;margin-top:1rem">
-        <button type="submit">Enregistrer</button>
-        <button type="button" class="sec" hx-post="/admin/profils/valider" hx-target="#validation" hx-include="#form-profil">Vérifier</button>
-      </div>{% endif %}
+  <div class="row row-cards">
+    <div class="col-xl-7">
+      <div class="card">
+        {% with mode='form', erreurs=[] %}{% include "partials/profil_editeur.html" %}{% endwith %}
+        {% if not p or p.tenant_id or ctx.role == 'plateforme' %}
+        <div class="card-footer d-flex gap-2 justify-content-end">
+          <button type="button" class="btn" hx-post="/admin/profils/valider" hx-target="#validation" hx-include="#form-profil"><i class="ti ti-checks me-2" aria-hidden="true"></i>Vérifier</button>
+          <button type="submit" class="btn btn-primary">Enregistrer</button>
+        </div>{% endif %}
+      </div>
     </div>
-    <div class="panneau">
-      <h2>Tester avant d'enregistrer</h2>
-      <p class="aide">Lance la commande d'état sur un vrai switch avec le profil tel qu'il est saisi, et montre la sortie brute à côté de l'état extrait. Couper puis rallumer agit réellement sur le port.</p>
-      {% if not switchs %}<div class="vide">Déclarez d'abord un switch SSH.</div>{% else %}
-      <div class="ligne">
-        <div><label>Switch</label><select name="test_switch">{% for s in switchs %}<option value="{{ s.id }}">{{ s.nom }} — {{ s.ip }}</option>{% endfor %}</select></div>
-        <div class="serre" style="min-width:110px"><label>Port</label><input type="text" class="mono" name="test_port" placeholder="14"></div>
+    <div class="col-xl-5">
+      <div class="card">
+        <div class="card-header"><h3 class="card-title"><i class="ti ti-flask me-2" aria-hidden="true"></i>Tester avant d'enregistrer</h3></div>
+        <div class="card-body">
+          <p class="text-secondary">Lance la commande d'état sur un vrai switch avec le profil tel qu'il est saisi, et montre la sortie brute à côté de l'état extrait. Couper puis rallumer agit réellement sur le port.</p>
+          {% if not switchs %}<p class="text-warning mb-0">Déclarez d'abord un switch SSH.</p>{% else %}
+          <div class="row g-2 mb-3">
+            <div class="col-8"><label class="form-label">Switch</label><select class="form-select" name="test_switch">{% for s in switchs %}<option value="{{ s.id }}">{{ s.nom }} — {{ s.ip }}</option>{% endfor %}</select></div>
+            <div class="col-4"><label class="form-label">Port</label><input type="text" class="form-control mono" name="test_port" placeholder="14"></div>
+          </div>
+          <div class="btn-list">
+            <button type="button" class="btn btn-primary" hx-post="/admin/profils/tester" hx-vals='{"test_action":"etat"}' hx-include="#form-profil" hx-target="#test-resultat"><i class="ti ti-eye me-1" aria-hidden="true"></i>Lire l'état</button>
+            <button type="button" class="btn" hx-post="/admin/profils/tester" hx-vals='{"test_action":"couper"}' hx-include="#form-profil" hx-target="#test-resultat" hx-confirm="Couper réellement le PoE de ce port ?">Couper</button>
+            <button type="button" class="btn" hx-post="/admin/profils/tester" hx-vals='{"test_action":"rallumer"}' hx-include="#form-profil" hx-target="#test-resultat">Rallumer</button>
+          </div>
+          <div id="test-resultat" class="mt-3"></div>
+          {% endif %}
+        </div>
       </div>
-      <div class="ligne" style="margin-top:.6rem">
-        <button type="button" hx-post="/admin/profils/tester" hx-vals='{"test_action":"etat"}' hx-include="#form-profil" hx-target="#test-resultat">Lire l'état</button>
-        <button type="button" class="sec" hx-post="/admin/profils/tester" hx-vals='{"test_action":"couper"}' hx-include="#form-profil" hx-target="#test-resultat" hx-confirm="Couper réellement le PoE de ce port ?">Couper</button>
-        <button type="button" class="sec" hx-post="/admin/profils/tester" hx-vals='{"test_action":"rallumer"}' hx-include="#form-profil" hx-target="#test-resultat">Rallumer</button>
-      </div>
-      <div id="test-resultat" style="margin-top:.8rem"></div>
-      {% endif %}
     </div>
   </div>
 </form>

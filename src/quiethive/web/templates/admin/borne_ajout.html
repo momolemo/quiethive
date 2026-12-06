@@ -1,35 +1,44 @@
 {% extends "base.html" %}
-{% block titre %}Ajouter une borne{% endblock %}
+{% import "_ui.html" as ui %}
+{% block titre %}Ajouter une borne à {{ s.nom }}{% endblock %}
+{% block pretitre %}<div class="page-pretitle"><a href="/admin/salles/{{ s.id }}">{{ s.nom }}</a></div>{% endblock %}
 {% block contenu %}
-<p><a href="/admin/salles/{{ s.id }}">← {{ s.nom }}</a></p>
-<h1>Ajouter une borne à {{ s.nom }}</h1>
-{% if not switchs %}<div class="vide">Déclarez d'abord un switch dans <a href="/admin/equipements">Équipements</a>.</div>{% else %}
-<form method="post" action="/admin/salles/{{ s.id }}/bornes" class="panneau">
-  <input type="hidden" name="csrf" value="{{ csrf }}">
-  <label>Mode de pilotage</label>
-  <select name="pilotage"><option value="poe">PoE du switch (coupe l'alimentation de la borne)</option>{% if controleurs %}<option value="radio">Radio via le contrôleur (la borne reste alimentée)</option>{% endif %}</select>
-  <div class="ligne">
-    <div><label>1. Switch</label>
-      <select name="switch_id" id="switch_id">
+{% if not switchs %}
+<div class="card">{{ ui.vide("Aucun switch déclaré", "Déclarez d'abord un switch.", "server-2", '<a class="btn btn-primary" href="/admin/equipements/nouveau">Déclarer un équipement</a>'|safe) }}</div>
+{% else %}
+<form method="post" action="/admin/salles/{{ s.id }}/bornes" class="card">
+  {{ ui.csrf_input(csrf) }}
+  <div class="card-body">
+    <div class="mb-3">
+      <label class="form-label">Mode de pilotage</label>
+      <select class="form-select" name="pilotage"><option value="poe">PoE du switch (coupe l'alimentation de la borne)</option>{% if controleurs %}<option value="radio">Radio via le contrôleur (la borne reste alimentée)</option>{% endif %}</select>
+    </div>
+    <label class="form-label">1. Switch</label>
+    <div class="input-group mb-2">
+      <select class="form-select" name="switch_id" id="switch_id">
         {% for e in switchs %}<option value="{{ e.id }}" {{ 'selected' if choisi == e.id }}>{{ e.nom }} — {{ e.ip }}</option>{% endfor %}
-      </select></div>
-    <div class="serre"><button type="button" class="sec" hx-post="/admin/equipements/__SW__/ports" hx-target="#ports" id="btn-ports">Lire les ports réels</button></div>
+      </select>
+      <button type="button" class="btn" hx-post="/admin/equipements/__SW__/ports" hx-target="#ports" id="btn-ports"><i class="ti ti-plug-connected me-2" aria-hidden="true"></i>Lire les ports réels</button>
+    </div>
+    <div id="ports" class="mb-3"><div class="form-hint">Cliquez sur « Lire les ports réels » : chaque port affiche son état PoE et sa puissance, à titre d'information. Choisissez le port de la borne.</div></div>
+    <div class="row g-2 mb-3">
+      <div class="col-md-3"><label class="form-label">2. Port</label><input type="text" class="form-control mono" name="port" id="port" placeholder="ex. 14 ou Gi1/0/14" required></div>
+      <div class="col-md-5"><label class="form-label">3. Libellé de la borne</label><input type="text" class="form-control" name="libelle" required placeholder="ex. AP-{{ s.nom|replace(' ','') }}"></div>
+      <div class="col-md-4"><label class="form-label">Puissance (W) <span class="form-label-description">si le switch ne la mesure pas</span></label><input type="number" step="0.1" class="form-control" name="puissance_w"></div>
+    </div>
+    {% if controleurs %}
+    <details class="mb-2"><summary class="mb-2">Contrôleur (radio, nombre d'appareils, clignotement)</summary>
+      <div class="row g-2">
+        <div class="col-md-6"><label class="form-label">Contrôleur</label><select class="form-select" name="controleur_id"><option value="">— aucun —</option>{% for c in controleurs %}<option value="{{ c.id }}">{{ c.nom }}</option>{% endfor %}</select></div>
+        <div class="col-md-6"><label class="form-label">Référence de la borne sur le contrôleur</label><input type="text" class="form-control mono" name="ap_ref" id="ap_ref"></div>
+      </div>
+    </details>
+    {% endif %}
   </div>
-  <div id="ports"><p class="aide">Cliquez sur « Lire les ports réels » : chaque port affiche son état PoE et sa puissance, à titre d'information. Choisissez le port de la borne.</p></div>
-  <div class="ligne">
-    <div><label>2. Port</label><input type="text" name="port" id="port" class="mono" placeholder="ex. 14 ou Gi1/0/14" required></div>
-    <div><label>3. Libellé de la borne</label><input type="text" name="libelle" required placeholder="ex. AP-{{ s.nom|replace(' ','') }}"></div>
-    <div><label>Puissance de la borne (W, si le switch ne la mesure pas)</label><input type="number" step="0.1" name="puissance_w"></div>
+  <div class="card-footer d-flex align-items-center">
+    <div class="text-secondary small me-auto">Après l'ajout, utilisez « Tester » : la borne est coupée 30 secondes pour vérifier sur place que c'est la bonne.</div>
+    <button class="btn btn-primary">Ajouter la borne</button>
   </div>
-  {% if controleurs %}
-  <details><summary>Contrôleur (radio, nombre d'appareils, clignotement)</summary>
-  <div class="ligne">
-    <div><label>Contrôleur</label><select name="controleur_id"><option value="">— aucun —</option>{% for c in controleurs %}<option value="{{ c.id }}">{{ c.nom }}</option>{% endfor %}</select></div>
-    <div><label>Référence de la borne sur le contrôleur</label><input type="text" name="ap_ref" id="ap_ref" class="mono"></div>
-  </div></details>
-  {% endif %}
-  <p><button>Ajouter la borne</button></p>
-  <p class="aide">Après l'ajout, utilisez « Tester » : la borne est coupée 30 secondes pour vérifier sur place que c'est la bonne.</p>
 </form>
 <script src="/static/borne.js" defer></script>
 {% endif %}

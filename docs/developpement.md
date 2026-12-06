@@ -8,6 +8,9 @@ docker run -d --name qh-pg-dev -p 127.0.0.1:15432:5432 -e POSTGRES_USER=quiethiv
   -e POSTGRES_PASSWORD=quiethive -e POSTGRES_DB=quiethive postgres:17-alpine
 ```
 
+En local, `quiethive web` sert chaque collectivité sur `http://<collectivité>.localhost:8000` et la
+plateforme sur `http://admin.localhost:8000` (les navigateurs résolvent `*.localhost` vers la machine).
+
 ## Tests
 
 ```sh
@@ -25,6 +28,8 @@ mémoire qui applique les mêmes règles que les politiques OpenBao.
 | `test_pilotage.py` | droits primaire / secondaire, allumage, fin automatique, plages, pré-allumage, fermetures |
 | `test_profils.py` | profils fournis, YAML, extraction de l'état depuis une sortie Cisco réelle |
 | `test_api.py` | chaque action de l'interface a son point d'API ; connexion, CSRF, portées des jetons, secrets jamais renvoyés |
+| `test_adresses.py` | une adresse par collectivité : page neutre, sous-domaines inconnus ou réservés, session et jetons liés à leur adresse, certificats à la demande |
+| `test_pages.py` | parcourt toutes les pages accessibles par les menus, pour chaque rôle et pour la plateforme |
 | `test_fichiers.py` | export → import identique, simulation sans écriture, erreurs par ligne |
 | `test_secrets.py` | le web écrit sans relire, le worker lit sans écrire |
 | `test_drivers.py` | SNMPv3, SSH ProCurve, SSH Cisco et contrôleur REST contre le labo (ignorés s'il est injoignable) |
@@ -44,7 +49,9 @@ src/quiethive/
   drivers/                                   SNMP, SSH + profils, contrôleur ; registre par points d'entrée
   worker/                                    boucle, baux, tâches, nuit, alertes, métriques
   auth/                                      mots de passe, TOTP, sessions, LDAP, OIDC
-  web/                                       interface (ui/, templates/, static/) et API (api/v1.py)
+  web/                                       interface (ui/, templates/, static/) et API (api/v1.py) ;
+                                             site.py : collectivité déduite du nom d'hôte
+                                             static/vendor : Tabler 1.8.1 et Tabler Icons 3.55 (MIT)
   demo.py, cli.py
 labsim/                                      labo simulé (switchs PoE, contrôleur)
 deploy/                                      OpenBao, PostgreSQL, Caddy, fournisseurs d'identité de test

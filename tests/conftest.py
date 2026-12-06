@@ -22,6 +22,7 @@ os.environ["DATABASE_URL"] = f"postgresql+psycopg://{_owner}@{_host}/{DB}"
 os.environ["APP_DATABASE_URL"] = f"postgresql+psycopg://quiethive_app:{APP_PW}@{_host}/{DB}"
 os.environ["BAO_FAKE"] = "true"
 os.environ["QH_COOKIE_SECURE"] = "false"
+os.environ["QH_PUBLIC_URL"] = "http://quiethive.test"     # <collectivité>.quiethive.test, admin.quiethive.test
 
 
 def _recreer_base() -> None:

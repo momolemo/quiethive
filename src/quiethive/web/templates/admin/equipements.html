@@ -1,16 +1,41 @@
 {% extends "base.html" %}
-{% block titre %}Équipements{% endblock %}
+{% import "_ui.html" as ui %}
+{% block titre %}Switchs et contrôleurs{% endblock %}
+{% block pretitre %}<div class="page-pretitle">Parc</div>{% endblock %}
+{% block actions %}
+<div class="dropdown">
+  <button class="btn btn-primary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false"><i class="ti ti-plus me-2" aria-hidden="true"></i>Déclarer un équipement</button>
+  <div class="dropdown-menu dropdown-menu-end">
+    <a class="dropdown-item" href="/admin/equipements/nouveau?methode=snmp"><i class="ti ti-server-2 me-2" aria-hidden="true"></i>Switch SNMPv3</a>
+    <a class="dropdown-item" href="/admin/equipements/nouveau?methode=ssh"><i class="ti ti-terminal-2 me-2" aria-hidden="true"></i>Switch SSH</a>
+    <a class="dropdown-item" href="/admin/equipements/nouveau?methode=api"><i class="ti ti-api me-2" aria-hidden="true"></i>Contrôleur de bornes (API)</a>
+  </div>
+</div>
+{% endblock %}
 {% block contenu %}
-<div class="entete"><h1>Switchs et contrôleurs</h1>
-<div><a class="btn" href="/admin/equipements/nouveau?methode=snmp">Déclarer un switch SNMP</a> <a class="btn" href="/admin/equipements/nouveau?methode=ssh">Déclarer un switch SSH</a> <a class="btn sec" href="/admin/equipements/nouveau?methode=api">Déclarer un contrôleur (API)</a></div></div>
-<table class="t">
-<tr><th>Nom</th><th>Adresse</th><th>Type</th><th>Méthode / driver</th><th>Profil</th><th class="num">Bornes</th><th>État</th><th>Vu</th></tr>
-{% for e in eqs %}
-<tr><td><a href="/admin/equipements/{{ e.id }}">{{ e.nom }}</a></td><td class="mono">{{ e.ip }}</td><td>{{ e.type }}</td>
-<td>{{ e.methode|upper }} · <span class="mono">{{ e.driver }}</span>{% if e.netmiko_type %} · <span class="mono">{{ e.netmiko_type }}</span>{% endif %}</td>
-<td>{{ e.profil.nom if e.profil else '' }}</td><td class="num">{{ nb[e.id] }}</td>
-<td><span class="tag {{ e.etat }}">{{ e.etat }}</span>{% if not e.secret_ref %} <span class="tag err">sans secret</span>{% endif %}</td><td>{{ e.derniere_vue|dt('%d/%m %H:%M') }}</td></tr>
-{% else %}<tr><td colspan="8" class="aide">Aucun équipement déclaré.</td></tr>{% endfor %}
-</table>
-<p class="aide">Seul le worker joint les équipements, par les VPN des collectivités ; l'interface n'a aucune route vers eux et ne relit jamais leurs secrets.</p>
+<div class="card">
+{% if not eqs %}
+  {{ ui.vide("Aucun équipement déclaré", "Déclarez un switch PoE ou un contrôleur de bornes.", "server-off") }}
+{% else %}
+  <div class="table-responsive">
+  <table class="table table-vcenter card-table">
+    <thead><tr><th>Nom</th><th>Adresse</th><th>Type</th><th>Méthode / driver</th><th>Profil</th><th class="num">Bornes</th><th>État</th><th>Vu</th></tr></thead>
+    <tbody>
+    {% for e in eqs %}
+    <tr>
+      <td><a href="/admin/equipements/{{ e.id }}" class="fw-medium">{{ e.nom }}</a></td>
+      <td class="mono">{{ e.ip }}</td><td>{{ e.type }}</td>
+      <td><span class="badge bg-secondary-lt">{{ e.methode|upper }}</span> <span class="mono small">{{ e.driver }}</span>{% if e.netmiko_type %} · <span class="mono small">{{ e.netmiko_type }}</span>{% endif %}</td>
+      <td>{{ e.profil.nom if e.profil else '' }}</td><td class="num">{{ nb[e.id] }}</td>
+      <td>{% if e.etat == 'ok' %}<span class="status status-green"><span class="status-dot"></span>joignable</span>{% elif e.etat == 'injoignable' %}<span class="status status-red"><span class="status-dot status-dot-animated"></span>injoignable</span>{% else %}<span class="status status-secondary"><span class="status-dot"></span>{{ e.etat }}</span>{% endif %}
+        {% if not e.secret_ref %}<span class="badge bg-red-lt ms-1">sans secret</span>{% endif %}</td>
+      <td class="text-secondary text-nowrap">{{ e.derniere_vue|dt('%d/%m %H:%M') }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+{% endif %}
+  <div class="card-footer text-secondary small"><i class="ti ti-lock me-1" aria-hidden="true"></i>Seul le worker joint les équipements, par les VPN des collectivités ; l'interface n'a aucune route vers eux et ne relit jamais leurs secrets.</div>
+</div>
 {% endblock %}

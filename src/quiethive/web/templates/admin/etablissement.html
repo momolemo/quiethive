@@ -1,55 +1,94 @@
 {% extends "base.html" %}
+{% import "_ui.html" as ui %}
 {% block titre %}{{ e.nom }}{% endblock %}
+{% block pretitre %}<div class="page-pretitle"><a href="/admin/etablissements">Établissements</a></div>{% endblock %}
+{% block actions %}
+<form hx-post="/admin/etablissements/{{ e.id }}/supprimer" hx-confirm="Supprimer cet établissement ?">{{ ui.csrf_input(csrf) }}<button class="btn btn-outline-danger"><i class="ti ti-trash me-2" aria-hidden="true"></i>Supprimer</button></form>
+{% endblock %}
 {% block contenu %}
-<p><a href="/admin/etablissements">← Établissements</a></p>
-<div class="entete"><h1>{{ e.nom }}</h1>
-<form hx-post="/admin/etablissements/{{ e.id }}/supprimer" hx-confirm="Supprimer cet établissement ?"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="danger petit">Supprimer</button></form></div>
-<div class="grille2">
-<div>
-  <h2>Salles</h2>
-  {% if not salles %}<div class="vide">Aucune salle.</div>{% else %}
-  <table class="t"><tr><th>Salle</th><th>Bornes</th></tr>
-  {% for s in salles %}<tr><td><a href="/admin/salles/{{ s.id }}">{{ s.nom }}</a></td><td>{% for b in s.bornes %}<span class="tag {{ b.etat }}">{{ b.libelle }}</span> {% else %}<span class="aide">aucune</span>{% endfor %}</td></tr>{% endfor %}
-  </table>{% endif %}
-  <form method="post" action="/admin/salles" class="ligne" style="margin-top:.6rem">
-    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="etablissement_id" value="{{ e.id }}">
-    <div><label>Nouvelle salle</label><input type="text" name="nom" required placeholder="ex. Salle 12, CM1-CM2"></div>
-    <div class="serre"><button>Ajouter</button></div>
-  </form>
-
-  <h2>Établissement</h2>
-  <form method="post" action="/admin/etablissements/{{ e.id }}" class="panneau">
-    <input type="hidden" name="csrf" value="{{ csrf }}">
-    <div class="ligne"><div><label>Nom</label><input type="text" name="nom" value="{{ e.nom }}" required></div><div><label>UAI</label><input type="text" name="code" value="{{ e.code }}"></div></div>
-    <label>Profil</label><select name="profil"><option value="primaire" {{ 'selected' if e.profil=='primaire' }}>Primaire : le directeur attribue chaque enseignant à sa salle</option><option value="secondaire" {{ 'selected' if e.profil=='secondaire' }}>Secondaire : droit sur toutes les salles, réservation par créneau</option></select>
-    <p><button>Enregistrer</button></p>
+<div class="row row-cards">
+<div class="col-lg-6">
+  <div class="card mb-3">
+    <div class="card-header"><h3 class="card-title">Salles</h3></div>
+    {% if not salles %}<div class="card-body text-secondary">Aucune salle.</div>{% else %}
+    <div class="table-responsive">
+    <table class="table table-vcenter card-table">
+      <thead><tr><th>Salle</th><th>Bornes</th></tr></thead>
+      <tbody>
+      {% for s in salles %}<tr><td><a href="/admin/salles/{{ s.id }}" class="fw-medium">{{ s.nom }}</a></td>
+        <td>{% for b in s.bornes %}{{ ui.etat(b.etat, b.libelle) }} {% else %}<span class="text-secondary">aucune</span>{% endfor %}</td></tr>{% endfor %}
+      </tbody>
+    </table>
+    </div>{% endif %}
+    <form method="post" action="/admin/salles" class="card-footer">
+      {{ ui.csrf_input(csrf) }}<input type="hidden" name="etablissement_id" value="{{ e.id }}">
+      <div class="input-group">
+        <input type="text" class="form-control" name="nom" required placeholder="Nouvelle salle : ex. Salle 12, CM1-CM2" aria-label="Nouvelle salle">
+        <button class="btn btn-primary"><i class="ti ti-plus me-1" aria-hidden="true"></i>Ajouter</button>
+      </div>
+    </form>
+  </div>
+  <form method="post" action="/admin/etablissements/{{ e.id }}" class="card">
+    {{ ui.csrf_input(csrf) }}
+    <div class="card-header"><h3 class="card-title">Établissement</h3></div>
+    <div class="card-body">
+      <div class="row g-2 mb-3">
+        <div class="col-md-8"><label class="form-label">Nom</label><input type="text" class="form-control" name="nom" value="{{ e.nom }}" required></div>
+        <div class="col-md-4"><label class="form-label">UAI</label><input type="text" class="form-control" name="code" value="{{ e.code }}"></div>
+      </div>
+      <label class="form-label">Profil</label>
+      <select class="form-select" name="profil"><option value="primaire" {{ 'selected' if e.profil=='primaire' }}>Primaire : le directeur attribue chaque enseignant à sa salle</option><option value="secondaire" {{ 'selected' if e.profil=='secondaire' }}>Secondaire : droit sur toutes les salles, réservation par créneau</option></select>
+    </div>
+    <div class="card-footer text-end"><button class="btn btn-primary">Enregistrer</button></div>
   </form>
 </div>
-<div>
-  <h2>Plages autorisées</h2>
-  <p class="aide">Le Wi-Fi ne peut émettre que dans ces plages. Hors plage, la boucle l'éteint, même s'il a été demandé.</p>
-  <table class="t">
-  {% for p in plages %}<tr><td>{% for j in p.jours %}{{ JOURS_COURTS[j] }} {% endfor %}</td><td>{{ p.debut.strftime('%H:%M') }} – {{ p.fin.strftime('%H:%M') }}</td>
-  <td><form method="post" action="/admin/plages/{{ p.id }}/supprimer"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="retour" value="/admin/etablissements/{{ e.id }}"><button class="danger petit">Retirer</button></form></td></tr>
-  {% else %}<tr><td class="aide">Aucune plage : le Wi-Fi ne peut jamais s'allumer.</td></tr>{% endfor %}
-  </table>
-  <form method="post" action="/admin/plages" class="panneau" style="margin-top:.6rem">
-    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="etablissement_id" value="{{ e.id }}">
-    <div class="ligne">{% for j in range(7) %}<label class="check serre"><input type="checkbox" name="jours" value="{{ j }}" {{ 'checked' if j < 5 and j != 2 }}> {{ JOURS_COURTS[j] }}</label>{% endfor %}</div>
-    <div class="ligne"><div><label>De</label><input type="time" name="debut" value="08:15" required></div><div><label>À</label><input type="time" name="fin" value="16:45" required></div><div class="serre"><button>Ajouter</button></div></div>
-  </form>
-  <h2>Vacances et fermetures</h2>
-  <table class="t">
-  {% for f in fermetures %}<tr><td>{{ f.libelle }}{% if not f.etablissement_id %} <span class="tag">toute la collectivité</span>{% endif %}</td><td>{{ f.debut.strftime('%d/%m/%Y') }} – {{ f.fin.strftime('%d/%m/%Y') }}</td>
-  <td><form method="post" action="/admin/fermetures/{{ f.id }}/supprimer"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="retour" value="/admin/etablissements/{{ e.id }}"><button class="danger petit">Retirer</button></form></td></tr>
-  {% else %}<tr><td class="aide">Aucune période.</td></tr>{% endfor %}
-  </table>
-  <form method="post" action="/admin/fermetures" class="panneau" style="margin-top:.6rem">
-    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="retour" value="/admin/etablissements/{{ e.id }}">
-    <div class="ligne"><div><label>Libellé</label><input type="text" name="libelle" placeholder="Vacances de Noël" required></div>
-    <div><label>Portée</label><select name="etablissement_id"><option value="{{ e.id }}">Cet établissement</option><option value="">Toute la collectivité</option></select></div></div>
-    <div class="ligne"><div><label>Du</label><input type="date" name="debut" required></div><div><label>Au</label><input type="date" name="fin" required></div><div class="serre"><button>Ajouter</button></div></div>
-  </form>
+<div class="col-lg-6">
+  <div class="card mb-3">
+    <div class="card-header"><h3 class="card-title">Plages autorisées</h3></div>
+    <div class="card-body pb-0"><p class="text-secondary">Le Wi-Fi ne peut émettre que dans ces plages. Hors plage, la boucle l'éteint, même s'il a été demandé.</p></div>
+    <div class="table-responsive">
+    <table class="table table-vcenter card-table">
+      <tbody>
+      {% for p in plages %}<tr><td>{% for j in p.jours %}<span class="badge bg-secondary-lt me-1">{{ JOURS_COURTS[j] }}</span>{% endfor %}</td><td class="text-nowrap">{{ p.debut.strftime('%H:%M') }} – {{ p.fin.strftime('%H:%M') }}</td>
+      <td class="text-end"><form method="post" action="/admin/plages/{{ p.id }}/supprimer">{{ ui.csrf_input(csrf) }}<input type="hidden" name="retour" value="/admin/etablissements/{{ e.id }}"><button class="btn btn-sm btn-ghost-danger">Retirer</button></form></td></tr>
+      {% else %}<tr><td class="text-warning"><i class="ti ti-alert-triangle me-1" aria-hidden="true"></i>Aucune plage : le Wi-Fi ne peut jamais s'allumer.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+    </div>
+    <form method="post" action="/admin/plages" class="card-footer">
+      {{ ui.csrf_input(csrf) }}<input type="hidden" name="etablissement_id" value="{{ e.id }}">
+      <div class="mb-2">{% for j in range(7) %}<label class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="jours" value="{{ j }}" {{ 'checked' if j < 5 and j != 2 }}><span class="form-check-label">{{ JOURS_COURTS[j] }}</span></label>{% endfor %}</div>
+      <div class="row g-2 align-items-end">
+        <div class="col"><label class="form-label">De</label><input type="time" class="form-control" name="debut" value="08:15" required></div>
+        <div class="col"><label class="form-label">À</label><input type="time" class="form-control" name="fin" value="16:45" required></div>
+        <div class="col-auto"><button class="btn btn-primary">Ajouter</button></div>
+      </div>
+    </form>
+  </div>
+  <div class="card">
+    <div class="card-header"><h3 class="card-title">Vacances et fermetures</h3></div>
+    <div class="table-responsive">
+    <table class="table table-vcenter card-table">
+      <tbody>
+      {% for f in fermetures %}<tr><td>{{ f.libelle }}{% if not f.etablissement_id %} <span class="badge bg-secondary-lt">toute la collectivité</span>{% endif %}</td><td class="text-nowrap">{{ f.debut.strftime('%d/%m/%Y') }} – {{ f.fin.strftime('%d/%m/%Y') }}</td>
+      <td class="text-end"><form method="post" action="/admin/fermetures/{{ f.id }}/supprimer">{{ ui.csrf_input(csrf) }}<input type="hidden" name="retour" value="/admin/etablissements/{{ e.id }}"><button class="btn btn-sm btn-ghost-danger">Retirer</button></form></td></tr>
+      {% else %}<tr><td class="text-secondary">Aucune période.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+    </div>
+    <form method="post" action="/admin/fermetures" class="card-footer">
+      {{ ui.csrf_input(csrf) }}<input type="hidden" name="retour" value="/admin/etablissements/{{ e.id }}">
+      <div class="row g-2 mb-2">
+        <div class="col-md-7"><label class="form-label">Libellé</label><input type="text" class="form-control" name="libelle" placeholder="Vacances de Noël" required></div>
+        <div class="col-md-5"><label class="form-label">Portée</label><select class="form-select" name="etablissement_id"><option value="{{ e.id }}">Cet établissement</option><option value="">Toute la collectivité</option></select></div>
+      </div>
+      <div class="row g-2 align-items-end">
+        <div class="col"><label class="form-label">Du</label><input type="date" class="form-control" name="debut" required></div>
+        <div class="col"><label class="form-label">Au</label><input type="date" class="form-control" name="fin" required></div>
+        <div class="col-auto"><button class="btn btn-primary">Ajouter</button></div>
+      </div>
+    </form>
+  </div>
 </div>
 </div>
 {% endblock %}

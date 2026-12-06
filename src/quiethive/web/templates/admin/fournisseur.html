@@ -1,45 +1,58 @@
 {% extends "base.html" %}
-{% block titre %}Fournisseur{% endblock %}
+{% import "_ui.html" as ui %}
+{% block titre %}{{ p.nom if p else 'Nouveau fournisseur ' ~ type|upper }}{% endblock %}
+{% block pretitre %}<div class="page-pretitle"><a href="/admin/fournisseurs">Authentification</a></div>{% endblock %}
+{% block actions %}
+{% if p and p.type != 'local' %}
+<button class="btn" hx-post="/admin/fournisseurs/{{ p.id }}/tester"><i class="ti ti-plug-connected me-2" aria-hidden="true"></i>Tester</button>
+<form hx-post="/admin/fournisseurs/{{ p.id }}/supprimer" hx-confirm="Supprimer ce fournisseur ?"><button class="btn btn-outline-danger"><i class="ti ti-trash me-2" aria-hidden="true"></i>Supprimer</button></form>
+{% endif %}
+{% endblock %}
 {% block contenu %}
-<p><a href="/admin/fournisseurs">← Fournisseurs</a></p>
-<div class="entete"><h1>{{ p.nom if p else 'Nouveau fournisseur ' ~ type|upper }}</h1>
-{% if p and p.type != 'local' %}<div><button class="sec" hx-post="/admin/fournisseurs/{{ p.id }}/tester">Tester</button>
-<form style="display:inline" hx-post="/admin/fournisseurs/{{ p.id }}/supprimer" hx-confirm="Supprimer ce fournisseur ?"><button class="danger">Supprimer</button></form></div>{% endif %}</div>
-<form method="post" action="/admin/fournisseurs" class="panneau">
-  <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="id" value="{{ p.id if p else '' }}"><input type="hidden" name="type" value="{{ type }}">
-  <div class="ligne">
-    <div><label>Nom affiché</label><input type="text" name="nom" value="{{ p.nom if p else '' }}" required></div>
-    <div><label>Code (dans l'URL)</label><input type="text" name="slug" class="mono" value="{{ p.slug if p else type }}" pattern="[a-z0-9][a-z0-9-]*" required></div>
-    <div class="serre" style="min-width:90px"><label>Ordre</label><input type="number" name="ordre" value="{{ p.ordre if p else 10 }}"></div>
-    <label class="check serre"><input type="checkbox" name="actif" {{ 'checked' if not p or p.actif }}> actif</label>
-  </div>
-  {% if type != 'local' %}
-  {% set cfg = p.config if p else {} %}
-  <h2>Configuration</h2>
-  {% for k, f in schema.properties.items() %}
-    {% if f.type == 'boolean' %}
-      <label class="check"><input type="checkbox" name="cfg_{{ k }}" {{ 'checked' if cfg.get(k, f.default) }}> {{ f.description or f.title }}</label>
-    {% else %}
-      <label>{{ f.title }}{% if f.description %} — <span class="aide">{{ f.description }}</span>{% endif %}</label>
-      {% if k == 'ca_pem' %}<textarea name="cfg_{{ k }}">{{ cfg.get(k, '') }}</textarea>
-      {% else %}<input type="text" class="mono" name="cfg_{{ k }}" value="{{ cfg.get(k, f.default if f.default is not none else '') }}" {{ 'required' if k in schema.required }}>{% endif %}
+<form method="post" action="/admin/fournisseurs" class="card">
+  {{ ui.csrf_input(csrf) }}<input type="hidden" name="id" value="{{ p.id if p else '' }}"><input type="hidden" name="type" value="{{ type }}">
+  <div class="card-body">
+    <div class="row g-2 align-items-end mb-4">
+      <div class="col-md-5"><label class="form-label">Nom affiché</label><input type="text" class="form-control" name="nom" value="{{ p.nom if p else '' }}" required></div>
+      <div class="col-md-3"><label class="form-label">Code <span class="form-label-description">dans l'URL</span></label><input type="text" class="form-control mono" name="slug" value="{{ p.slug if p else type }}" pattern="[a-z0-9][a-z0-9-]*" required></div>
+      <div class="col-md-2"><label class="form-label">Ordre</label><input type="number" class="form-control" name="ordre" value="{{ p.ordre if p else 10 }}"></div>
+      <div class="col-md-2"><label class="form-check form-switch mb-2"><input class="form-check-input" type="checkbox" name="actif" {{ 'checked' if not p or p.actif }}><span class="form-check-label">actif</span></label></div>
+    </div>
+    {% if type != 'local' %}
+    {% set cfg = p.config if p else {} %}
+    <h3 class="card-title">Configuration</h3>
+    <div class="row g-3 mb-4">
+    {% for k, f in schema.properties.items() %}
+      {% if f.type == 'boolean' %}
+        <div class="col-12"><label class="form-check form-switch"><input class="form-check-input" type="checkbox" name="cfg_{{ k }}" {{ 'checked' if cfg.get(k, f.default) }}><span class="form-check-label">{{ f.description or f.title }}</span></label></div>
+      {% elif k == 'ca_pem' %}
+        <div class="col-12"><label class="form-label">{{ f.title }}</label><textarea class="form-control mono" rows="4" name="cfg_{{ k }}">{{ cfg.get(k, '') }}</textarea>{% if f.description %}<div class="form-hint">{{ f.description }}</div>{% endif %}</div>
+      {% else %}
+        <div class="col-md-6"><label class="form-label">{{ f.title }}{% if k in schema.required %} <span class="text-danger">*</span>{% endif %}</label>
+          <input type="text" class="form-control mono" name="cfg_{{ k }}" value="{{ cfg.get(k, f.default if f.default is not none else '') }}" {{ 'required' if k in schema.required }}>
+          {% if f.description %}<div class="form-hint">{{ f.description }}</div>{% endif %}</div>
+      {% endif %}
+    {% endfor %}
+    </div>
+    <h3 class="card-title">{{ 'Mot de passe du compte de service (bind)' if type == 'ldap' else 'Secret client' }}</h3>
+    <div class="mb-1"><input type="password" class="form-control" name="secret" autocomplete="new-password" aria-label="Secret"></div>
+    <div class="form-hint mb-3"><i class="ti ti-lock me-1" aria-hidden="true"></i>Rangé dans OpenBao ; jamais réaffiché. {% if p and p.secret_ref %}Un secret est enregistré : laissez vide pour le conserver.{% endif %}</div>
+    {% if type == 'oidc' %}
+    <div class="alert alert-info mb-4" role="note"><div class="alert-icon"><i class="ti ti-link" aria-hidden="true"></i></div>
+      <div>URL de retour à déclarer chez le fournisseur : <code class="user-select-all">{{ url_tenant(tenant.slug) }}/connexion/oidc/retour</code></div></div>
     {% endif %}
-  {% endfor %}
-  <h2>{{ 'Mot de passe du compte de service (bind)' if type == 'ldap' else 'Secret client' }}</h2>
-  <div class="secret-note">Rangé dans OpenBao ; jamais réaffiché. {% if p and p.secret_ref %}Un secret est enregistré : laissez vide pour le conserver.{% endif %}</div>
-  <input type="password" name="secret" autocomplete="new-password">
-  {% if type == 'oidc' %}<p class="aide">URL de retour à déclarer chez le fournisseur : <span class="mono">{{ request.url.scheme }}://{{ request.url.netloc }}/connexion/oidc/retour</span></p>{% endif %}
-  <h2>Correspondance groupes → rôles</h2>
-  <p class="aide">{{ 'DN du groupe (groupes imbriqués AD résolus)' if type == 'ldap' else 'Valeur du claim de rôle (App Roles conseillés sous Entra ID)' }}. Le rôle le plus élevé l'emporte ; sans correspondance, la connexion est refusée.</p>
-  {% set rm = (p.role_map if p else []) + [{}, {}, {}] %}
-  {% for m in rm %}
-  <div class="ligne">
-    <div><input type="text" class="mono" name="rm_valeur" value="{{ m.valeur or '' }}" placeholder="{{ 'CN=Enseignants,OU=Groupes,DC=ville,DC=fr' if type == 'ldap' else 'quiethive-enseignant' }}"></div>
-    <div class="serre" style="min-width:170px"><select name="rm_role">{% for r in ['enseignant','directeur','admin'] %}<option value="{{ r }}" {{ 'selected' if m.role == r }}>{{ ROLE_LABEL[r] }}</option>{% endfor %}</select></div>
-    <div class="serre" style="min-width:200px"><select name="rm_etab"><option value="">— établissement —</option>{% for e in etabs %}<option value="{{ e.id }}" {{ 'selected' if m.etablissement_id == e.id|string }}>{{ e.nom }}</option>{% endfor %}</select></div>
+    <h3 class="card-title">Correspondance groupes → rôles</h3>
+    <p class="text-secondary">{{ 'DN du groupe (groupes imbriqués AD résolus)' if type == 'ldap' else 'Valeur du claim de rôle (App Roles conseillés sous Entra ID)' }}. Le rôle le plus élevé l'emporte ; sans correspondance, la connexion est refusée.</p>
+    {% set rm = (p.role_map if p else []) + [{}, {}, {}] %}
+    {% for m in rm %}
+    <div class="row g-2 mb-2">
+      <div class="col-md-6"><input type="text" class="form-control mono" name="rm_valeur" value="{{ m.valeur or '' }}" placeholder="{{ 'CN=Enseignants,OU=Groupes,DC=ville,DC=fr' if type == 'ldap' else 'quiethive-enseignant' }}" aria-label="Groupe ou valeur de claim"></div>
+      <div class="col-md-3"><select class="form-select" name="rm_role" aria-label="Rôle">{% for r in ['enseignant','directeur','admin'] %}<option value="{{ r }}" {{ 'selected' if m.role == r }}>{{ ROLE_LABEL[r] }}</option>{% endfor %}</select></div>
+      <div class="col-md-3"><select class="form-select" name="rm_etab" aria-label="Établissement"><option value="">— établissement —</option>{% for e in etabs %}<option value="{{ e.id }}" {{ 'selected' if m.etablissement_id == e.id|string }}>{{ e.nom }}</option>{% endfor %}</select></div>
+    </div>
+    {% endfor %}
+    {% endif %}
   </div>
-  {% endfor %}
-  {% endif %}
-  <p><button>Enregistrer</button></p>
+  <div class="card-footer text-end"><button class="btn btn-primary">Enregistrer</button></div>
 </form>
 {% endblock %}

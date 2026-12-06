@@ -1,10 +1,30 @@
 {% extends "base.html" %}
-{% block titre %}Authentification{% endblock %}
+{% import "_ui.html" as ui %}
+{% block titre %}Réglages{% endblock %}
+{% block actions %}
+<a class="btn" href="/admin/fournisseurs/nouveau?type=ldap"><i class="ti ti-address-book me-2" aria-hidden="true"></i>Ajouter LDAP / AD</a>
+<a class="btn" href="/admin/fournisseurs/nouveau?type=oidc"><i class="ti ti-id-badge-2 me-2" aria-hidden="true"></i>Ajouter OIDC</a>
+{% endblock %}
 {% block contenu %}
-<h1>Réglages</h1>{% include "admin/_reglages_nav.html" %}
-<div class="entete"><h2>Fournisseurs d'authentification</h2><div><a class="btn" href="/admin/fournisseurs/nouveau?type=ldap">Ajouter LDAP / AD</a> <a class="btn" href="/admin/fournisseurs/nouveau?type=oidc">Ajouter OIDC</a></div></div>
-<table class="t"><tr><th>Nom</th><th>Type</th><th>Code</th><th>Ordre</th><th>Actif</th><th>Secret</th></tr>
-{% for p in providers %}<tr><td><a href="/admin/fournisseurs/{{ p.id }}">{{ p.nom }}</a></td><td>{{ p.type|upper }}</td><td class="mono">{{ p.slug }}</td><td>{{ p.ordre }}</td><td>{{ 'oui' if p.actif else 'non' }}</td><td>{{ 'enregistré' if p.secret_ref else ('—' if p.type == 'local' else 'manquant') }}</td></tr>{% endfor %}
-</table>
-<p class="aide">L'identité d'un utilisateur est le couple (fournisseur, identifiant externe), jamais le courriel seul. Le formulaire de connexion essaie les comptes locaux puis les annuaires LDAP dans l'ordre ; les fournisseurs OIDC (ENT, Entra ID, Keycloak, Google…) apparaissent comme boutons.</p>
+{% include "admin/_reglages_nav.html" %}
+<div class="card">
+  <div class="card-header"><h3 class="card-title">Fournisseurs d'authentification</h3></div>
+  <div class="table-responsive">
+  <table class="table table-vcenter card-table">
+    <thead><tr><th>Nom</th><th>Type</th><th>Code</th><th class="num">Ordre</th><th>Actif</th><th>Secret</th></tr></thead>
+    <tbody>
+    {% for p in providers %}
+    <tr>
+      <td><a href="/admin/fournisseurs/{{ p.id }}" class="fw-medium">{{ p.nom }}</a></td>
+      <td><span class="badge bg-secondary-lt">{{ p.type|upper }}</span></td>
+      <td class="mono">{{ p.slug }}</td><td class="num">{{ p.ordre }}</td>
+      <td>{{ ui.oui_non(p.actif) }}</td>
+      <td>{% if p.secret_ref %}<span class="badge bg-green-lt">enregistré</span>{% elif p.type == 'local' %}<span class="text-secondary">—</span>{% else %}<span class="badge bg-red-lt">manquant</span>{% endif %}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <div class="card-footer text-secondary small">L'identité d'un utilisateur est le couple (fournisseur, identifiant externe), jamais le courriel seul. Le formulaire de connexion essaie les comptes locaux puis les annuaires LDAP dans l'ordre ; les fournisseurs OIDC (ENT, Entra ID, Keycloak, Google…) apparaissent comme boutons.</div>
+</div>
 {% endblock %}

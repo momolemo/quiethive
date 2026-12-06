@@ -1,51 +1,69 @@
 {% extends "base.html" %}
-{% block titre %}{{ u.login }}{% endblock %}
+{% import "_ui.html" as ui %}
+{% block titre %}{{ u.nom or u.login }}{% endblock %}
+{% block pretitre %}<div class="page-pretitle"><a href="/admin/utilisateurs">Utilisateurs</a></div>{% endblock %}
+{% block titre_page %}{{ u.nom or u.login }}{% if u.secours %} <span class="badge bg-blue-lt ms-2">admin de secours</span>{% endif %}{% endblock %}
+{% block actions %}
+{% if ctx.au_moins('admin') and not u.secours %}
+<form hx-post="/admin/utilisateurs/{{ u.id }}/supprimer" hx-confirm="Supprimer le compte {{ u.login }} ?"><button class="btn btn-outline-danger"><i class="ti ti-trash me-2" aria-hidden="true"></i>Supprimer le compte</button></form>{% endif %}
+{% endblock %}
 {% block contenu %}
-<p><a href="/admin/utilisateurs">← Utilisateurs</a></p>
-<h1>{{ u.nom or u.login }} {% if u.secours %}<span class="tag plan">admin de secours</span>{% endif %}</h1>
-<div class="grille2">
-<form method="post" action="/admin/utilisateurs/{{ u.id }}" class="panneau">
-  <input type="hidden" name="csrf" value="{{ csrf }}">
-  <p class="aide">Identifiant {{ u.login }} · via {{ u.provider.nom }} · créé le {{ u.created_at|dt('%d/%m/%Y') }}</p>
-  <div class="ligne"><div><label>Nom</label><input type="text" name="nom" value="{{ u.nom }}"></div><div><label>Courriel</label><input type="email" name="email" value="{{ u.email }}"></div></div>
-  <div class="ligne">
-    {% if ctx.au_moins('admin') %}
-    <div><label>Rôle</label><select name="role">{% for r in ['enseignant','directeur','admin','service'] %}<option value="{{ r }}" {{ 'selected' if u.role == r }}>{{ ROLE_LABEL[r] }}</option>{% endfor %}</select></div>
-    <div><label>Établissement</label><select name="etablissement_id"><option value="">—</option>{% for e in etabs %}<option value="{{ e.id }}" {{ 'selected' if u.etablissement_id == e.id }}>{{ e.nom }}</option>{% endfor %}</select></div>
-    {% endif %}
+<div class="row row-cards">
+<div class="col-lg-6">
+  <form method="post" action="/admin/utilisateurs/{{ u.id }}" class="card">
+    {{ ui.csrf_input(csrf) }}
+    <div class="card-header"><h3 class="card-title">Compte</h3>
+      <div class="card-actions text-secondary small">{{ u.login }} · via {{ u.provider.nom }} · créé le {{ u.created_at|dt('%d/%m/%Y') }}</div></div>
+    <div class="card-body">
+      <div class="row g-2 mb-3">
+        <div class="col-md-6"><label class="form-label">Nom</label><input type="text" class="form-control" name="nom" value="{{ u.nom }}"></div>
+        <div class="col-md-6"><label class="form-label">Courriel</label><input type="email" class="form-control" name="email" value="{{ u.email }}"></div>
+      </div>
+      {% if ctx.au_moins('admin') %}
+      <div class="row g-2 mb-3">
+        <div class="col-md-6"><label class="form-label">Rôle</label><select class="form-select" name="role">{% for r in ['enseignant','directeur','admin','service'] %}<option value="{{ r }}" {{ 'selected' if u.role == r }}>{{ ROLE_LABEL[r] }}</option>{% endfor %}</select></div>
+        <div class="col-md-6"><label class="form-label">Établissement</label><select class="form-select" name="etablissement_id"><option value="">—</option>{% for e in etabs %}<option value="{{ e.id }}" {{ 'selected' if u.etablissement_id == e.id }}>{{ e.nom }}</option>{% endfor %}</select></div>
+      </div>
+      {% endif %}
+      {% if u.provider.type != 'local' %}<div class="form-hint mb-3">Rôle fixé dans QuietHive : il ne suivra plus les groupes de l'annuaire.</div>{% endif %}
+      <label class="form-check form-switch"><input class="form-check-input" type="checkbox" name="actif" {{ 'checked' if u.actif }} {{ 'disabled' if u.secours }}><span class="form-check-label">Compte actif</span></label>
+      {% if u.secours %}<input type="hidden" name="actif" value="on">{% endif %}
+      {% if u.provider.type == 'local' %}
+      <label class="form-check"><input class="form-check-input" type="checkbox" name="reinit_mdp"><span class="form-check-label">Définir un nouveau mot de passe</span></label>
+      <div data-montrer="reinit_mdp=on"><input type="password" class="form-control" name="mot_de_passe" placeholder="vide = généré" autocomplete="new-password" aria-label="Nouveau mot de passe"></div>
+      {% endif %}
+    </div>
+    <div class="card-footer text-end"><button class="btn btn-primary">Enregistrer</button></div>
+  </form>
+</div>
+<div class="col-lg-6">
+  <div class="card mb-3">
+    <div class="card-body d-flex align-items-center justify-content-between">
+      <div><div class="fw-medium">Double authentification</div>{{ ui.oui_non(u.totp_actif, 'activée', 'non activée') }}</div>
+      {% if u.totp_actif %}<form hx-post="/admin/utilisateurs/{{ u.id }}/totp" hx-confirm="Réinitialiser la double authentification de {{ u.login }} ?"><button class="btn btn-sm">Réinitialiser (appareil perdu)</button></form>{% endif %}
+    </div>
   </div>
-  {% if u.provider.type != 'local' %}<p class="aide">Rôle fixé dans QuietHive : il ne suivra plus les groupes de l'annuaire.</p>{% endif %}
-  <label class="check"><input type="checkbox" name="actif" {{ 'checked' if u.actif }} {{ 'disabled' if u.secours }}> Compte actif</label>
-  {% if u.secours %}<input type="hidden" name="actif" value="on">{% endif %}
-  {% if u.provider.type == 'local' %}
-  <label class="check"><input type="checkbox" name="reinit_mdp"> Définir un nouveau mot de passe</label>
-  <div data-montrer="reinit_mdp=on"><input type="password" name="mot_de_passe" placeholder="vide = généré" autocomplete="new-password"></div>
-  {% endif %}
-  <p><button>Enregistrer</button></p>
-</form>
-<div>
-  <div class="panneau">
-    <h2>Double authentification</h2>
-    <p>{{ 'Activée' if u.totp_actif else 'Non activée' }}</p>
-    {% if u.totp_actif %}<form hx-post="/admin/utilisateurs/{{ u.id }}/totp" hx-confirm="Réinitialiser la double authentification de {{ u.login }} ?"><button class="sec">Réinitialiser (appareil perdu)</button></form>{% endif %}
-  </div>
-  <div class="panneau">
-    <h2>Droits sur les salles</h2>
+  <div class="card">
+    <div class="card-header"><h3 class="card-title">Droits sur les salles</h3></div>
+    <div class="list-group list-group-flush">
     {% for d in droits %}
-    <p>{% if d.salle_id %}{{ salles[d.salle_id].nom if d.salle_id in salles else '?' }}{% else %}groupe {{ (groupes_salles|selectattr('id','equalto',d.groupe_salles_id)|first).nom }}{% endif %}
-      — {{ 'allumer' if d.allumer }}{{ ' + ' if d.allumer and d.planifier }}{{ 'planifier' if d.planifier }}
-      <form style="display:inline" method="post" action="/admin/droits/{{ d.id }}/supprimer"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="retour" value="/admin/utilisateurs/{{ u.id }}"><button class="danger petit">Retirer</button></form></p>
-    {% else %}<p class="aide">Aucun droit direct{% if u.etablissement and u.etablissement.profil == 'secondaire' %} : en secondaire, l'enseignant a droit à toutes les salles de son établissement{% endif %}.</p>{% endfor %}
-    <form method="post" action="/admin/droits" class="ligne">
-      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="qui" value="u:{{ u.id }}"><input type="hidden" name="retour" value="/admin/utilisateurs/{{ u.id }}">
-      <div><label>Salle</label><select name="ou">{% for s in salles.values() %}<option value="s:{{ s.id }}">{{ s.nom }} — {{ s.etablissement.nom }}</option>{% endfor %}{% for g in groupes_salles %}<option value="g:{{ g.id }}">Groupe : {{ g.nom }}</option>{% endfor %}</select></div>
-      <label class="check serre"><input type="checkbox" name="allumer" checked> allumer</label>
-      <label class="check serre"><input type="checkbox" name="planifier" checked> planifier</label>
-      <div class="serre"><button>Attribuer</button></div>
+      <div class="list-group-item d-flex align-items-center">
+        <div class="flex-fill">{% if d.salle_id %}{{ salles[d.salle_id].nom if d.salle_id in salles else '?' }}{% else %}<i class="ti ti-folders me-1" aria-hidden="true"></i>groupe {{ (groupes_salles|selectattr('id','equalto',d.groupe_salles_id)|first).nom }}{% endif %}
+          {% if d.allumer %}<span class="badge bg-green-lt ms-1">allumer</span>{% endif %}{% if d.planifier %}<span class="badge bg-blue-lt ms-1">planifier</span>{% endif %}</div>
+        <form method="post" action="/admin/droits/{{ d.id }}/supprimer">{{ ui.csrf_input(csrf) }}<input type="hidden" name="retour" value="/admin/utilisateurs/{{ u.id }}"><button class="btn btn-sm btn-ghost-danger">Retirer</button></form>
+      </div>
+    {% else %}<div class="list-group-item text-secondary">Aucun droit direct{% if u.etablissement and u.etablissement.profil == 'secondaire' %} : en secondaire, l'enseignant a droit à toutes les salles de son établissement{% endif %}.</div>{% endfor %}
+    </div>
+    <form method="post" action="/admin/droits" class="card-footer">
+      {{ ui.csrf_input(csrf) }}<input type="hidden" name="qui" value="u:{{ u.id }}"><input type="hidden" name="retour" value="/admin/utilisateurs/{{ u.id }}">
+      <div class="row g-2 align-items-center">
+        <div class="col-md-6"><select class="form-select" name="ou" aria-label="Salle">{% for s in salles.values() %}<option value="s:{{ s.id }}">{{ s.nom }} — {{ s.etablissement.nom }}</option>{% endfor %}{% for g in groupes_salles %}<option value="g:{{ g.id }}">Groupe : {{ g.nom }}</option>{% endfor %}</select></div>
+        <div class="col-auto"><label class="form-check form-check-inline mb-0"><input class="form-check-input" type="checkbox" name="allumer" checked><span class="form-check-label">allumer</span></label>
+          <label class="form-check form-check-inline mb-0"><input class="form-check-input" type="checkbox" name="planifier" checked><span class="form-check-label">planifier</span></label></div>
+        <div class="col-auto ms-auto"><button class="btn btn-primary">Attribuer</button></div>
+      </div>
     </form>
   </div>
-  {% if ctx.au_moins('admin') and not u.secours %}
-  <form hx-post="/admin/utilisateurs/{{ u.id }}/supprimer" hx-confirm="Supprimer le compte {{ u.login }} ?"><button class="danger">Supprimer le compte</button></form>{% endif %}
 </div>
 </div>
 {% endblock %}

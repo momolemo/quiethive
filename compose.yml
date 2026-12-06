@@ -17,8 +17,8 @@ x-env: &env
   BAO_ROLE_ID_FILE: /run/bao/role_id
   BAO_SECRET_ID_FILE: /run/bao/secret_id
   QH_SECRET_KEY: ${QH_SECRET_KEY:?lancer deploy/gen-env.sh}
-  QH_PUBLIC_URL: https://${QH_SITE:-localhost}
-  QH_BASE_DOMAIN: ${QH_BASE_DOMAIN:-}
+  # <collectivité>.QH_DOMAIN pour chaque collectivité, admin.QH_DOMAIN pour la plateforme
+  QH_PUBLIC_URL: https://${QH_DOMAIN:-quiethive.localhost}
   QH_TZ: ${QH_TZ:-Europe/Paris}
   QH_LOG_LEVEL: ${QH_LOG_LEVEL:-INFO}
   SMTP_HOST: ${SMTP_HOST:-}
@@ -110,6 +110,7 @@ services:
     ports: ["80:80", "443:443"]
     environment:
       QH_SITE: ${QH_SITE:-localhost}
+      QH_DOMAIN: ${QH_DOMAIN:-quiethive.localhost}
       QH_TLS: ${QH_TLS:-internal}
     volumes:
       - ./deploy/caddy/Caddyfile:/etc/caddy/Caddyfile:ro

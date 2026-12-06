@@ -1,49 +1,95 @@
 {% extends "base.html" %}
+{% import "_ui.html" as ui %}
 {% block titre %}Mon compte{% endblock %}
 {% block contenu %}
-<h1>Mon compte</h1>
-<div class="grille2">
-<div class="panneau">
-  <h2>Identité</h2>
-  <p><strong>{{ user.nom or user.login }}</strong> — {{ ROLE_LABEL[user.role] }}{% if user.etablissement %}, {{ user.etablissement.nom }}{% endif %}</p>
-  <p class="aide">Connexion via {{ user.provider.nom }} · identifiant {{ user.login }}</p>
+<div class="row row-cards">
+<div class="col-lg-6">
+  <div class="card mb-3">
+    <div class="card-body">
+      <div class="d-flex align-items-center gap-3">
+        <span class="avatar avatar-lg bg-primary-lt">{{ (user.nom or user.login)[:2]|upper }}</span>
+        <div>
+          <div class="h3 mb-0">{{ user.nom or user.login }}</div>
+          <div class="text-secondary">{{ ROLE_LABEL[user.role] }}{% if user.etablissement %} · {{ user.etablissement.nom }}{% endif %}</div>
+          <div class="text-secondary small">Connexion via {{ user.provider.nom }} · identifiant <span class="mono">{{ user.login }}</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
   {% if user.provider.type == 'local' %}
-  <h2>Mot de passe</h2>
-  <form method="post" action="/compte/mot-de-passe">
-    <input type="hidden" name="csrf" value="{{ csrf }}">
-    <label>Mot de passe actuel</label><input type="password" name="actuel" autocomplete="current-password" required>
-    <label>Nouveau mot de passe</label><input type="password" name="nouveau" autocomplete="new-password" required minlength="12">
-    <label>Confirmation</label><input type="password" name="confirmation" autocomplete="new-password" required>
-    <p class="aide">12 caractères minimum, avec au moins 3 types parmi minuscules, majuscules, chiffres, symboles.</p>
-    <button>Changer le mot de passe</button>
+  <form class="card" method="post" action="/compte/mot-de-passe">
+    {{ ui.csrf_input(csrf) }}
+    <div class="card-header"><h3 class="card-title">Mot de passe</h3></div>
+    <div class="card-body">
+      <div class="mb-3"><label class="form-label">Mot de passe actuel</label><input type="password" class="form-control" name="actuel" autocomplete="current-password" required></div>
+      <div class="mb-3"><label class="form-label">Nouveau mot de passe</label><input type="password" class="form-control" name="nouveau" autocomplete="new-password" required minlength="12">
+        <small class="form-hint">12 caractères minimum, avec au moins 3 types parmi minuscules, majuscules, chiffres, symboles.</small></div>
+      <div><label class="form-label">Confirmation</label><input type="password" class="form-control" name="confirmation" autocomplete="new-password" required></div>
+    </div>
+    <div class="card-footer text-end"><button class="btn btn-primary">Changer le mot de passe</button></div>
   </form>
   {% endif %}
 </div>
-<div class="panneau">
-  <h2>Double authentification</h2>
-  {% if user.provider.type == 'oidc' %}<p class="aide">Gérée par votre fournisseur d'identité.</p>
-  {% elif user.totp_actif %}
-    <p class="ok-txt">Activée.</p>
-    <form method="post" action="/compte/totp/desactiver"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="danger">Désactiver</button></form>
-  {% else %}
-    <p>Non activée. <a class="btn" href="/connexion/totp/activer">Activer</a></p>
-  {% endif %}
-  <h2>Mes jetons d'API</h2>
-  <p class="aide">Un jeton n'a jamais plus de droits que vous. Documentation : <a href="/api/docs">/api/docs</a>.</p>
-  {% if nouveau %}<div class="flash">Copiez ce jeton maintenant, il ne sera plus affiché :<br><span class="mono" id="jeton">{{ nouveau }}</span> <button class="sec petit" data-copier="jeton">Copier</button></div>{% endif %}
-  {% for j in jetons %}
-    <p>{{ j.nom }} <span class="mono">qh_{{ j.prefixe }}_…</span> {% for p in j.portees %}<span class="tag">{{ p }}</span> {% endfor %}
-    {% if j.revoque_at %}<span class="tag err">révoqué</span>{% else %}
-    <form style="display:inline" method="post" action="/compte/jetons/{{ j.id }}/revoquer"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="danger petit">Révoquer</button></form>{% endif %}</p>
-  {% endfor %}
-  <form method="post" action="/compte/jetons">
-    <input type="hidden" name="csrf" value="{{ csrf }}">
-    <div class="ligne"><div><label>Nom</label><input type="text" name="nom" required></div><div><label>Expire le</label><input type="date" name="expire_le"></div></div>
-    <label class="check"><input type="checkbox" name="portees" value="lecture" checked> lecture</label>
-    <label class="check"><input type="checkbox" name="portees" value="pilotage"> pilotage</label>
-    {% if user.role == 'admin' %}<label class="check"><input type="checkbox" name="portees" value="admin"> admin</label>{% endif %}
-    <button>Créer un jeton</button>
-  </form>
+<div class="col-lg-6">
+  <div class="card mb-3">
+    <div class="card-header"><h3 class="card-title">Double authentification</h3></div>
+    <div class="card-body">
+    {% if user.provider.type == 'oidc' %}<p class="text-secondary mb-0">Gérée par votre fournisseur d'identité.</p>
+    {% elif user.totp_actif %}
+      <div class="d-flex align-items-center justify-content-between">
+        <span class="badge bg-green-lt"><i class="ti ti-shield-check me-1" aria-hidden="true"></i>Activée</span>
+        <form method="post" action="/compte/totp/desactiver">{{ ui.csrf_input(csrf) }}<button class="btn btn-outline-danger btn-sm">Désactiver</button></form>
+      </div>
+    {% else %}
+      <div class="d-flex align-items-center justify-content-between">
+        <span class="badge bg-secondary-lt">Non activée</span>
+        <a class="btn btn-primary btn-sm" href="/connexion/totp/activer">Activer</a>
+      </div>
+    {% endif %}
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-header"><h3 class="card-title">Mes jetons d'API</h3></div>
+    <div class="card-body">
+      <p class="text-secondary">Un jeton n'a jamais plus de droits que vous. Documentation : <a href="/api/docs">/api/docs</a>.</p>
+      {% if nouveau %}
+      <div class="alert alert-warning" role="alert">
+        <div>Copiez ce jeton maintenant, il ne sera plus affiché :
+          <div class="mt-2 d-flex gap-2 align-items-center"><code class="text-break" id="jeton">{{ nouveau }}</code><button class="btn btn-sm" data-copier="jeton">Copier</button></div></div>
+      </div>
+      {% endif %}
+    </div>
+    {% if jetons %}
+    <div class="table-responsive">
+      <table class="table table-vcenter card-table">
+        <thead><tr><th>Nom</th><th>Préfixe</th><th>Portées</th><th></th></tr></thead>
+        <tbody>
+        {% for j in jetons %}
+        <tr>
+          <td>{{ j.nom }}</td><td class="mono">qh_{{ j.prefixe }}_…</td>
+          <td>{% for p in j.portees %}<span class="badge bg-blue-lt me-1">{{ p }}</span>{% endfor %}</td>
+          <td class="text-end">{% if j.revoque_at %}<span class="badge bg-red-lt">révoqué</span>{% else %}
+            <form method="post" action="/compte/jetons/{{ j.id }}/revoquer">{{ ui.csrf_input(csrf) }}<button class="btn btn-outline-danger btn-sm">Révoquer</button></form>{% endif %}</td>
+        </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endif %}
+    <form class="card-body border-top" method="post" action="/compte/jetons">
+      {{ ui.csrf_input(csrf) }}
+      <div class="row g-2 mb-2">
+        <div class="col-md-7"><label class="form-label">Nom</label><input type="text" class="form-control" name="nom" required></div>
+        <div class="col-md-5"><label class="form-label">Expire le</label><input type="date" class="form-control" name="expire_le"></div>
+      </div>
+      <div class="mb-3">
+        <label class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="portees" value="lecture" checked><span class="form-check-label">lecture</span></label>
+        <label class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="portees" value="pilotage"><span class="form-check-label">pilotage</span></label>
+        {% if user.role == 'admin' %}<label class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="portees" value="admin"><span class="form-check-label">admin</span></label>{% endif %}
+      </div>
+      <button class="btn btn-primary"><i class="ti ti-key me-2" aria-hidden="true"></i>Créer un jeton</button>
+    </form>
+  </div>
 </div>
 </div>
 {% endblock %}

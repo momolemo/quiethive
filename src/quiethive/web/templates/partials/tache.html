@@ -1,44 +1,48 @@
 {# Tâche exécutée par le worker : rafraîchie tant qu'elle n'est pas terminée #}
+{% import "_ui.html" as ui %}
 <div id="tache-{{ cible }}" {% if t.statut in ('attente','encours') %}hx-get="/admin/taches/{{ t.id }}?cible={{ cible }}&equipement_id={{ equipement_id or '' }}" hx-trigger="load delay:1s" hx-swap="outerHTML"{% endif %}>
 {% if t.statut in ('attente','encours') %}
-  <p><span class="spin"></span> {% if t.type == 'detecter' %}Détection en cours (jusqu'à 3 minutes : SSHDetect essaie plusieurs commandes)…{% else %}Opération en cours sur l'équipement…{% endif %}</p>
+  <div class="d-flex align-items-center gap-2 text-secondary"><span class="spinner-border spinner-border-sm" role="status"></span>{% if t.type == 'detecter' %}Détection en cours (jusqu'à 3 minutes : SSHDetect essaie plusieurs commandes)…{% else %}Opération en cours sur l'équipement…{% endif %}</div>
 {% elif t.statut == 'erreur' %}
-  <div class="flash err">Échec : {{ t.erreur }}</div>
+  {{ ui.alerte('err', 'Échec : ' ~ t.erreur) }}
 {% else %}
   {% set r = t.resultat or {} %}
   {% if t.type == 'detecter' %}
     {% if r.netmiko_type %}
-    <form method="post" action="/admin/equipements/{{ equipement_id }}/type">
-      <input type="hidden" name="csrf" value="{{ csrf }}">
+    <form method="post" action="/admin/equipements/{{ equipement_id }}/type" class="card card-body mb-3">
+      {{ ui.csrf_input(csrf) }}
       <p>Type proposé : <strong class="mono">{{ r.netmiko_type }}</strong>. Confirmez ou corrigez :</p>
-      <div class="ligne"><input type="text" name="netmiko_type" value="{{ r.netmiko_type }}"><button class="serre">Confirmer</button></div>
+      <div class="input-group"><input type="text" class="form-control mono" name="netmiko_type" value="{{ r.netmiko_type }}" aria-label="Type Netmiko"><button class="btn btn-primary">Confirmer</button></div>
     </form>
-    {% else %}<div class="flash err">Aucun type reconnu : choisissez-le dans la liste.</div>{% endif %}
+    {% else %}{{ ui.alerte('err', 'Aucun type reconnu : choisissez-le dans la liste.') }}{% endif %}
   {% elif t.type == 'tester_profil' %}
-    <p>Commande : <span class="mono">{{ r.commande }}</span></p>
-    {% for e in r.etapes or [] %}<p class="aide">Configuration :</p><pre class="sortie">{{ e.sortie }}</pre>{% endfor %}
-    <div class="grille2">
-      <div><p class="aide">Sortie brute</p><pre class="sortie">{{ r.sortie }}</pre></div>
-      <div><p class="aide">État extrait</p>
-        {% if r.erreur_expression %}<div class="flash err">{{ r.erreur_expression }}</div>
-        {% else %}<p class="kpi"><span class="v {{ 'ok-txt' if r.etat }}">{{ 'Allumé' if r.etat else 'Éteint' }}</span></p>{% endif %}
+    <p>Commande : <code>{{ r.commande }}</code></p>
+    {% for e in r.etapes or [] %}<div class="text-secondary small mb-1">Configuration :</div><pre class="sortie mb-2">{{ e.sortie }}</pre>{% endfor %}
+    <div class="row g-3">
+      <div class="col-md-8"><div class="text-secondary small mb-1">Sortie brute</div><pre class="sortie">{{ r.sortie }}</pre></div>
+      <div class="col-md-4"><div class="text-secondary small mb-1">État extrait</div>
+        {% if r.erreur_expression %}{{ ui.alerte('err', r.erreur_expression) }}
+        {% else %}<div class="h2 {{ 'text-green' if r.etat else 'text-secondary' }}"><i class="ti ti-{{ 'plug-connected' if r.etat else 'plug-connected-x' }} me-1" aria-hidden="true"></i>{{ 'Allumé' if r.etat else 'Éteint' }}</div>{% endif %}
         {% if r.puissance_w is not none %}<p>Puissance : {{ r.puissance_w }} W</p>{% endif %}
       </div>
     </div>
   {% elif r.ports is defined %}
-    <p class="ok-txt">Connexion réussie : {{ r.ports|length }} ports PoE lus.</p>
+    <p class="text-green mb-2"><i class="ti ti-circle-check me-1" aria-hidden="true"></i>Connexion réussie : {{ r.ports|length }} ports PoE lus.</p>
     <div class="ports">
     {% for p in r.ports %}
       <button type="button" class="port {{ 'on' if p.poe else 'off' }}" data-port="{{ p.port }}" data-cible="port">
-        <span class="n">{{ p.port }}</span> {{ 'PoE actif' if p.poe else 'PoE coupé' }}{% if p.statut %}<br>{{ {'delivering':'alimente','searching':'aucun appareil','disabled':'désactivé','fault':'défaut'}.get(p.statut, p.statut) }}{% endif %}{% if p.puissance_w is not none %}<br>{{ p.puissance_w }} W{% endif %}
+        <span class="n">{{ p.port }}</span>{{ 'PoE actif' if p.poe else 'PoE coupé' }}{% if p.statut %}<br><span class="text-secondary">{{ {'delivering':'alimente','searching':'aucun appareil','disabled':'désactivé','fault':'défaut'}.get(p.statut, p.statut) }}</span>{% endif %}{% if p.puissance_w is not none %}<br>{{ p.puissance_w }} W{% endif %}
       </button>
     {% endfor %}
     </div>
   {% elif r.aps is defined %}
-    <p class="ok-txt">Contrôleur joignable : {{ r.aps|length }} bornes.</p>
-    <table class="t"><tr><th>Référence</th><th>Nom</th><th>En ligne</th><th>Radio</th><th>Clients</th></tr>
-    {% for a in r.aps %}<tr><td class="mono"><a href="#" data-port="{{ a.ref }}" data-cible="ap_ref">{{ a.ref }}</a></td><td>{{ a.nom }}</td><td>{{ 'oui' if a.en_ligne else 'non' }}</td><td>{{ 'on' if a.radio else 'off' }}</td><td>{{ a.clients }}</td></tr>{% endfor %}
+    <p class="text-green mb-2"><i class="ti ti-circle-check me-1" aria-hidden="true"></i>Contrôleur joignable : {{ r.aps|length }} bornes.</p>
+    <div class="table-responsive">
+    <table class="table table-sm table-vcenter">
+      <thead><tr><th>Référence</th><th>Nom</th><th>En ligne</th><th>Radio</th><th class="num">Clients</th></tr></thead>
+      <tbody>{% for a in r.aps %}<tr><td class="mono"><a href="#" data-port="{{ a.ref }}" data-cible="ap_ref">{{ a.ref }}</a></td><td>{{ a.nom }}</td><td>{{ ui.oui_non(a.en_ligne) }}</td><td>{{ ui.oui_non(a.radio, 'on', 'off') }}</td><td class="num">{{ a.clients }}</td></tr>{% endfor %}</tbody>
     </table>
-  {% else %}<p class="ok-txt">Terminé.</p>{% endif %}
+    </div>
+  {% else %}<p class="text-green mb-0"><i class="ti ti-circle-check me-1" aria-hidden="true"></i>Terminé.</p>{% endif %}
 {% endif %}
 </div>

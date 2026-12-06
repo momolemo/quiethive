@@ -1,18 +1,22 @@
 {% extends "base.html" %}
-{% block titre %}Déclarer un équipement{% endblock %}
+{% import "_ui.html" as ui %}
+{% block titre %}{% if methode == 'api' %}Déclarer un contrôleur{% else %}Déclarer un switch {{ methode|upper }}{% endif %}{% endblock %}
+{% block pretitre %}<div class="page-pretitle"><a href="/admin/equipements">Switchs et contrôleurs</a></div>{% endblock %}
 {% block contenu %}
-<p><a href="/admin/equipements">← Équipements</a></p>
-<h1>{% if methode == 'api' %}Déclarer un contrôleur{% else %}Déclarer un switch {{ methode|upper }}{% endif %}</h1>
-<div class="onglets">
-  <a class="btn {{ '' if methode == 'snmp' else 'sec' }}" href="?methode=snmp">SNMP</a>
-  <a class="btn {{ '' if methode == 'ssh' else 'sec' }}" href="?methode=ssh">SSH</a>
-  <a class="btn {{ '' if methode == 'api' else 'sec' }}" href="?methode=api">API</a>
-</div>
-<form method="post" action="/admin/equipements" class="panneau">
-  <input type="hidden" name="csrf" value="{{ csrf }}">
-  {% include "admin/_equipement_champs.html" %}
-  <h2>Secrets</h2>
-  {% set m = methode %}{% include "admin/_secret_champs.html" %}
-  <p><button>Enregistrer</button></p>
+<form method="post" action="/admin/equipements" class="card">
+  {{ ui.csrf_input(csrf) }}
+  <div class="card-header">
+    <ul class="nav nav-tabs card-header-tabs">
+      <li class="nav-item"><a class="nav-link {{ 'active' if methode == 'snmp' }}" href="?methode=snmp">SNMP</a></li>
+      <li class="nav-item"><a class="nav-link {{ 'active' if methode == 'ssh' }}" href="?methode=ssh">SSH</a></li>
+      <li class="nav-item"><a class="nav-link {{ 'active' if methode == 'api' }}" href="?methode=api">Contrôleur (API)</a></li>
+    </ul>
+  </div>
+  <div class="card-body">
+    {% include "admin/_equipement_champs.html" %}
+    <h3 class="card-title mt-4">Secrets</h3>
+    {% set m = methode %}{% include "admin/_secret_champs.html" %}
+  </div>
+  <div class="card-footer text-end"><button class="btn btn-primary">Enregistrer</button></div>
 </form>
 {% endblock %}

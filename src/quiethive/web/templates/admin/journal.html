@@ -1,18 +1,40 @@
 {% extends "base.html" %}
+{% import "_ui.html" as ui %}
 {% block titre %}Journal{% endblock %}
+{% block pretitre %}<div class="page-pretitle">Suivi</div>{% endblock %}
+{% block actions %}<a class="btn" href="/admin/journal?categorie={{ categorie }}&du={{ du }}&au={{ au }}&format=csv"><i class="ti ti-file-spreadsheet me-2" aria-hidden="true"></i>Exporter en CSV</a>{% endblock %}
 {% block contenu %}
-<div class="entete"><h1>Journal</h1><a class="btn sec" href="/admin/journal?categorie={{ categorie }}&du={{ du }}&au={{ au }}&format=csv">Exporter en CSV</a></div>
-<form class="filtres" method="get">
-  <div><label>Catégorie</label><select name="categorie"><option value="">Toutes</option>{% for c, l in [('etat','Changements d\'état'),('pilotage','Pilotage'),('config','Configuration'),('auth','Connexions'),('plateforme','Accès plateforme'),('alerte','Alertes'),('import','Imports'),('api','API')] %}<option value="{{ c }}" {{ 'selected' if categorie == c }}>{{ l }}</option>{% endfor %}</select></div>
-  <div><label>Du</label><input type="date" name="du" value="{{ du }}"></div>
-  <div><label>Au</label><input type="date" name="au" value="{{ au }}"></div>
-  <button class="sec">Filtrer</button>
-</form>
-<p class="aide">Le journal prouve la conformité : chaque clic, créneau, correction de la boucle, changement de configuration et accès d'un admin plateforme y figure.</p>
-<table class="t"><tr><th>Horodatage</th><th>Catégorie</th><th>Action</th><th>Origine</th><th>Acteur</th><th>Détails</th></tr>
-{% for j in entries %}
-<tr><td style="white-space:nowrap">{{ j.ts|dt('%d/%m/%Y %H:%M:%S') }}</td><td><span class="tag {{ 'plan' if j.categorie == 'plateforme' }}">{{ j.categorie }}</span></td><td>{{ j.action|replace('_',' ') }}</td><td>{{ j.origine }}</td><td>{{ j.acteur }}</td>
-<td class="aide">{% for k, v in j.details.items() if k not in ('canal',) %}{{ k }} : {{ v }}{{ ' · ' if not loop.last }}{% endfor %}</td></tr>
-{% else %}<tr><td colspan="6" class="aide">Aucune entrée.</td></tr>{% endfor %}
-</table>
+<div class="card">
+  <div class="card-body border-bottom">
+    <form method="get" class="row g-2 align-items-end">
+      <div class="col-md-4"><label class="form-label">Catégorie</label><select class="form-select" name="categorie"><option value="">Toutes</option>{% for c, l in [('etat','Changements d\'état'),('pilotage','Pilotage'),('config','Configuration'),('auth','Connexions'),('plateforme','Accès plateforme'),('alerte','Alertes'),('import','Imports'),('api','API')] %}<option value="{{ c }}" {{ 'selected' if categorie == c }}>{{ l }}</option>{% endfor %}</select></div>
+      <div class="col-md-3"><label class="form-label">Du</label><input type="date" class="form-control" name="du" value="{{ du }}"></div>
+      <div class="col-md-3"><label class="form-label">Au</label><input type="date" class="form-control" name="au" value="{{ au }}"></div>
+      <div class="col-md-2"><button class="btn w-100"><i class="ti ti-filter me-1" aria-hidden="true"></i>Filtrer</button></div>
+    </form>
+    <div class="form-hint mt-2">Le journal prouve la conformité : chaque clic, créneau, correction de la boucle, changement de configuration et accès d'un admin plateforme y figure.</div>
+  </div>
+  {% if not entries %}
+    {{ ui.vide("Aucune entrée", "Aucun événement pour ces critères.", "list-search") }}
+  {% else %}
+  <div class="table-responsive">
+  <table class="table table-vcenter card-table table-sm">
+    <thead><tr><th>Horodatage</th><th>Catégorie</th><th>Action</th><th>Origine</th><th>Acteur</th><th>Détails</th></tr></thead>
+    <tbody>
+    {% for j in entries %}
+    {% set cc = {'etat': 'green', 'pilotage': 'blue', 'config': 'orange', 'auth': 'cyan', 'plateforme': 'purple', 'alerte': 'red', 'import': 'yellow', 'api': 'teal'}.get(j.categorie, 'secondary') %}
+    <tr>
+      <td class="text-nowrap text-secondary">{{ j.ts|dt('%d/%m/%Y %H:%M:%S') }}</td>
+      <td><span class="badge bg-{{ cc }}-lt">{{ j.categorie }}</span></td>
+      <td>{{ j.action|replace('_',' ') }}</td>
+      <td>{% if j.origine == 'boucle' %}<span class="badge bg-orange-lt"><i class="ti ti-refresh me-1" aria-hidden="true"></i>boucle</span>{% else %}<span class="text-secondary">{{ j.origine }}</span>{% endif %}</td>
+      <td>{{ j.acteur }}</td>
+      <td class="text-secondary small">{% for k, v in j.details.items() if k not in ('canal',) %}{{ k }} : {{ v }}{{ ' · ' if not loop.last }}{% endfor %}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% endif %}
+</div>
 {% endblock %}

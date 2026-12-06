@@ -1,19 +1,36 @@
-# Point d'entrée HTTPS. Certificat : autorité interne de Caddy par défaut (adresse IP),
-# Let's Encrypt automatiquement si QH_SITE est un nom de domaine public.
+# Point d'entrée HTTPS.
+# - <collectivité>.{$QH_DOMAIN}, admin.{$QH_DOMAIN} et {$QH_DOMAIN} : certificat obtenu à la demande, seulement
+#   pour les hôtes que l'application sert (Caddy le demande à /_tls/ask) ; Let's Encrypt si QH_TLS est un courriel
+#   et que le DNS public pointe *.{$QH_DOMAIN} vers ce serveur, sinon autorité interne de Caddy.
+# - {$QH_SITE} (adresse IP ou nom du serveur) : page neutre, sans liste des collectivités.
 {
 	admin off
 	# Accès par adresse IP : les navigateurs n'envoient pas de SNI, Caddy présente ce certificat par défaut.
 	default_sni {$QH_SITE:localhost}
+	on_demand_tls {
+		ask http://web:8000/_tls/ask
+	}
 	servers {
 		trusted_proxies static private_ranges
 	}
 }
 
-{$QH_SITE:localhost} {
-	tls {$QH_TLS:internal}
+(quiethive) {
 	encode zstd gzip
 	header Strict-Transport-Security "max-age=31536000"
-	@metrics path /metrics*
-	respond @metrics 404
+	@interne path /metrics* /_tls/*
+	respond @interne 404
 	reverse_proxy web:8000
+}
+
+{$QH_DOMAIN:quiethive.localhost}, *.{$QH_DOMAIN:quiethive.localhost} {
+	tls {$QH_TLS:internal} {
+		on_demand
+	}
+	import quiethive
+}
+
+{$QH_SITE:localhost} {
+	tls {$QH_TLS:internal}
+	import quiethive
 }

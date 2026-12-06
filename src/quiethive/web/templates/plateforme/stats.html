@@ -1,15 +1,29 @@
 {% extends "base.html" %}
+{% import "_ui.html" as ui %}
 {% block titre %}Vue agrégée{% endblock %}
+{% block pretitre %}<div class="page-pretitle">Plateforme</div>{% endblock %}
+{% block actions %}
+<form method="get" class="d-flex gap-2">
+  <input type="date" class="form-control w-auto" name="du" value="{{ du }}" aria-label="Du">
+  <input type="date" class="form-control w-auto" name="au" value="{{ au }}" aria-label="Au">
+  <button class="btn">Afficher</button>
+</form>
+{% endblock %}
 {% block contenu %}
-<h1>Vue agrégée</h1>
-<form class="filtres" method="get"><div><label>Du</label><input type="date" name="du" value="{{ du }}"></div><div><label>Au</label><input type="date" name="au" value="{{ au }}"></div><button class="sec">Afficher</button></form>
-<div class="kpis">
-  <div class="kpi"><div class="v">{{ total.heures|round(1) }} h</div><div class="l">d'émission ({{ total.bornes }} bornes)</div></div>
-  <div class="kpi {{ 'alerte' if total.hors }}"><div class="v">{{ total.hors|round(1) }} h</div><div class="l">hors plages autorisées</div></div>
-  <div class="kpi"><div class="v">{{ total.kwh|round(1) }} kWh</div><div class="l">énergie estimée non consommée</div></div>
+<div class="row row-cards mb-3">
+  {{ ui.kpi(total.heures|round(1) ~ ' h', "d'émission (" ~ total.bornes ~ " bornes)", 'wifi', cls='col-md-4') }}
+  {{ ui.kpi(total.hors|round(1) ~ ' h', 'hors plages autorisées', 'clock-exclamation', 'green', alerte=total.hors, cls='col-md-4') }}
+  {{ ui.kpi(total.kwh|round(1) ~ ' kWh', 'énergie estimée non consommée', 'leaf', 'lime', cls='col-md-4') }}
 </div>
-<table class="t"><tr><th>Collectivité</th><th class="num">Bornes</th><th class="num">Heures</th><th class="num">Hors plage</th><th class="num">Clic / créneau</th><th class="num">Disponibilité</th><th class="num">Écarts corrigés</th><th class="num">kWh évités</th></tr>
-{% for t, d in lignes %}<tr><td>{{ t.nom }}</td><td class="num">{{ d.bornes }}</td><td class="num">{{ d.heures_emission }}</td><td class="num">{{ d.heures_hors_plage }}</td><td class="num">{{ d.allumages.clic }} / {{ d.allumages.creneau }}</td><td class="num">{{ d.disponibilite_pct if d.disponibilite_pct is not none else '—' }} %</td><td class="num">{{ d.ecarts_corriges }}</td><td class="num">{{ d.energie_evitee_kwh }}</td></tr>{% endfor %}
-</table>
-<p class="aide">Indicateurs agrégés seulement ; pour le détail, entrez dans une collectivité (accès journalisé).</p>
+<div class="card">
+  <div class="table-responsive">
+  <table class="table table-vcenter card-table">
+    <thead><tr><th>Collectivité</th><th class="num">Bornes</th><th class="num">Heures</th><th class="num">Hors plage</th><th class="num">Clic / créneau</th><th class="num">Disponibilité</th><th class="num">Écarts corrigés</th><th class="num">kWh évités</th></tr></thead>
+    <tbody>
+    {% for t, d in lignes %}<tr><td class="fw-medium">{{ t.nom }}</td><td class="num">{{ d.bornes }}</td><td class="num">{{ d.heures_emission }}</td><td class="num">{% if d.heures_hors_plage %}<span class="text-danger">{{ d.heures_hors_plage }}</span>{% else %}0{% endif %}</td><td class="num">{{ d.allumages.clic }} / {{ d.allumages.creneau }}</td><td class="num">{{ d.disponibilite_pct if d.disponibilite_pct is not none else '—' }} %</td><td class="num">{{ d.ecarts_corriges }}</td><td class="num">{{ d.energie_evitee_kwh }}</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <div class="card-footer text-secondary small">Indicateurs agrégés seulement ; pour le détail, entrez dans une collectivité (accès journalisé).</div>
+</div>
 {% endblock %}

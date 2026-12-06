@@ -1,24 +1,53 @@
 {% extends "base.html" %}
+{% import "_ui.html" as ui %}
 {% block titre %}Tableau de bord{% endblock %}
+{% block pretitre %}<div class="page-pretitle d-lg-none">{{ tenant.nom }}</div>{% endblock %}
 {% block contenu %}
-<h1>Tableau de bord</h1>
-<div class="kpis">
-  <div class="kpi"><div class="v">{{ n.emettent }} / {{ n.bornes }}</div><div class="l">bornes qui émettent</div></div>
-  <div class="kpi {{ 'alerte' if n.injoignables }}"><div class="v">{{ n.injoignables }}</div><div class="l">équipements injoignables (sur {{ n.equipements }})</div></div>
-  <div class="kpi"><div class="v">{{ ind.as_dict().heures_emission }} h</div><div class="l">d'émission sur 7 jours</div></div>
-  <div class="kpi {{ 'alerte' if ind.hors_plage_s }}"><div class="v">{{ ind.as_dict().heures_hors_plage }} h</div><div class="l">hors plages autorisées (cible : 0)</div></div>
-  <div class="kpi"><div class="v">{{ n.salles }}</div><div class="l">salles, {{ n.etablissements }} établissement(s)</div></div>
-  <div class="kpi"><div class="v">{{ ind.energie_evitee_kwh }} kWh</div><div class="l">énergie estimée non consommée (7 j)</div></div>
+{% set i = ind.as_dict() %}
+<div class="row row-cards mb-3">
+  {{ ui.kpi(n.emettent ~ ' / ' ~ n.bornes, 'bornes qui émettent', 'wifi', 'green') }}
+  {{ ui.kpi(n.injoignables, 'équipements injoignables (sur ' ~ n.equipements ~ ')', 'plug-connected-x', 'secondary', alerte=n.injoignables) }}
+  {{ ui.kpi(i.heures_emission ~ ' h', "d'émission sur 7 jours", 'clock', 'primary') }}
+  {{ ui.kpi(i.heures_hors_plage ~ ' h', 'hors plages autorisées (cible : 0)', 'clock-exclamation', 'green', alerte=ind.hors_plage_s) }}
+  {{ ui.kpi(n.salles, 'salles, ' ~ n.etablissements ~ ' établissement(s)', 'school', 'azure') }}
+  {{ ui.kpi(ind.energie_evitee_kwh ~ ' kWh', 'énergie estimée non consommée (7 j)', 'leaf', 'lime') }}
 </div>
-<div class="grille2">
-<div>
-  <div class="entete"><h2>Alertes ouvertes</h2><a href="/admin/alertes">Toutes</a></div>
-  {% if not alertes %}<div class="vide">Aucune alerte.</div>{% else %}
-  <table class="t">{% for a in alertes[:10] %}<tr><td><span class="tag err">{{ a.type }}</span></td><td>{{ a.message }}</td><td>{{ a.created_at|dt('%d/%m %H:%M') }}</td></tr>{% endfor %}</table>{% endif %}
+<div class="row row-cards">
+<div class="col-lg-6">
+  <div class="card h-100">
+    <div class="card-header"><h3 class="card-title">Alertes ouvertes</h3><div class="card-actions"><a href="/admin/alertes">Toutes</a></div></div>
+    {% if not alertes %}{{ ui.vide("Aucune alerte", "", "bell-check") }}{% else %}
+    <div class="list-group list-group-flush">
+    {% for a in alertes[:10] %}
+      <div class="list-group-item">
+        <div class="row align-items-center">
+          <div class="col-auto"><span class="status-dot status-dot-animated bg-red d-block"></span></div>
+          <div class="col text-truncate"><span class="badge bg-red-lt me-1">{{ a.type|replace('_', ' ') }}</span>{{ a.message }}</div>
+          <div class="col-auto text-secondary small">{{ a.created_at|dt('%d/%m %H:%M') }}</div>
+        </div>
+      </div>
+    {% endfor %}
+    </div>{% endif %}
+  </div>
 </div>
-<div>
-  <div class="entete"><h2>Dernières actions</h2><a href="/admin/journal">Journal</a></div>
-  <table class="t">{% for j in journal %}<tr><td>{{ j.ts|dt('%d/%m %H:%M') }}</td><td>{{ j.action|replace('_',' ') }}{% if j.details.borne %} — {{ j.details.borne }}{% elif j.details.salle %} — {{ j.details.salle }}{% endif %}</td><td><span class="tag">{{ j.origine }}</span></td><td>{{ j.acteur }}</td></tr>{% endfor %}</table>
+<div class="col-lg-6">
+  <div class="card h-100">
+    <div class="card-header"><h3 class="card-title">Dernières actions</h3><div class="card-actions"><a href="/admin/journal">Journal</a></div></div>
+    <div class="table-responsive">
+    <table class="table table-vcenter card-table table-sm">
+      <tbody>
+      {% for j in journal %}
+      <tr>
+        <td class="text-secondary text-nowrap">{{ j.ts|dt('%d/%m %H:%M') }}</td>
+        <td>{{ j.action|replace('_',' ') }}{% if j.details.borne %} — {{ j.details.borne }}{% elif j.details.salle %} — {{ j.details.salle }}{% endif %}</td>
+        <td>{% if j.origine == 'boucle' %}<span class="badge bg-orange-lt">boucle</span>{% else %}<span class="badge bg-secondary-lt">{{ j.origine }}</span>{% endif %}</td>
+        <td class="text-secondary">{{ j.acteur }}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </div>
 </div>
 </div>
 {% endblock %}

@@ -28,8 +28,11 @@ class Settings(BaseSettings):
 
     # Web
     qh_secret_key: str = "dev-insecure-change-me"
-    qh_base_domain: str = ""        # ex. quiethive.example.org → <tenant>.quiethive.example.org
+    # Une adresse par collectivité : <slug>.<domaine> ; administration de la plateforme : admin.<domaine>.
+    # Le domaine est l'hôte de QH_PUBLIC_URL (QH_BASE_DOMAIN pour le fixer autrement).
     qh_public_url: str = "http://localhost:8000"
+    qh_base_domain: str = ""
+    qh_admin_subdomain: str = "admin"
     qh_cookie_secure: bool = True
     qh_session_idle_min: int = 30
     qh_tz: str = "Europe/Paris"

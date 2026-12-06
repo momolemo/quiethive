@@ -1,13 +1,15 @@
 {% extends "base.html" %}
-{% block titre %}Profil partagé{% endblock %}
+{% import "_ui.html" as ui %}
+{% block titre %}{{ 'Nouveau profil partagé' if pid == 'nouveau' else 'Profil partagé' }}{% endblock %}
+{% block pretitre %}<div class="page-pretitle"><a href="/plateforme/profils">Profils partagés</a></div>{% endblock %}
 {% block contenu %}
-<p><a href="/plateforme/profils">← Profils partagés</a></p>
-<h1>{{ 'Nouveau profil partagé' if pid == 'nouveau' else 'Profil partagé' }}</h1>
-{% if erreurs %}<ul class="erreurs">{% for e in erreurs %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
-<form method="post" action="/plateforme/profils/{{ pid }}" class="panneau">
-  <input type="hidden" name="csrf" value="{{ csrf }}">
-  <p class="aide">Format YAML validé par le <a href="/api/v1/profils/schema">schéma JSON</a>. Testez-le depuis une collectivité (panneau de test) avant de le publier.</p>
-  <textarea class="yaml" name="yaml" spellcheck="false">{{ yaml }}</textarea>
-  <p><button>Enregistrer</button></p>
+{% if erreurs %}<div class="alert alert-danger" role="alert"><ul class="mb-0">{% for e in erreurs %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
+<form method="post" action="/plateforme/profils/{{ pid }}" class="card">
+  {{ ui.csrf_input(csrf) }}
+  <div class="card-body">
+    <p class="text-secondary">Format YAML validé par le <a href="/api/v1/profils/schema">schéma JSON</a>. Testez-le depuis une collectivité (panneau de test) avant de le publier.</p>
+    <textarea class="form-control yaml" name="yaml" spellcheck="false" aria-label="Profil YAML">{{ yaml }}</textarea>
+  </div>
+  <div class="card-footer text-end"><button class="btn btn-primary">Enregistrer</button></div>
 </form>
 {% endblock %}
