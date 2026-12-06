@@ -144,7 +144,9 @@ async def creer_plage(ctx: Ctx, d: sc.PlageIn) -> PlageAutorisee:
         raise Invalide("la fin doit suivre le début", "fin")
     p = PlageAutorisee(tenant_id=ctx.tenant.id, **d.model_dump())
     ctx.db.add(p)
-    ctx.journal("config", "plage_creee", details={"jours": d.jours, "debut": str(d.debut), "fin": str(d.fin)})
+    etab = await ctx.db.get(Etablissement, d.etablissement_id)
+    ctx.journal("config", "plage_creee", details={"etablissement": etab.nom if etab else "", "jours": d.jours,
+                                                   "debut": str(d.debut), "fin": str(d.fin)})
     await notify(ctx.db, CANAL_RECONCILE, str(ctx.tenant.id))
     await ctx.db.commit()
     return p
@@ -153,7 +155,9 @@ async def creer_plage(ctx: Ctx, d: sc.PlageIn) -> PlageAutorisee:
 async def supprimer_plage(ctx: Ctx, id_: uuid.UUID) -> None:
     ctx.exiger("admin", "admin")
     p = await _get(ctx, PlageAutorisee, id_)
-    ctx.journal("config", "plage_supprimee", details={"jours": p.jours, "debut": str(p.debut), "fin": str(p.fin)})
+    etab = await ctx.db.get(Etablissement, p.etablissement_id)
+    ctx.journal("config", "plage_supprimee", details={"etablissement": etab.nom if etab else "", "jours": p.jours,
+                                                       "debut": str(p.debut), "fin": str(p.fin)})
     await ctx.db.delete(p)
     await notify(ctx.db, CANAL_RECONCILE, str(ctx.tenant.id))
     await ctx.db.commit()
@@ -386,7 +390,9 @@ async def dissocier(ctx: Ctx, salle_id: uuid.UUID, borne_id: uuid.UUID) -> None:
     sb = await ctx.db.get(SalleBorne, (salle_id, borne_id))
     if sb is not None:
         await ctx.db.delete(sb)
-        ctx.journal("config", "dissociation", salle_id=salle_id, borne_id=borne_id)
+        s, b = await ctx.db.get(Salle, salle_id), await ctx.db.get(Borne, borne_id)
+        ctx.journal("config", "dissociation", salle_id=salle_id, borne_id=borne_id,
+                    details={"salle": s.nom if s else "", "borne": b.libelle if b else ""})
         await notify(ctx.db, CANAL_RECONCILE, str(ctx.tenant.id))
         await ctx.db.commit()
 
@@ -511,7 +517,7 @@ async def creer_utilisateur(ctx: Ctx, d: sc.UtilisateurIn) -> tuple[Utilisateur,
     except IntegrityError as e:
         await ctx.db.rollback()
         raise Conflit("cet identifiant existe déjà", "login") from e
-    ctx.journal("config", "utilisateur_cree", details={"login": u.login, "role": u.role})
+    ctx.journal("config", "utilisateur_cree", details={"login": u.login, "nom": u.nom, "role": u.role})
     await ctx.db.commit()
     return u, genere
 
@@ -546,7 +552,7 @@ async def modifier_utilisateur(ctx: Ctx, id_: uuid.UUID, d: sc.UtilisateurMaj) -
         elif (err := politique_mot_de_passe(pw)):
             raise Invalide(f"mot de passe : {err}", "mot_de_passe")
         u.password_hash = hash_password(pw)
-    ctx.journal("config", "utilisateur_modifie", details={"login": u.login, "champs": sorted(data) + (["mot_de_passe"] if pw else [])})
+    ctx.journal("config", "utilisateur_modifie", details={"login": u.login, "nom": u.nom, "champs": sorted(data) + (["mot_de_passe"] if pw else [])})
     await ctx.db.commit()
     return u, genere
 
@@ -555,7 +561,7 @@ async def reinitialiser_totp(ctx: Ctx, id_: uuid.UUID) -> None:
     ctx.exiger("directeur", "admin")
     u = await _utilisateur_gere(ctx, id_)
     u.totp_secret_enc, u.totp_actif = None, False
-    ctx.journal("auth", "totp_reinitialise", details={"login": u.login})
+    ctx.journal("auth", "totp_reinitialise", details={"login": u.login, "nom": u.nom})
     await ctx.db.commit()
 
 
@@ -566,7 +572,7 @@ async def supprimer_utilisateur(ctx: Ctx, id_: uuid.UUID) -> None:
         raise Refus("le compte admin de secours ne peut pas être supprimé")
     if ctx.user and u.id == ctx.user.id:
         raise Refus("vous ne pouvez pas supprimer votre propre compte")
-    ctx.journal("config", "utilisateur_supprime", details={"login": u.login})
+    ctx.journal("config", "utilisateur_supprime", details={"login": u.login, "nom": u.nom})
     await ctx.db.delete(u)
     await ctx.db.commit()
 
@@ -626,6 +632,23 @@ async def droits(ctx: Ctx) -> list[Droit]:
     return [d for d in ds if d.salle_id in salles_ok or d.groupe_salles_id in gs_ok]
 
 
+async def _droit_en_clair(ctx: Ctx, dr: Droit) -> dict[str, str]:
+    """Bénéficiaire et salles d'un droit, en noms, pour le journal."""
+    if dr.utilisateur_id:
+        u = await ctx.db.get(Utilisateur, dr.utilisateur_id)
+        qui = (u.nom or u.login) if u else ""
+    else:
+        g = await ctx.db.get(GroupeUtilisateurs, dr.groupe_utilisateurs_id)
+        qui = f"le groupe {g.nom}" if g else ""
+    if dr.salle_id:
+        s = await ctx.db.get(Salle, dr.salle_id)
+        sur = s.nom if s else ""
+    else:
+        gs = await ctx.db.get(GroupeSalles, dr.groupe_salles_id)
+        sur = f"le groupe de salles {gs.nom}" if gs else ""
+    return {"qui": qui, "sur": sur}
+
+
 async def creer_droit(ctx: Ctx, d: sc.DroitIn) -> Droit:
     ctx.exiger("directeur", "admin")
     if bool(d.utilisateur_id) == bool(d.groupe_utilisateurs_id):
@@ -644,7 +667,8 @@ async def creer_droit(ctx: Ctx, d: sc.DroitIn) -> Droit:
         await _get(ctx, GroupeUtilisateurs, d.groupe_utilisateurs_id)
     dr = Droit(tenant_id=ctx.tenant.id, **d.model_dump())
     ctx.db.add(dr)
-    ctx.journal("config", "droit_cree", details={k: str(v) for k, v in d.model_dump().items() if v is not None})
+    ctx.journal("config", "droit_cree", details={**{k: str(v) for k, v in d.model_dump().items() if v is not None},
+                                                  **await _droit_en_clair(ctx, dr)})
     await ctx.db.commit()
     return dr
 
@@ -658,7 +682,8 @@ async def supprimer_droit(ctx: Ctx, id_: uuid.UUID) -> None:
     elif dr.groupe_salles_id:
         g = await _get(ctx, GroupeSalles, dr.groupe_salles_id)
         exiger_etablissement(ctx, g.etablissement_id)
-    ctx.journal("config", "droit_supprime", details={"droit": str(dr.id)})
+    ctx.journal("config", "droit_supprime", details={"droit": str(dr.id), "allumer": str(dr.allumer),
+                                                      "planifier": str(dr.planifier), **await _droit_en_clair(ctx, dr)})
     await ctx.db.delete(dr)
     await ctx.db.commit()
 
@@ -822,9 +847,12 @@ async def clore_alerte(ctx: Ctx, id_: uuid.UUID) -> None:
 
 
 async def journal(ctx: Ctx, categorie: str | None = None, du: dt.date | None = None, au: dt.date | None = None,
-                  salle_id: uuid.UUID | None = None, limite: int = 500) -> list[Journal]:
+                  salle_id: uuid.UUID | None = None, limite: int = 500,
+                  exclure: tuple[str, ...] = ()) -> list[Journal]:
     ctx.exiger("directeur")
     q = select(Journal).order_by(Journal.ts.desc()).limit(limite)
+    if exclure:
+        q = q.where(Journal.categorie.not_in(exclure))
     if categorie:
         q = q.where(Journal.categorie == categorie)
     if du:
@@ -840,13 +868,20 @@ async def journal(ctx: Ctx, categorie: str | None = None, du: dt.date | None = N
     return list((await ctx.db.scalars(q)).all())
 
 
-def journal_csv(entries: list[Journal]) -> str:
+async def journal_csv(ctx: Ctx, entries: list[Journal]) -> str:
+    """Export lisible (colonnes en clair) suivi des colonnes techniques, conservées pour l'audit."""
+    import json
+
+    from .journal_texte import lignes
     from .temps import local
     buf = io.StringIO()
     w = csv.writer(buf, delimiter=";")
-    w.writerow(["horodatage", "categorie", "action", "origine", "acteur", "salle_id", "borne_id", "equipement_id", "details"])
-    import json
-    for j in entries:
-        w.writerow([local(j.ts).isoformat(timespec="seconds"), j.categorie, j.action, j.origine, j.acteur,
-                    j.salle_id or "", j.borne_id or "", j.equipement_id or "", json.dumps(j.details, ensure_ascii=False)])
+    w.writerow(["date", "heure", "type", "evenement", "precision", "par", "comment", "detail_technique",
+                "categorie", "action", "origine", "acteur", "salle_id", "borne_id", "equipement_id", "details"])
+    for x in await lignes(ctx, entries):
+        j, t = x.j, local(x.j.ts)
+        w.writerow([t.strftime("%d/%m/%Y"), t.strftime("%H:%M:%S"), x.type, x.phrase.replace("\u00a0", " "),
+                    x.precision.replace("\u00a0", " "), x.qui, x.comment, x.technique,
+                    j.categorie, j.action, j.origine, j.acteur, j.salle_id or "", j.borne_id or "",
+                    j.equipement_id or "", json.dumps(j.details, ensure_ascii=False)])
     return buf.getvalue()

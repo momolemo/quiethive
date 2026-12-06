@@ -14,7 +14,7 @@ from ...drivers import profil as profilm
 from ...drivers import registry
 from ...models import Borne, Equipement, Etablissement, Salle, Utilisateur
 from ...services import admin as svc
-from ...services import fichiers, stats
+from ...services import fichiers, journal_texte, stats
 from ...services import schemas as sc
 from ...services.ctx import Refus, ServiceError
 from ...services.temps import local
@@ -57,7 +57,7 @@ async def tableau(request: Request, ctx=CtxDep):
     today = local(ctx.now).date()
     etab = None if ctx.au_moins("admin") else (ctx.user.etablissement_id if ctx.user else None)
     ind = await stats.indicateurs(ctx.db, ctx.tenant, today - dt.timedelta(days=6), today, etablissement_id=etab)
-    journal = await svc.journal(ctx, limite=15)
+    journal = await journal_texte.lignes(ctx, await svc.journal(ctx, limite=12, exclure=("auth", "api")))
     return await render(request, "admin/tableau.html", n=n, alertes=al, ind=ind, journal=journal)
 
 
@@ -906,9 +906,11 @@ async def journal(request: Request, ctx=CtxDep, categorie: str = "", du: str = "
     d1, d2 = _periode(du, au, 7, ctx.now)
     entries = await svc.journal(ctx, categorie or None, d1, d2, limite=5000 if format == "csv" else 500)
     if format == "csv":
-        return Response(("﻿" + svc.journal_csv(entries)).encode(), media_type="text/csv; charset=utf-8",
+        return Response(("﻿" + await svc.journal_csv(ctx, entries)).encode(), media_type="text/csv; charset=utf-8",
                         headers={"Content-Disposition": f'attachment; filename="journal-{d1}-{d2}.csv"'})
-    return await render(request, "admin/journal.html", entries=entries, categorie=categorie, du=d1, au=d2)
+    return await render(request, "admin/journal.html", entries=await journal_texte.lignes(ctx, entries),
+                        categories=journal_texte.CATEGORIES, categorie=categorie, du=d1, au=d2,
+                        technique=ctx.au_moins("admin"))
 
 
 @router.get("/alertes")

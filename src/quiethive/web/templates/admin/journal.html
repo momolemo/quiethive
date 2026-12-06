@@ -7,29 +7,37 @@
 <div class="card">
   <div class="card-body border-bottom">
     <form method="get" class="row g-2 align-items-end">
-      <div class="col-md-4"><label class="form-label">Catégorie</label><select class="form-select" name="categorie"><option value="">Toutes</option>{% for c, l in [('etat','Changements d\'état'),('pilotage','Pilotage'),('config','Configuration'),('auth','Connexions'),('plateforme','Accès plateforme'),('alerte','Alertes'),('import','Imports'),('api','API')] %}<option value="{{ c }}" {{ 'selected' if categorie == c }}>{{ l }}</option>{% endfor %}</select></div>
-      <div class="col-md-3"><label class="form-label">Du</label><input type="date" class="form-control" name="du" value="{{ du }}"></div>
-      <div class="col-md-3"><label class="form-label">Au</label><input type="date" class="form-control" name="au" value="{{ au }}"></div>
+      <div class="col-md-4"><label class="form-label" for="j-type">Type d'événement</label><select class="form-select" name="categorie" id="j-type"><option value="">Tous</option>{% for c, v in categories.items() %}<option value="{{ c }}" {{ 'selected' if categorie == c }}>{{ v[0] }}</option>{% endfor %}</select></div>
+      <div class="col-md-3"><label class="form-label" for="j-du">Du</label><input type="date" class="form-control" name="du" id="j-du" value="{{ du }}"></div>
+      <div class="col-md-3"><label class="form-label" for="j-au">Au</label><input type="date" class="form-control" name="au" id="j-au" value="{{ au }}"></div>
       <div class="col-md-2"><button class="btn w-100"><i class="ti ti-filter me-1" aria-hidden="true"></i>Filtrer</button></div>
     </form>
-    <div class="form-hint mt-2">Le journal prouve la conformité : chaque clic, créneau, correction de la boucle, changement de configuration et accès d'un admin plateforme y figure.</div>
+    <div class="form-hint mt-2">Tout ce qui se passe est enregistré ici : les allumages et extinctions du Wi-Fi, les demandes et créneaux, les corrections faites automatiquement par QuietHive, les changements de réglages et les connexions. C'est la preuve que les règles sont respectées.</div>
   </div>
   {% if not entries %}
-    {{ ui.vide("Aucune entrée", "Aucun événement pour ces critères.", "list-search") }}
+    {{ ui.vide("Aucun événement", "Rien n'a été enregistré pour ces critères.", "list-search") }}
   {% else %}
   <div class="table-responsive">
-  <table class="table table-vcenter card-table table-sm">
-    <thead><tr><th>Horodatage</th><th>Catégorie</th><th>Action</th><th>Origine</th><th>Acteur</th><th>Détails</th></tr></thead>
+  <table class="table table-vcenter card-table journal">
+    <thead><tr><th>Quand</th><th>Événement</th><th class="d-none d-md-table-cell">Par</th></tr></thead>
     <tbody>
-    {% for j in entries %}
-    {% set cc = {'etat': 'green', 'pilotage': 'blue', 'config': 'orange', 'auth': 'cyan', 'plateforme': 'purple', 'alerte': 'red', 'import': 'yellow', 'api': 'teal'}.get(j.categorie, 'secondary') %}
-    <tr>
-      <td class="text-nowrap text-secondary">{{ j.ts|dt('%d/%m/%Y %H:%M:%S') }}</td>
-      <td><span class="badge bg-{{ cc }}-lt">{{ j.categorie }}</span></td>
-      <td>{{ j.action|replace('_',' ') }}</td>
-      <td>{% if j.origine == 'boucle' %}<span class="badge bg-orange-lt"><i class="ti ti-refresh me-1" aria-hidden="true"></i>boucle</span>{% else %}<span class="text-secondary">{{ j.origine }}</span>{% endif %}</td>
-      <td>{{ j.acteur }}</td>
-      <td class="text-secondary small">{% for k, v in j.details.items() if k not in ('canal',) %}{{ k }} : {{ v }}{{ ' · ' if not loop.last }}{% endfor %}</td>
+    {% for x in entries %}
+    <tr class="{{ 'journal-correction' if x.correction }}">
+      <td class="text-nowrap align-top" title="{{ x.ts|dt('%d/%m/%Y %H:%M:%S') }}">
+        <div>{{ x.ts|dt('%d/%m/%Y') }}</div>
+        <div class="text-secondary">{{ x.ts|h }}</div>
+      </td>
+      <td class="align-top">
+        <span class="badge bg-{{ 'blue' if x.correction else x.couleur }}-lt mb-1"><i class="ti ti-{{ 'refresh' if x.correction else x.icone }} me-1" aria-hidden="true"></i>{{ 'Correction automatique' if x.correction else x.type }}</span>
+        <div>{{ x.phrase }}</div>
+        {% if x.precision %}<div class="text-secondary small">{{ x.precision }}</div>{% endif %}
+        {% if technique and x.technique %}<div class="journal-technique small">{{ x.technique }}</div>{% endif %}
+        <div class="d-md-none small mt-1"><span class="text-secondary">Par</span> {{ x.qui }}{% if x.comment %}<span class="text-secondary">, {{ x.comment }}</span>{% endif %}</div>
+      </td>
+      <td class="align-top d-none d-md-table-cell">
+        <div>{{ x.qui }}</div>
+        {% if x.comment %}<div class="text-secondary small">{{ x.comment }}</div>{% endif %}
+      </td>
     </tr>
     {% endfor %}
     </tbody>

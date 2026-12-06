@@ -70,3 +70,14 @@ Avec HTMX, le formulaire vise sa zone `#<id>-erreur` : le gestionnaire répond p
 url)`, qui rend l'alerte dans la modale (la saisie reste) ou, hors modale, ajoute un message et redirige.
 Un secret affiché une seule fois (mot de passe, jeton) passe par `secret_modale(...)`, qui remplace le
 contenu de la modale ; sa fermeture recharge la page.
+
+## Journal lisible
+
+Le journal est stocké brut (catégorie, action, origine, identifiants, détails JSON) : c'est la preuve de
+conformité, et l'API le renvoie tel quel. `services/journal_texte.py` le met en mots pour l'affichage, l'export
+CSV et le champ `texte` de l'API : type d'événement, phrase, précision, qui (nom de la personne ou
+« QuietHive ») et comment (« depuis l'application », « créneau planifié », « par l'API (jeton « … ») »). Aucun
+UUID n'apparaît : les identifiants sont remplacés par des noms ; le détail technique (IP, port, erreur,
+requête) n'est montré qu'aux admins. Une nouvelle action journalisée doit recevoir sa phrase dans
+`_phrase()` et mettre dans ses détails les noms utiles (salle, borne, personne) au moment de l'écriture ;
+`tests/test_journal.py` vérifie que tout le journal de démo reste lisible.
