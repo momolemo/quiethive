@@ -53,6 +53,16 @@
     {% endif %}
     </div>
   </div>
+  {% if sessions %}
+  <div class="card mb-3">
+    <div class="card-header"><h3 class="card-title">Appareils connectés</h3></div>
+    <div class="card-body d-flex align-items-center justify-content-between gap-3">
+      <span>{{ sessions[0] }} session{{ 's' if sessions[0] > 1 }} ouverte{{ 's' if sessions[0] > 1 }}{% if sessions[1] %}, dont {{ sessions[1] }} appareil{{ 's' if sessions[1] > 1 }} mémorisé{{ 's' if sessions[1] > 1 }}{% endif %}.</span>
+      <form method="post" action="/compte/sessions/fermer">{{ ui.csrf_input(csrf) }}<button class="btn btn-outline-danger btn-sm">Se déconnecter partout</button></form>
+    </div>
+    <div class="card-footer small text-secondary">Téléphone perdu ou ordinateur prêté : toutes les sessions se ferment, celle-ci comprise.</div>
+  </div>
+  {% endif %}
   <div class="card">
     <div class="card-header"><h3 class="card-title">Mes jetons d'API</h3><div class="card-actions">{{ ui.bouton_modale("m-jeton", "Créer un jeton", "key", cls="btn-sm") }}</div></div>
     <div class="card-body">

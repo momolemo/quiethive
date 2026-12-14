@@ -109,6 +109,11 @@ def create_app() -> FastAPI:
             return JSONResponse({"detail": "non authentifié"}, 401)
         if is_htmx(request):
             return HTMLResponse("", 204, headers={"HX-Redirect": "/connexion"})
+        if request.method == "GET" and request.url.path != "/":
+            # après la connexion, retour à la page demandée (affiche QR d'une salle, lien d'un courriel)
+            from urllib.parse import quote
+            demande = request.url.path + (f"?{request.url.query}" if request.url.query else "")
+            return RedirectResponse(f"/connexion?suite={quote(demande, safe='/')}", 303)
         return RedirectResponse("/connexion", 303)
 
     @app.exception_handler(Redirect)

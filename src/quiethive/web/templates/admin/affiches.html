@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block titre %}Affiches QR des salles{% endblock %}
+{% block actions %}
+  {% if cartes %}<button type="button" class="btn btn-primary" data-imprimer><i class="ti ti-printer me-2" aria-hidden="true"></i>Imprimer</button>{% endif %}
+{% endblock %}
+{% block contenu %}
+<form method="get" action="/admin/affiches" class="card mb-3 no-print" id="f-affiches">
+  <div class="card-body">
+    <div class="row g-3">
+      <div class="col-md-4">
+        <label class="form-label" for="a-etab">Établissement</label>
+        <select class="form-select" id="a-etab" name="etablissement" data-soumettre>
+          {% for e in etabs %}<option value="{{ e.id }}" {{ 'selected' if e.id == eid }}>{{ e.nom }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-md-3">
+        <label class="form-label" for="a-taille">Taille du QR code (cm)</label>
+        <input type="number" class="form-control" id="a-taille" name="taille" min="2" max="15" step="0.5" value="{{ '%g'|format(taille) }}" list="tailles">
+        <datalist id="tailles"><option value="4">petit</option><option value="7">moyen</option><option value="12">grand</option></datalist>
+        <div class="form-hint">Petit 4 cm (près de la porte), moyen 7 cm, grand 12 cm. Lisible jusqu'à environ dix fois sa taille.</div>
+      </div>
+      <div class="col-md-3">
+        <label class="form-label">Mise en page</label>
+        <div class="form-selectgroup">
+          <label class="form-selectgroup-item"><input type="radio" name="mise" value="page" class="form-selectgroup-input" {{ 'checked' if mise == 'page' }}><span class="form-selectgroup-label">Une affiche par page</span></label>
+          <label class="form-selectgroup-item"><input type="radio" name="mise" value="planche" class="form-selectgroup-input" {{ 'checked' if mise == 'planche' }}><span class="form-selectgroup-label">Planche d'étiquettes</span></label>
+        </div>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label">Impression</label>
+        <div class="form-selectgroup">
+          <label class="form-selectgroup-item"><input type="radio" name="couleur" value="couleur" class="form-selectgroup-input" {{ 'checked' if couleur != 'nb' }}><span class="form-selectgroup-label">Couleur</span></label>
+          <label class="form-selectgroup-item"><input type="radio" name="couleur" value="nb" class="form-selectgroup-input" {{ 'checked' if couleur == 'nb' }}><span class="form-selectgroup-label">Noir et blanc</span></label>
+        </div>
+      </div>
+    </div>
+    {% if toutes %}
+    <fieldset class="mt-3">
+      <legend class="form-label">Salles <span class="form-label-description"><a href="#" data-cocher="salles">tout cocher</a> · <a href="#" data-decocher="salles">tout décocher</a></span></legend>
+      <div class="d-flex flex-wrap gap-3">
+      {% for s in toutes %}
+        <label class="form-check form-check-inline m-0"><input class="form-check-input" type="checkbox" name="salles" value="{{ s.id }}" {{ 'checked' if not choisies or (s.id|string) in choisies }}><span class="form-check-label">{{ s.nom }}</span></label>
+      {% endfor %}
+      </div>
+    </fieldset>
+    {% endif %}
+  </div>
+  <div class="card-footer d-flex justify-content-between align-items-center">
+    <span class="text-secondary small">Le QR code mène à la salle ; il faut toujours se connecter pour allumer le Wi-Fi.</span>
+    <button class="btn"><i class="ti ti-refresh me-2" aria-hidden="true"></i>Mettre à jour l'aperçu</button>
+  </div>
+</form>
+
+{% if not toutes %}
+<div class="card">{{ ui.vide("Aucune salle", "Cet établissement n'a pas encore de salle.", "door") }}</div>
+{% elif not cartes %}
+<div class="card">{{ ui.vide("Aucune salle cochée", "Cochez au moins une salle.", "qrcode-off") }}</div>
+{% elif mise == 'page' %}
+<div class="affiches affiches-page">
+  {% for a in cartes %}
+  <section class="feuille affiche {{ 'affiche-nb' if couleur == 'nb' }}" aria-label="Affiche {{ a.salle.nom }}">
+    <img class="affiche-marque" src="/static/marque/quiethive-horizontal-clair.svg" alt="QuietHive">
+    <div class="affiche-centre">
+      <h2 class="affiche-salle" style="--taille-qr: {{ taille }}cm">{{ a.salle.nom }}</h2>
+      <div class="affiche-etab">{{ a.salle.etablissement.nom }}</div>
+      <div class="affiche-qr">{{ a.svg|safe }}</div>
+      <p class="affiche-consigne">Scannez pour allumer le Wi-Fi de cette salle</p>
+      <p class="affiche-adresse">{{ a.adresse }}</p>
+    </div>
+    <div class="affiche-actions no-print">
+      <a class="btn btn-sm" href="/admin/salles/{{ a.salle.id }}/qr.svg?taille={{ taille }}&couleur={{ couleur }}"><i class="ti ti-download me-1" aria-hidden="true"></i>SVG</a>
+      <a class="btn btn-sm" href="/admin/salles/{{ a.salle.id }}/qr.png?taille={{ taille }}&couleur={{ couleur }}"><i class="ti ti-download me-1" aria-hidden="true"></i>PNG</a>
+      <form hx-post="/admin/salles/{{ a.salle.id }}/code" hx-vals='{"retour": "affiches"}' hx-confirm="Nouvelle adresse pour {{ a.salle.nom }} : les affiches déjà imprimées de cette salle ne fonctionneront plus. Continuer ?">{{ ui.csrf_input(csrf) }}
+        <button class="btn btn-sm btn-outline-danger" title="Affiche perdue ou salle réaffectée : les anciennes affiches ne fonctionneront plus"><i class="ti ti-refresh me-1" aria-hidden="true"></i>Nouvelle adresse</button></form>
+    </div>
+  </section>
+  {% endfor %}
+</div>
+{% else %}
+<div class="affiches affiches-planche feuille">
+  {% for a in cartes %}
+  <section class="etiquette {{ 'affiche-nb' if couleur == 'nb' }}" style="--taille-qr: {{ taille }}cm" aria-label="Étiquette {{ a.salle.nom }}">
+    <div class="etiquette-salle">{{ a.salle.nom }}</div>
+    <div class="affiche-qr">{{ a.svg|safe }}</div>
+    <div class="etiquette-etab">{{ a.salle.etablissement.nom }}</div>
+    <div class="etiquette-adresse">{{ a.adresse|e|replace("/s/", "<wbr>/s/")|safe }}</div>
+  </section>
+  {% endfor %}
+</div>
+{% endif %}
+{% endblock %}

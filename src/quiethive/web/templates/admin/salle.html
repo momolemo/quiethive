@@ -46,6 +46,24 @@
     </div>
     <div class="card-footer text-end"><button class="btn btn-primary">Enregistrer</button></div>
   </form>
+  <div class="card mt-3">
+    <div class="card-header"><h3 class="card-title">Affiche QR</h3></div>
+    <div class="card-body text-center">
+      <div class="qr-apercu mx-auto mb-2">{{ qr|safe }}</div>
+      <div class="mono small text-secondary mb-3">{{ adresse_qr }}</div>
+      <div class="btn-list justify-content-center">
+        <a class="btn btn-primary" href="/admin/affiches?etablissement={{ s.etablissement_id }}&salles={{ s.id }}"><i class="ti ti-printer me-2" aria-hidden="true"></i>Imprimer</a>
+        <a class="btn" href="/admin/salles/{{ s.id }}/qr.svg"><i class="ti ti-download me-1" aria-hidden="true"></i>SVG</a>
+        <a class="btn" href="/admin/salles/{{ s.id }}/qr.png"><i class="ti ti-download me-1" aria-hidden="true"></i>PNG</a>
+      </div>
+    </div>
+    <div class="card-footer">
+      <form hx-post="/admin/salles/{{ s.id }}/code" hx-confirm="Les affiches déjà imprimées de cette salle ne fonctionneront plus. Continuer ?" class="d-flex align-items-center justify-content-between gap-2">{{ ui.csrf_input(csrf) }}
+        <span class="small text-secondary">Affiche perdue ou salle réaffectée ?</span>
+        <button class="btn btn-sm btn-outline-danger">Nouvelle adresse</button>
+      </form>
+    </div>
+  </div>
 </div>
 </div>
 {% if autres %}

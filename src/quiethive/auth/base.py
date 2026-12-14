@@ -14,7 +14,7 @@ import qrcode
 import qrcode.image.svg
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError
-from sqlalchemy import delete
+from sqlalchemy import delete, or_
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..config import settings
@@ -135,7 +135,11 @@ async def lire_session(s: AsyncSession, tok: str | None) -> WebSession | None:
         return None
     now = dt.datetime.now(dt.UTC)
     idle = dt.timedelta(minutes=settings().qh_session_idle_min)
-    if now - ws.last_seen > idle or now - ws.created_at > dt.timedelta(hours=12):
+    if ws.expire_at is not None:            # appareil mémorisé : une date de fin, pas de limite d'inactivité
+        perimee = now >= ws.expire_at
+    else:
+        perimee = now - ws.last_seen > idle or now - ws.created_at > dt.timedelta(hours=12)
+    if perimee:
         await s.delete(ws)
         await s.commit()
         return None
@@ -160,8 +164,10 @@ async def detruire_session(s: AsyncSession, tok: str | None) -> None:
 
 
 async def purger_sessions(s: AsyncSession) -> None:
-    limite = dt.datetime.now(dt.UTC) - dt.timedelta(minutes=settings().qh_session_idle_min)
-    await s.execute(delete(WebSession).where(WebSession.last_seen < limite))
+    now = dt.datetime.now(dt.UTC)
+    limite = now - dt.timedelta(minutes=settings().qh_session_idle_min)
+    await s.execute(delete(WebSession).where(or_(
+        (WebSession.expire_at.is_(None)) & (WebSession.last_seen < limite), WebSession.expire_at < now)))
     await s.commit()
 
 

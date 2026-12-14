@@ -48,7 +48,7 @@ PARAMETRES = {"nom": "nom de la collectivité", "totp_politique": "double authen
               "duree_max_min": "durée maximale d'allumage", "durees_min": "durées proposées",
               "retention_mesures_j": "conservation des mesures", "retention_journal_j": "conservation du journal",
               "alertes_emails": "destinataires des alertes", "academie": "académie (vacances scolaires)",
-              "feries_zone": "jours fériés"}
+              "feries_zone": "jours fériés", "session_appareil_j": "durée « rester connecté »"}
 IMPORTS = {"salles-bornes": "salles et bornes", "utilisateurs-droits": "comptes et droits", "switchs": "switchs"}
 TESTS_PROFIL = {"etat": "lecture de l'état d'un port", "couper": "coupure d'un port", "rallumer": "rallumage d'un port"}
 
@@ -311,6 +311,11 @@ def _phrase(j: Journal, n: _Noms) -> tuple[str, str, str]:
         "jeton_revoque": "Jeton d'accès à l'API révoqué : « {nom} ».",
         "tenant_cree": "Collectivité créée : {nom}.",
     }
+    if a == "code_salle_renouvele":
+        return (f"Nouvelle affiche QR pour {d.get('salle', '')}.",
+                "Les affiches imprimées avant ne mènent plus à la salle.", "")
+    if a == "sessions_fermees":
+        return "Déconnexion de tous les appareils.", "Toutes les sessions du compte ont été fermées.", ""
     if a == "etablissement_modifie" and "calendrier_officiel" in d:
         return (f"Établissement modifié : {nom}.",
                 "Suit désormais le calendrier officiel (vacances et jours fériés)." if d["calendrier_officiel"]

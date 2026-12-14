@@ -31,6 +31,10 @@ curl -H "Authorization: Bearer $QH_JETON" https://ma-commune.quiethive.fr/api/v1
 # Repousser l'extinction de 15 minutes (ou {"minutes": 30}), sans dépasser la plage autorisée
 curl -X POST -H "Authorization: Bearer $QH_JETON" https://ma-commune.quiethive.fr/api/v1/salles/<id>/prolongation
 
+# QR code de l'affiche d'une salle (SVG, logo au centre), et nouvelle adresse si une affiche est perdue
+curl -H "Authorization: Bearer $QH_JETON" "https://ma-commune.quiethive.fr/api/v1/salles/<id>/qr.svg?taille_cm=7" -o salle.svg
+curl -X POST -H "Authorization: Bearer $QH_JETON" https://ma-commune.quiethive.fr/api/v1/salles/<id>/code
+
 # Journal, avec le texte lisible de chaque événement
 curl -H "Authorization: Bearer $QH_JETON" "https://ma-commune.quiethive.fr/api/v1/journal?categorie=etat"
 ```

@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import re
+import unicodedata
 import uuid
 
 from fastapi import APIRouter, Request, UploadFile
@@ -14,7 +16,7 @@ from ...drivers import profil as profilm
 from ...drivers import registry
 from ...models import Borne, Equipement, Etablissement, Salle, Utilisateur
 from ...services import admin as svc
-from ...services import calendrier, fichiers, journal_texte, stats
+from ...services import affiches, calendrier, fichiers, journal_texte, stats
 from ...services import schemas as sc
 from ...services.ctx import Refus, ServiceError
 from ...services.temps import local
@@ -143,7 +145,66 @@ async def salle(request: Request, sid: uuid.UUID, ctx=CtxDep):
     s = await svc.salle(ctx, sid)
     autres = [b for b in await svc.bornes(ctx) if sid not in {x.id for x in b.salles}]
     return await render(request, "admin/salle.html", s=s, autres=autres,
-                        etabs=await svc.etablissements(ctx))
+                        etabs=await svc.etablissements(ctx),
+                        qr=affiches.svg(affiches.adresse(ctx.tenant.slug, s.code), titre=f"QR code de {s.nom}"),
+                        adresse_qr=affiches.adresse_lisible(ctx.tenant.slug, s.code))
+
+
+# ---------------------------------------------------------------------------
+# Affiches QR des salles
+# ---------------------------------------------------------------------------
+def _taille(taille: str | float | None, defaut: float = 7.0) -> float:
+    try:
+        return min(15.0, max(2.0, round(float(str(taille).replace(",", ".")), 1)))
+    except (TypeError, ValueError):
+        return defaut
+
+
+@router.get("/affiches")
+async def affiches_page(request: Request, ctx=CtxDep, etablissement: str = "", taille: str = "7",
+                        mise: str = "page", couleur: str = "couleur"):
+    ctx.exiger("directeur")
+    etabs = await svc.etablissements(ctx)
+    eid = parse_uuid(etablissement) or (etabs[0].id if etabs else None)
+    toutes = await svc.salles(ctx, eid) if eid else []
+    choisies = set(request.query_params.getlist("salles"))
+    salles_choisies = [s for s in toutes if not choisies or str(s.id) in choisies]
+    t, nb = _taille(taille), couleur == "nb"
+    cartes = [{"salle": s, "adresse": affiches.adresse_lisible(ctx.tenant.slug, s.code),
+               "svg": affiches.svg(affiches.adresse(ctx.tenant.slug, s.code), t * 10, nb, titre=f"QR code de {s.nom}")}
+              for s in salles_choisies]
+    return await render(request, "admin/affiches.html", etabs=etabs, eid=eid, toutes=toutes, choisies=choisies,
+                        cartes=cartes, taille=t, mise="planche" if mise == "planche" else "page", couleur=couleur)
+
+
+@router.get("/salles/{sid}/qr.{fmt}")
+async def qr_salle(request: Request, sid: uuid.UUID, fmt: str, ctx=CtxDep, taille: str = "7", couleur: str = "couleur"):
+    ctx.exiger("directeur")
+    s = await svc.salle(ctx, sid)
+    url, t, nb = affiches.adresse(ctx.tenant.slug, s.code), _taille(taille), couleur == "nb"
+    ascii_ = unicodedata.normalize("NFKD", f"{s.etablissement.nom}-{s.nom}").encode("ascii", "ignore").decode()
+    nom = "qr-" + re.sub(r"[^a-z0-9]+", "-", ascii_.lower()).strip("-")
+    if fmt == "svg":
+        return Response(affiches.svg(url, t * 10, nb, titre=f"QR code de {s.nom}"), media_type="image/svg+xml",
+                        headers={"Content-Disposition": f'attachment; filename="{nom}.svg"'})
+    if fmt == "png":
+        return Response(affiches.png(url, t * 10, noir_blanc=nb), media_type="image/png",
+                        headers={"Content-Disposition": f'attachment; filename="{nom}.png"'})
+    return Response(status_code=404)
+
+
+@router.post("/salles/{sid}/code")
+@action("POST /api/v1/salles/{salle_id}/code")
+async def renouveler_code(request: Request, sid: uuid.UUID, ctx=CtxDep):
+    f = await form_dict(request)
+    try:
+        s = await svc.renouveler_code(ctx, sid)
+    except ServiceError as ex:
+        return await _err(request, ex, "/admin/affiches")
+    await flash(request, f"Nouvelle adresse pour {s.nom} : imprimez la nouvelle affiche, les anciennes ne fonctionnent plus.")
+    if f.get("retour") == "affiches":
+        return redirect(f"/admin/affiches?etablissement={s.etablissement_id}&salles={s.id}", request)
+    return redirect(f"/admin/salles/{sid}", request)
 
 
 @router.post("/salles/{sid}")
@@ -968,7 +1029,8 @@ async def enregistrer_parametres(request: Request, ctx=CtxDep):
             durees_min=sorted({int(x) for x in f.get("durees_min", "").replace(" ", "").split(",") if x}),
             retention_mesures_j=int(f["retention_mesures_j"]), retention_journal_j=int(f["retention_journal_j"]),
             alertes_emails=[x.strip() for x in f.get("alertes_emails", "").split(",") if x.strip()],
-            academie=f.get("academie", ""), feries_zone=f.get("feries_zone", "")))
+            academie=f.get("academie", ""), feries_zone=f.get("feries_zone", ""),
+            session_appareil_j=int(f.get("session_appareil_j") or 0)))
         await flash(request, "Paramètres enregistrés.")
     except (ServiceError, ValidationError, ValueError, KeyError) as ex:
         return await _err(request, ex, "/admin/parametres")

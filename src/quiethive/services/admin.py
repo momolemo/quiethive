@@ -7,7 +7,7 @@ import io
 import uuid
 
 from pydantic import ValidationError
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, or_, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload
 
@@ -18,7 +18,7 @@ from ..drivers import registry
 from ..models import (
     Alerte, AuthProvider, Borne, Droit, Equipement, Etablissement, Fermeture, GroupeSalles,
     GroupeUtilisateurs, JetonApi, JetonIndex, Journal, PlageAutorisee, ProfilConstructeur, Salle,
-    SalleBorne, Tache, Utilisateur,
+    SalleBorne, Tache, Utilisateur, code_salle,
 )
 from ..secrets import auth_path, switch_path, vault
 from . import calendrier
@@ -108,6 +108,21 @@ async def salle(ctx: Ctx, id_: uuid.UUID) -> Salle:
                                              selectinload(Salle.bornes).selectinload(Borne.salles),
                                              selectinload(Salle.etablissement)])
     exiger_etablissement(ctx, s.etablissement_id)
+    return s
+
+
+async def renouveler_code(ctx: Ctx, id_: uuid.UUID) -> Salle:
+    """Nouvelle adresse courte : les affiches déjà imprimées de la salle ne mènent plus nulle part."""
+    ctx.exiger("directeur")
+    s = await salle(ctx, id_)
+    ancien = s.code
+    while True:
+        nouveau = code_salle()
+        if not await ctx.db.scalar(select(func.count()).select_from(Salle).where(Salle.code == nouveau)):
+            break
+    s.code = nouveau
+    ctx.journal("config", "code_salle_renouvele", salle_id=s.id, details={"salle": s.nom, "ancien": ancien})
+    await ctx.db.commit()
     return s
 
 
@@ -843,6 +858,11 @@ async def parametres(ctx: Ctx, d: sc.TenantParams) -> None:
         raise Invalide("zone de jours fériés inconnue", "feries_zone")
     t = ctx.tenant
     tm = await ctx.db.merge(t)
+    if "session_appareil_j" in data and data["session_appareil_j"] < tm.session_appareil_j:
+        # durée réduite ou option retirée : les appareils déjà mémorisés suivent tout de suite
+        await ctx.db.execute(text(
+            "UPDATE web_session SET expire_at = LEAST(expire_at, created_at + make_interval(days => :j)) "
+            "WHERE tenant_id = :t AND expire_at IS NOT NULL"), {"j": data["session_appareil_j"], "t": t.id})
     for k, v in data.items():
         setattr(tm, k, v)
     ctx.journal("config", "parametres_modifies", details=data)

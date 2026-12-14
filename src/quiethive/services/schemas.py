@@ -139,6 +139,7 @@ class TenantParams(_M):
     alertes_emails: list[str] | None = None
     academie: str | None = Field(None, max_length=60, description="académie dont suivre les vacances ; vide : aucune")
     feries_zone: str | None = Field(None, max_length=40, description="zone des jours fériés (metropole, alsace-moselle…) ; vide : aucune")
+    session_appareil_j: int | None = Field(None, ge=0, le=90, description="« rester connecté sur cet appareil » : jours (0 : désactivé)")
 
 
 class AllumageIn(_M):

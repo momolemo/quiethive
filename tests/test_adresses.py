@@ -60,7 +60,7 @@ async def test_session_liee_a_son_adresse(c):
     cookie = c.cookies.get("qh_session", domain="beaulieu.quiethive.test")
     autre = await c.get("http://valdeloire.quiethive.test/admin", headers={"Cookie": f"qh_session={cookie}"},
                         follow_redirects=False)
-    assert autre.status_code == 303 and autre.headers["location"] == "/connexion"
+    assert autre.status_code == 303 and autre.headers["location"].startswith("/connexion")
     plateforme = await c.get("http://admin.quiethive.test/plateforme", headers={"Cookie": f"qh_session={cookie}"},
                              follow_redirects=False)
     assert plateforme.status_code == 303

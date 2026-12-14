@@ -33,6 +33,14 @@ l'interface ni par l'API.
   compteur à zéro), un code ne sert qu'une fois. La désactiver demande un code valide ; un appareil perdu se
   règle par une réinitialisation du directeur ou de l'admin.
 - Un mot de passe changé ou réinitialisé, un compte désactivé : les autres sessions du compte sont fermées.
+- Sessions côté serveur (le navigateur ne garde qu'un identifiant aléatoire) : fermées après 30 min
+  d'inactivité, 12 h au plus. « Rester connecté sur cet appareil » est une case **décochée par défaut** ; cochée,
+  la session dure le nombre de jours réglé par la collectivité (30 par défaut, 90 au plus, 0 retire l'option).
+  **Se déconnecter partout** (page Mon compte) ferme toutes les sessions du compte.
+- Les affiches QR ne donnent aucun droit : elles mènent à une adresse courte (`/s/K7P2QX`, code aléatoire de
+  6 caractères), qui demande la connexion puis vérifie les droits sur la salle. Après la connexion, le retour
+  vers la page demandée n'accepte que les adresses de l'application. Une affiche perdue se remplace par une
+  nouvelle adresse : l'ancienne ne mène plus à rien.
 - La page de connexion n'affiche que des messages prévus : un lien piégé ne peut pas y faire écrire un texte.
 - LDAP / Active Directory en LDAPS uniquement ; OIDC avec PKCE. Les adresses saisies par une collectivité ne
   peuvent viser ni la machine elle-même, ni une adresse réservée (métadonnées cloud), ni les services internes

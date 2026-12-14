@@ -17,6 +17,9 @@
         <option value="recommande" {{ 'selected' if tenant.totp_politique == 'recommande' }}>Recommandée</option>
         <option value="admins" {{ 'selected' if tenant.totp_politique == 'admins' }}>Obligatoire pour les admins et directeurs</option>
         <option value="tous" {{ 'selected' if tenant.totp_politique == 'tous' }}>Obligatoire pour tous</option></select></div>
+      <div class="col-md-6"><label class="form-label" for="p-appareil">« Rester connecté sur cet appareil » <span class="form-label-description">jours ; 0 : option retirée</span></label>
+        <input type="number" class="form-control" id="p-appareil" name="session_appareil_j" min="0" max="90" value="{{ tenant.session_appareil_j }}">
+        <div class="form-hint">Proposé à la connexion pour un téléphone ou un ordinateur personnel : utile avec les affiches QR des salles. Sans cette case, la session se ferme après 30 min d'inactivité.</div></div>
     </div>
     <h3 class="card-title">Calendrier scolaire</h3>
     <div class="row g-2 mb-1">

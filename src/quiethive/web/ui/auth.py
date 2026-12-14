@@ -5,9 +5,10 @@ import datetime as dt
 import hmac
 import logging
 import uuid
+from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Request
-from fastapi.responses import RedirectResponse
+from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy import select
 
 from ... import db as dbm
@@ -39,9 +40,19 @@ ERREURS = {
 }
 
 
-def _cookie(resp, tok: str) -> None:
+def _cookie(resp, tok: str, max_age: int = 12 * 3600) -> None:
     resp.set_cookie(ab.COOKIE, tok, httponly=True, secure=settings().qh_cookie_secure, samesite="lax",
-                    max_age=12 * 3600, path="/")
+                    max_age=max_age, path="/")
+
+
+def suite_sure(suite: str | None) -> str | None:
+    """Page où revenir après la connexion (affiche QR, lien d'une alerte) : une page de l'application seulement."""
+    if not suite or len(suite) > 300 or not suite.startswith("/") or suite.startswith("//"):
+        return None
+    if any(c in suite for c in "\\\r\n\t") or suite.startswith(("/connexion", "/deconnexion", "/_tls", "/api/")):
+        return None
+    u = urlsplit(suite)
+    return suite if not (u.scheme or u.netloc) else None
 
 
 async def _providers_oidc(t: Tenant) -> list[AuthProvider]:
@@ -51,7 +62,7 @@ async def _providers_oidc(t: Tenant) -> list[AuthProvider]:
                                      .order_by(AuthProvider.ordre))).all())
 
 
-async def _page_connexion(request: Request, erreur: str | None = None, status: int = 200):
+async def _page_connexion(request: Request, erreur: str | None = None, status: int = 200, suite: str | None = None):
     st = site(request)
     oidc = await _providers_oidc(st.tenant) if st.tenant else []
     ws = await web_session(request)
@@ -60,50 +71,72 @@ async def _page_connexion(request: Request, erreur: str | None = None, status: i
         async with dbm.session() as s:
             tok, ws = await ab.creer_session(s, etape="anonyme")
         request.state.ws = ws
+    if suite and ws.etape == "anonyme":
+        ws.data = {**(ws.data or {}), "parcours": {**(ws.data or {}).get("parcours", {}), "suite": suite}}
+        await save_session(ws)
+    jours = st.tenant.session_appareil_j if st.tenant and st.kind != "plateforme" else 0
     resp = await render(request, "auth/connexion.html", status=status, oidc=oidc, erreur=erreur,
-                        plateforme=st.kind == "plateforme", collectivite=st.tenant)
+                        plateforme=st.kind == "plateforme", collectivite=st.tenant, souvenir_jours=jours)
     if tok:
         _cookie(resp, tok)
     return resp
 
 
 @router.get("/connexion")
-async def page_connexion(request: Request, erreur: str | None = None):
+async def page_connexion(request: Request, erreur: str | None = None, suite: str | None = None):
     message = ERREURS.get(erreur or "")
+    suite = suite_sure(suite)
+    if suite and (ws0 := await web_session(request)) is not None and ws0.etape == "ok":
+        return RedirectResponse(suite, 303)          # déjà connecté : directement à la page demandée
     ws = await web_session(request)
     if ws is not None and (ws.data or {}).get("erreur"):
         # message précis (compte désactivé, aucun rôle…) laissé par la tentative précédente, affiché une fois
         message = ws.data["erreur"]
         ws.data = {k: v for k, v in ws.data.items() if k != "erreur"}
         await save_session(ws)
-    return await _page_connexion(request, message)
+    return await _page_connexion(request, message, suite=suite)
 
 
 async def _retour_erreur(request: Request, code: str, message: str | None = None) -> RedirectResponse:
     """Retour à la page de connexion : un code dans l'adresse, ou un message gardé dans la session anonyme."""
     if message:
+        ancienne = await web_session(request)
+        parcours = {"suite": ((ancienne.data or {}).get("parcours") or {}).get("suite")} if ancienne else {}
         async with dbm.session() as s:
             await ab.detruire_session(s, request.cookies.get(ab.COOKIE))
-            tok, _ = await ab.creer_session(s, etape="anonyme", data={"erreur": message[:300]})
+            tok, _ = await ab.creer_session(s, etape="anonyme", data={"erreur": message[:300], "parcours": parcours})
         resp = RedirectResponse("/connexion", 303)
         _cookie(resp, tok)
         return resp
     return RedirectResponse(f"/connexion?erreur={code}", 303)
 
 
-async def _ouvrir_session(request: Request, **kw) -> RedirectResponse:
-    """Remplace la session anonyme par une session authentifiée (anti-fixation)."""
+async def _ouvrir_session(request: Request, parcours: dict | None = None, **kw) -> RedirectResponse:
+    """Remplace la session précédente par la suivante (anti-fixation), en gardant le parcours de connexion :
+    page où revenir (affiche QR…) et « rester connecté sur cet appareil »."""
     old = request.cookies.get(ab.COOKIE)
+    if parcours is None:
+        ancienne = await web_session(request)
+        parcours = (ancienne.data or {}).get("parcours", {}) if ancienne else {}
+    max_age = 12 * 3600
+    if kw.get("etape") != "ok":
+        kw["data"] = {**kw.get("data", {}), "parcours": parcours}
+    elif parcours.get("souvenir") and kw.get("tenant_id") and not kw.get("platform_user_id"):
+        async with dbm.session() as s:
+            t = await s.get(Tenant, kw["tenant_id"])
+        if t is not None and t.session_appareil_j > 0:
+            kw["expire_at"] = dt.datetime.now(dt.UTC) + dt.timedelta(days=t.session_appareil_j)
+            max_age = t.session_appareil_j * 86400
     async with dbm.session() as s:
         await ab.detruire_session(s, old)
         tok, ws = await ab.creer_session(s, **kw)
-    dest = "/plateforme" if kw.get("platform_user_id") else "/"
+    dest = "/plateforme" if kw.get("platform_user_id") else (suite_sure(parcours.get("suite")) or "/")
     if kw.get("etape") == "totp":
         dest = "/connexion/totp"
     elif kw.get("etape") == "totp_setup":
         dest = "/connexion/totp/activer"
     resp = RedirectResponse(dest, status_code=303)
-    _cookie(resp, tok)
+    _cookie(resp, tok, max_age)
     return resp
 
 
@@ -156,7 +189,8 @@ async def post_connexion(request: Request):
             marquer_connexion(s, tenant, u, u.provider.type, ip)
         await s.commit()
         uid = u.id
-    return await _ouvrir_session(request, tenant_id=tenant.id, utilisateur_id=uid, etape=etape)
+    parcours = {**(ws.data or {}).get("parcours", {}), "souvenir": form.get("souvenir") == "1"}
+    return await _ouvrir_session(request, parcours, tenant_id=tenant.id, utilisateur_id=uid, etape=etape)
 
 
 def _sujet_totp(ws: WebSession) -> str:
@@ -338,7 +372,7 @@ async def oidc_retour(request: Request, code: str = "", state: str = "", error: 
 
 
 @router.get("/connexion/oidc/{provider}")
-async def oidc_depart(request: Request, provider: str):
+async def oidc_depart(request: Request, provider: str, souvenir: str = ""):
     tenant = site(request).tenant
     if tenant is None:
         return RedirectResponse("/", 303)
@@ -354,10 +388,13 @@ async def oidc_depart(request: Request, provider: str):
     except Exception as e:      # découverte, réseau, configuration : le détail va au journal du serveur
         log.warning("OIDC %s (%s) indisponible : %s", p.nom, tenant.slug, e)
         return await _retour_erreur(request, "indisponible")
+    ancienne = await web_session(request)
+    parcours = {**((ancienne.data or {}).get("parcours", {}) if ancienne else {}), "souvenir": souvenir == "1"}
     async with dbm.session() as s:
         await ab.detruire_session(s, request.cookies.get(ab.COOKIE))
         tok, ws = await ab.creer_session(s, etape="oidc", data={"oidc": {**pending, "tenant": str(tenant.id),
-                                                                         "provider": str(p.id)}})
+                                                                         "provider": str(p.id)},
+                                                                "parcours": parcours})
     resp = RedirectResponse(url, status_code=303)
     _cookie(resp, tok)
     return resp
@@ -366,10 +403,35 @@ async def oidc_depart(request: Request, provider: str):
 # ---------------------------------------------------------------------------
 # Compte personnel
 # ---------------------------------------------------------------------------
+async def _sessions(ctx) -> tuple[int, int]:
+    """Sessions ouvertes du compte : (toutes, appareils mémorisés)."""
+    if ctx.user is None:
+        return 0, 0
+    rows = (await ctx.db.execute(select(WebSession.expire_at).where(WebSession.utilisateur_id == ctx.user.id,
+                                                                    WebSession.etape == "ok"))).all()
+    return len(rows), sum(1 for (e,) in rows if e is not None)
+
+
 @router.get("/compte")
 async def compte(request: Request, ctx=CtxDep):
     jetons = [j for j in await svc.jetons(ctx) if ctx.user and j.utilisateur_id == ctx.user.id]
-    return await render(request, "compte.html", jetons=jetons, nouveau=None)
+    return await render(request, "compte.html", jetons=jetons, nouveau=None, sessions=await _sessions(ctx))
+
+
+@router.post("/compte/sessions/fermer")
+async def fermer_mes_sessions(request: Request, ctx=CtxDep):
+    """Téléphone perdu, ordinateur prêté : ferme toutes les sessions du compte, celle-ci comprise."""
+    await form_dict(request)
+    if ctx.user is None:
+        return RedirectResponse("/", 303)
+    ctx.journal("auth", "sessions_fermees")
+    await ab.fermer_sessions(ctx.db, ctx.user.id)
+    await ctx.db.commit()
+    resp = RedirectResponse("/connexion", 303)
+    resp.delete_cookie(ab.COOKIE, path="/")
+    if request.headers.get("HX-Request"):
+        resp = HTMLResponse("", 204, headers={"HX-Redirect": "/connexion"})
+    return resp
 
 
 @router.post("/compte/mot-de-passe")
@@ -437,7 +499,7 @@ async def compte_jeton(request: Request, ctx=CtxDep):
         return await secret_modale(request, "Jeton créé", "Votre jeton est créé. Il s'utilise dans l'en-tête Authorization: Bearer.",
                                    [("Jeton", full)])
     jetons = [j for j in await svc.jetons(ctx) if j.utilisateur_id == ctx.user.id]
-    return await render(request, "compte.html", jetons=jetons, nouveau=full)
+    return await render(request, "compte.html", jetons=jetons, nouveau=full, sessions=await _sessions(ctx))
 
 
 @router.post("/compte/jetons/{jid}/revoquer")

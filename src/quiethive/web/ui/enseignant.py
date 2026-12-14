@@ -3,15 +3,37 @@ from __future__ import annotations
 
 import datetime as dt
 import uuid
+from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Request
 
+from sqlalchemy import select
+from sqlalchemy.orm import selectinload
+
+from ...models import Salle
 from ...services import salles as svc
-from ...services.ctx import ServiceError
+from ...services.ctx import Introuvable, Refus, ServiceError
 from ...services.temps import local, to_utc
 from ..common import CtxDep, action, form_dict, redirect, render, toast
 
 router = APIRouter()
+
+
+def _durees(ctx) -> list[int]:
+    durees = [d for d in (ctx.tenant.durees_min or [30, 60, 90]) if d <= ctx.tenant.duree_max_min]
+    if ctx.tenant.duree_max_min not in durees:
+        durees.append(ctx.tenant.duree_max_min)
+    return durees
+
+
+def _page_salle(request: Request) -> bool:
+    """La requête vient-elle de la page d'une salle (affiche QR) ? htmx envoie l'adresse de la page."""
+    return urlsplit(request.headers.get("HX-Current-URL", "")).path.startswith("/salle/")
+
+
+async def _rendu_carte(request: Request, ctx, c):
+    seule = _page_salle(request)
+    return await render(request, "partials/carte.html", c=c, seule=seule, durees=_durees(ctx) if seule else [])
 
 
 @router.get("/")
@@ -31,16 +53,41 @@ async def cartes_partiel(request: Request, ctx=CtxDep, etablissement: uuid.UUID 
 
 @router.get("/salles/{sid}/carte")
 async def carte(request: Request, sid: uuid.UUID, ctx=CtxDep):
-    return await render(request, "partials/carte.html", c=await svc.carte(ctx, sid))
+    return await _rendu_carte(request, ctx, c=await svc.carte(ctx, sid))
 
 
 @router.get("/salles/{sid}/allumer")
 async def modale_allumer(request: Request, sid: uuid.UUID, ctx=CtxDep):
     c = await svc.carte(ctx, sid)
-    durees = [d for d in (ctx.tenant.durees_min or [30, 60, 90]) if d <= ctx.tenant.duree_max_min]
-    if ctx.tenant.duree_max_min not in durees:
-        durees.append(ctx.tenant.duree_max_min)
-    return await render(request, "partials/modale_allumer.html", c=c, durees=durees)
+    return await render(request, "partials/modale_allumer.html", c=c, durees=_durees(ctx))
+
+
+# ---------------------------------------------------------------------------
+# Affiche QR : adresse courte d'une salle, puis page de la salle seule (téléphone)
+# ---------------------------------------------------------------------------
+@router.get("/s/{code}")
+@router.get("/S/{code}")
+async def adresse_courte(request: Request, code: str, ctx=CtxDep):
+    sid = await ctx.db.scalar(select(Salle.id).where(Salle.code == code.upper()[:12]))
+    if sid is None:
+        return await render(request, "salle_seule.html", c=None, refus="Cette affiche ne correspond à aucune salle "
+                            "(elle a peut-être été renouvelée) : demandez une nouvelle affiche à votre directeur.",
+                            status=404)
+    return redirect(f"/salle/{sid}")
+
+
+@router.get("/salle/{sid}")
+async def salle_seule(request: Request, sid: uuid.UUID, ctx=CtxDep):
+    try:
+        c = await svc.carte(ctx, sid)
+    except Introuvable:
+        return await render(request, "salle_seule.html", c=None, refus="Salle introuvable.", status=404)
+    except Refus:
+        s = await ctx.db.get(Salle, sid, options=[selectinload(Salle.etablissement)])
+        return await render(request, "salle_seule.html", c=None, status=403,
+                            refus=f"Vous n'avez pas de droit sur la salle {s.nom} ({s.etablissement.nom}) : "
+                                  "demandez-le à votre directeur ou à votre référent numérique.")
+    return await render(request, "salle_seule.html", c=c, seule=True, durees=_durees(ctx))
 
 
 @router.post("/salles/{sid}/allumer")
@@ -51,7 +98,7 @@ async def allumer(request: Request, sid: uuid.UUID, ctx=CtxDep):
         c = await svc.allumer(ctx, sid, int(f.get("duree_min", 60)))
     except ServiceError as e:
         return toast(e.message)
-    resp = await render(request, "partials/carte.html", c=c)
+    resp = await _rendu_carte(request, ctx, c=c)
     resp.headers["HX-Trigger"] = "fermer-modale"
     return resp
 
@@ -63,7 +110,7 @@ async def prolonger(request: Request, sid: uuid.UUID, ctx=CtxDep):
         c = await svc.prolonger(ctx, sid)
     except ServiceError as e:
         return toast(e.message)
-    return await render(request, "partials/carte.html", c=c)
+    return await _rendu_carte(request, ctx, c=c)
 
 
 @router.post("/salles/{sid}/eteindre")
@@ -73,7 +120,7 @@ async def eteindre(request: Request, sid: uuid.UUID, ctx=CtxDep):
         c = await svc.eteindre(ctx, sid)
     except ServiceError as e:
         return toast(e.message)
-    resp = await render(request, "partials/carte.html", c=c)
+    resp = await _rendu_carte(request, ctx, c=c)
     resp.headers["HX-Trigger"] = "fermer-modale"
     return resp
 
@@ -109,7 +156,7 @@ async def planifier(request: Request, sid: uuid.UUID, ctx=CtxDep):
         c = await svc.carte(ctx, sid)
     except ServiceError as e:
         return toast(e.message)
-    resp = await render(request, "partials/carte.html", c=c)
+    resp = await _rendu_carte(request, ctx, c=c)
     resp.headers["HX-Trigger"] = "fermer-modale"
     return resp
 
@@ -144,7 +191,7 @@ async def modifier_creneau(request: Request, cid: uuid.UUID, ctx=CtxDep):
         return toast(e.message)
     if f.get("retour") == "agenda":
         return redirect("/creneaux", request)
-    resp = await render(request, "partials/carte.html", c=c)
+    resp = await _rendu_carte(request, ctx, c=c)
     resp.headers["HX-Trigger"] = "fermer-modale"
     return resp
 
@@ -162,6 +209,6 @@ async def annuler_creneau(request: Request, cid: uuid.UUID, ctx=CtxDep):
         return toast(e.message)
     if f.get("retour") == "agenda":
         return redirect("/creneaux", request)
-    resp = await render(request, "partials/carte.html", c=await svc.carte(ctx, sid))
+    resp = await _rendu_carte(request, ctx, c=await svc.carte(ctx, sid))
     resp.headers["HX-Trigger"] = "fermer-modale"
     return resp

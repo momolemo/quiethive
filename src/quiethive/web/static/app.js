@@ -36,6 +36,31 @@
   });
   document.body.addEventListener("fermer-modale", () => { const m = modale(); if (m) m.hide(); });
 
+  // Affiches QR : impression, rechargement de l'aperçu, cocher / décocher les salles
+  document.addEventListener("click", (e) => {
+    if (e.target.closest("[data-imprimer]")) { window.print(); return; }
+    const c = e.target.closest("[data-cocher],[data-decocher]");
+    if (c) {
+      e.preventDefault();
+      const nom = c.dataset.cocher || c.dataset.decocher;
+      document.querySelectorAll(`input[type=checkbox][name="${nom}"]`).forEach((x) => { x.checked = "cocher" in c.dataset; });
+    }
+  });
+  document.addEventListener("change", (e) => {
+    if (e.target.matches("[data-soumettre]")) {
+      // autre établissement : on repart de toutes ses salles
+      e.target.form.querySelectorAll('input[name="salles"]').forEach((x) => x.remove());
+      e.target.form.submit();
+    }
+  });
+
+  // Connexion par l'ENT : la case « rester connecté » suit le lien du fournisseur
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest("a[data-oidc]");
+    const c = document.getElementById("souvenir");
+    if (a && c && c.checked) { e.preventDefault(); window.location = a.getAttribute("href") + "?souvenir=1"; }
+  });
+
   // Extinction proche : le titre de l'onglet le dit aussi (utile quand la page est en arrière-plan)
   const titre = document.title;
   const majTitre = () => {

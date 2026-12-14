@@ -24,7 +24,7 @@ from ...config import settings
 from ...drivers import profil as profilm
 from ...models import AuthProvider, JetonApi, JetonIndex, Tenant, Utilisateur
 from ...services import admin as svc
-from ...services import calendrier, fichiers, salles, stats
+from ...services import affiches, calendrier, fichiers, salles, stats
 from ...services import schemas as sc
 from ...services.ctx import Ctx, Introuvable, Invalide
 from ...services.temps import local
@@ -165,6 +165,23 @@ async def une_salle(salle_id: uuid.UUID, ctx: Ctx = C):
 @router.post("/salles/{salle_id}/allumage", tags=["pilotage"])
 async def allumer(salle_id: uuid.UUID, d: sc.AllumageIn, ctx: Ctx = C):
     return (await salles.allumer(ctx, salle_id, d.duree_min)).as_dict()
+
+
+@router.post("/salles/{salle_id}/code", tags=["référentiel"])
+async def renouveler_code(salle_id: uuid.UUID, ctx: Ctx = C):
+    """Nouvelle adresse courte pour l'affiche QR de la salle : les anciennes affiches ne mènent plus à rien."""
+    s = await svc.renouveler_code(ctx, salle_id)
+    return {"code": s.code, "adresse": affiches.adresse(ctx.tenant.slug, s.code)}
+
+
+@router.get("/salles/{salle_id}/qr.svg", tags=["référentiel"], response_class=Response)
+async def qr_salle(salle_id: uuid.UUID, taille_cm: float = Query(7, ge=2, le=15), noir_blanc: bool = False,
+                   ctx: Ctx = C):
+    """QR code de l'affiche de la salle (SVG, logo au centre)."""
+    ctx.exiger("directeur")
+    s = await svc.salle(ctx, salle_id)
+    return Response(affiches.svg(affiches.adresse(ctx.tenant.slug, s.code), taille_cm * 10, noir_blanc),
+                    media_type="image/svg+xml")
 
 
 @router.post("/salles/{salle_id}/prolongation", tags=["pilotage"])
@@ -586,7 +603,7 @@ async def revoquer_jeton(jeton_id: uuid.UUID, ctx: Ctx = C):
 # Paramètres, journal, alertes, statistiques, fichiers
 # ---------------------------------------------------------------------------
 TP = ("slug", "nom", "totp_politique", "prealumage_min", "demarrage_s", "duree_max_min", "durees_min",
-      "retention_mesures_j", "retention_journal_j", "alertes_emails", "academie", "feries_zone")
+      "retention_mesures_j", "retention_journal_j", "alertes_emails", "academie", "feries_zone", "session_appareil_j")
 
 
 @router.get("/parametres", tags=["administration"])

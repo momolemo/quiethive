@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{# Page d'une salle, ouverte depuis son affiche QR : pensée pour le téléphone. #}
+{% block titre %}{{ c.salle.nom if c else "Salle" }}{% endblock %}
+{% block entete %}{% endblock %}
+{% block contenu %}
+<div class="salle-seule mx-auto">
+{% if c %}
+  <div id="seule" hx-get="/salles/{{ c.salle.id }}/carte" hx-trigger="every 5s" hx-swap="innerHTML">
+    {% include "partials/carte.html" %}
+  </div>
+  <p class="text-center mt-3"><a href="/"><i class="ti ti-layout-grid me-1" aria-hidden="true"></i>Toutes mes salles</a></p>
+{% else %}
+  <div class="card">{{ ui.vide("Salle non disponible", refus, "lock") }}</div>
+  <p class="text-center mt-3"><a href="/"><i class="ti ti-layout-grid me-1" aria-hidden="true"></i>Mes salles</a></p>
+{% endif %}
+</div>
+{% endblock %}

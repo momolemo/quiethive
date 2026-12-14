@@ -89,12 +89,16 @@
               {{ lien('/admin', 'Tableau de bord', 'layout-dashboard', path == '/admin') }}
             {% endif %}
             {% if ctx.au_moins('admin') %}
-              {% call groupe('Parc', 'building-community', path.startswith(('/admin/etablissements', '/admin/salles', '/admin/equipements', '/admin/bornes', '/admin/profils')), 'parc') %}
+              {% call groupe('Parc', 'building-community', path.startswith(('/admin/etablissements', '/admin/salles', '/admin/equipements', '/admin/bornes', '/admin/profils', '/admin/affiches')), 'parc') %}
                 {{ item('/admin/etablissements', 'Établissements et salles', 'school') }}
+                {{ item('/admin/affiches', 'Affiches QR des salles', 'qrcode') }}
                 {{ item('/admin/equipements', 'Switchs et contrôleurs', 'server-2') }}
                 {{ item('/admin/bornes', 'Bornes', 'access-point') }}
                 {{ item('/admin/profils', 'Profils constructeurs', 'file-code') }}
               {% endcall %}
+            {% endif %}
+            {% if ctx.au_moins('directeur') and not ctx.au_moins('admin') %}
+              {{ lien('/admin/affiches', 'Affiches QR', 'qrcode', path.startswith('/admin/affiches')) }}
             {% endif %}
             {% if ctx.au_moins('directeur') %}
               {{ lien('/admin/utilisateurs', 'Utilisateurs', 'users', path.startswith(('/admin/utilisateurs', '/admin/droits'))) }}

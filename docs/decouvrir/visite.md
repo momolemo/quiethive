@@ -49,6 +49,16 @@ pourra s'allumer. Planifier reste possible.
 
 ![Ordinateur, thème sombre](../assets/captures/enseignant-sombre.webp)
 
+### L'affiche QR de la salle
+
+Le QR code collé près de la porte ouvre la page de cette salle seule, avec les durées en gros boutons. Il faut
+toujours se connecter (une fois, avec « rester connecté sur cet appareil » sur son téléphone) et avoir un droit
+sur la salle.
+
+<div class="qh-mobiles" markdown>
+![Page d'une salle ouverte depuis son affiche](../assets/captures/enseignant-salle-qr.webp)
+</div>
+
 ### Son compte
 
 Mot de passe, double authentification (application TOTP) et jetons personnels pour l'API.
@@ -70,6 +80,13 @@ En école primaire, le directeur choisit qui peut allumer et planifier dans chaq
 groupe.
 
 ![Droits sur les salles](../assets/captures/directeur-droits.webp)
+
+### Affiches QR
+
+Une affiche par page A4 ou une planche d'étiquettes à découper, QR code de 2 à 15 cm avec le logo au centre,
+nom de la salle et de l'école en gros, couleur ou noir et blanc. Téléchargement en SVG ou PNG.
+
+![Planche d'étiquettes QR](../assets/captures/directeur-affiches.webp)
 
 ### Statistiques
 

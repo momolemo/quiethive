@@ -2,12 +2,12 @@
 
 La version 1.0 couvre le pilotage, la planification, la conformité et l'exploitation multi-collectivités.
 Depuis : **calendrier scolaire officiel** (vacances de l'académie et jours fériés, mis à jour chaque jour),
-**avertissement avant l'extinction** avec un bouton « + 15 min ».
+**avertissement avant l'extinction** avec un bouton « + 15 min », **affiches QR des salles** (QR code avec le
+logo, taille réglable, impression A4 ou planche d'étiquettes) et « rester connecté sur cet appareil ».
 Prochaines étapes envisagées :
 
 ## Pour les écoles
 
-- **Un QR code par salle** : une affiche dans la classe, qui mène directement à la carte de la salle.
 - **Droits temporaires** pour les remplaçants, retirés automatiquement à la date prévue.
 - **Rapport de conformité** mensuel en PDF, pour le conseil d'école ou les élus.
 - **Plages horaires choisies à la création** d'un établissement, avec des modèles (école, collège, mercredi

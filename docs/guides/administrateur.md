@@ -54,6 +54,10 @@ coupée 30 s, pour vérifier sur place que c'est la bonne.
 
 QuietHive ne devine rien : chaque association salle–borne est déclarée par vous.
 
+La carte **Affiche QR** de la fiche montre le QR code de la salle, à imprimer ou à télécharger ;
+**Parc → Affiches QR des salles** imprime toutes les salles d'un établissement d'un coup (voir le
+[guide du directeur](directeur.md#les-affiches-qr-des-salles)).
+
 ![Une salle et ses bornes](../assets/captures/admin-salle.webp)
 
 ## 4. Un modèle de switch non couvert
@@ -69,7 +73,8 @@ vérifiez-le sur un vrai port avec le panneau de test avant de l'utiliser.
   Entra ID, Keycloak, Google), et faites correspondre groupes et rôles (enseignant, directeur, admin).
 - **Utilisateurs** : comptes locaux, rattachement aux établissements, rôles.
 - **Réglages → Paramètres** : double authentification recommandée ou imposée, calendrier scolaire, durées
-  d'allumage proposées et maximum, pré-allumage des créneaux, conservation des données, adresses des alertes.
+  d'allumage proposées et maximum, pré-allumage des créneaux, conservation des données, adresses des alertes, durée de « rester connecté sur
+  cet appareil » (30 jours par défaut ; 0 retire la case, et les appareils déjà mémorisés sont déconnectés).
 
 ## 6. Tout importer d'un coup
 

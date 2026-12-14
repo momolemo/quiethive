@@ -29,6 +29,19 @@ Si votre collectivité utilise un annuaire ou l'ENT, les comptes se créent à l
 transmettre à l'enseignant. Vous pouvez aussi réinitialiser un mot de passe ou la double authentification d'un
 enseignant de votre école.
 
+## Les affiches QR des salles
+
+**Affiches QR** : choisissez les salles, la taille du QR code (de 2 à 15 cm : 4 cm pour une étiquette près de
+la porte, 12 cm pour une affiche lisible de loin), une affiche par page A4 ou une planche d'étiquettes à
+découper, en couleur ou en noir et blanc, puis **Imprimer**. Chaque affiche porte le nom de la salle et de
+l'école, en gros, et l'adresse courte à taper à la main si besoin. **SVG** et **PNG** téléchargent le QR code
+seul, pour l'intégrer à vos propres documents.
+
+Une affiche perdue, ou une salle qui change d'usage ? **Nouvelle adresse** : les affiches déjà imprimées de
+cette salle ne mènent plus nulle part, imprimez la nouvelle.
+
+![Planche d'étiquettes QR](../assets/captures/directeur-affiches.webp)
+
 ## Suivre l'activité
 
 - **Tableau de bord** : bornes qui émettent, équipements injoignables, heures d'émission sur 7 jours, heures

@@ -179,3 +179,42 @@ textarea.mono{font-family:var(--tblr-font-monospace);font-size:.85rem}
   --tblr-btn-hover-bg:#fff;--tblr-btn-hover-color:var(--qh-bleu-nuit);--tblr-btn-hover-border-color:#fff;font-weight:700;white-space:nowrap;
   min-height:44px;font-size:16px}
 @media (prefers-reduced-motion:reduce){.carte-salle .avertissement-extinction>i{animation:none}}
+
+/* Page d'une salle ouverte depuis son affiche QR (téléphone d'abord) */
+.salle-seule{max-width:480px}
+.carte-seule .salle-nom{font-size:28px;line-height:34px}
+.carte-seule .durees .btn{min-height:56px;font-size:18px}
+
+/* Affiches QR : aperçu à l'écran sur feuille A4, impression exacte (tailles en cm) */
+.feuille{background:#fff;color:#14213D;width:210mm;max-width:100%;margin:0 auto 24px;padding:12mm;
+  box-shadow:0 2px 12px rgba(20,33,61,.15);border-radius:4px}
+.affiche{min-height:297mm;display:flex;flex-direction:column;align-items:center;position:relative}
+.affiche-marque{height:12mm;align-self:flex-start}
+.affiche-centre{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:4mm}
+.affiche-salle{font-family:var(--qh-display);font-weight:700;font-size:clamp(28pt,calc(var(--taille-qr) * 4),54pt);line-height:1.05;margin:0;color:#14213D;overflow-wrap:anywhere}
+.affiche-etab{font-size:16pt;color:#3D4A66}
+.affiche-qr svg{display:block}
+.affiche-consigne{font-size:16pt;font-weight:600;margin:2mm 0 0}
+.affiche-adresse{font-family:var(--qh-mono, monospace);font-size:12pt;color:#3D4A66;margin:0;overflow-wrap:anywhere}
+.affiche-actions{position:absolute;top:0;right:0;display:flex;gap:6px}
+.affiche-nb,.affiche-nb .affiche-salle,.affiche-nb .affiche-etab,.affiche-nb .affiche-adresse{color:#000}
+.affiche-nb .affiche-marque{filter:grayscale(1) contrast(1.4)}
+.affiches-planche{display:flex;flex-wrap:wrap;align-content:flex-start;gap:0}
+.etiquette{width:max(45mm,calc(var(--taille-qr) + 10mm));padding:4mm;border:1px dashed #9AA3B5;display:flex;flex-direction:column;align-items:center;text-align:center;gap:1.5mm}
+.etiquette-salle{font-family:var(--qh-display);font-weight:700;color:#14213D;line-height:1.1;font-size:clamp(10pt,calc(var(--taille-qr) * 2.4),26pt);overflow-wrap:anywhere}
+.etiquette-etab{font-size:clamp(7pt,calc(var(--taille-qr) * 1.1),11pt);color:#3D4A66;line-height:1.2}
+.etiquette-adresse{font-family:var(--qh-mono, monospace);font-size:7pt;color:#3D4A66;overflow-wrap:anywhere}
+.affiche-nb .etiquette-salle,.affiche-nb .etiquette-etab,.affiche-nb .etiquette-adresse{color:#000}
+@media print{
+  @page{size:A4 portrait;margin:10mm}
+  html,body,.page,.page-wrapper,.page-body{background:#fff!important}
+  .navbar,header,footer,.footer,.page-header,.no-print,#toast,.modal{display:none!important}
+  .container-xl,.page-body{max-width:none!important;margin:0!important;padding:0!important}
+  .feuille{width:auto;margin:0;padding:0;box-shadow:none;border-radius:0}
+  .affiches-page .affiche{min-height:0;height:276mm;break-after:page}
+  .affiches-page .affiche:last-child{break-after:auto}
+  .etiquette{break-inside:avoid}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+.qr-apercu{width:160px}
+.qr-apercu svg{width:100%;height:auto;display:block}

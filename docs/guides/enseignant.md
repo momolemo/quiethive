@@ -13,6 +13,13 @@ FreeOTP…) donne un code à 6 chiffres à chaque connexion. Pour la désactiver
 **Mon compte** : saisissez le code actuel, puis cliquez sur **Désactiver**. **Téléphone perdu ?** Demandez à votre
 directeur de réinitialiser la double authentification.
 
+### Rester connecté sur votre téléphone
+
+Cochez **Rester connecté sur cet appareil** pour ne pas retaper votre mot de passe pendant 30 jours (durée
+réglée par la collectivité). Seulement sur votre téléphone ou votre ordinateur personnel, **jamais sur un poste
+partagé** de la salle des maîtres. Téléphone perdu ? Page **Mon compte**, **Se déconnecter partout** (depuis
+n'importe quel ordinateur), ou demandez-le à votre directeur.
+
 ## Allumer le Wi-Fi d'une salle
 
 1. Sur la page **Mes salles**, repérez la carte de la salle.
@@ -62,9 +69,16 @@ créneaux à venir ; vous pouvez y modifier ou supprimer un créneau, ou une seu
 | **Injoignable** | Le matériel ne répond pas. Le service informatique est prévenu automatiquement. |
 | **Aucune borne associée** | La salle n'a pas encore de borne déclarée : voyez avec le service informatique. |
 
-## Sur téléphone
+## Sur téléphone : l'affiche QR de la salle
 
 QuietHive fonctionne aussi sur téléphone et tablette : même adresse, mêmes boutons.
+
+Si une affiche QuietHive est collée près de la porte, scannez-la avec l'appareil photo du téléphone : la page
+de **cette salle** s'ouvre, avec les durées directement (un toucher pour allumer). La première fois, il faut
+se connecter ; vous revenez ensuite tout seul sur la salle. Le QR code ne donne aucun droit : si la salle ne
+vous est pas attribuée, la page le dit et vous indique à qui le demander.
+
+![Page d'une salle ouverte depuis son affiche](../assets/captures/enseignant-salle-qr.webp){ width="320" }
 
 ## Une question ?
 

@@ -29,6 +29,15 @@ def tenant_fk() -> Mapped[uuid.UUID]:
                          server_default=text("NULLIF(current_setting('app.tenant_id', true), '')::uuid"))
 
 
+# Code court d'une salle (affiche QR) : sans 0/O ni 1/I/L, lisible et recopiable à la main
+ALPHABET_CODE = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
+
+
+def code_salle() -> str:
+    import secrets
+    return "".join(secrets.choice(ALPHABET_CODE) for _ in range(6))
+
+
 def created() -> Mapped[dt.datetime]:
     return mapped_column(DateTime(timezone=True), server_default=func.now())
 
@@ -54,6 +63,8 @@ class Tenant(Base):
     # Calendrier officiel : vacances de l'académie, jours fériés de la zone ("" = non suivi)
     academie: Mapped[str] = mapped_column(String(60), default="", server_default="")
     feries_zone: Mapped[str] = mapped_column(String(40), default="", server_default="")
+    # « Rester connecté sur cet appareil » : durée en jours (0 = option absente de la page de connexion)
+    session_appareil_j: Mapped[int] = mapped_column(Integer, default=30, server_default="30")
     created_at: Mapped[dt.datetime] = created()
 
 
@@ -83,6 +94,7 @@ class WebSession(Base):
     data: Mapped[dict] = mapped_column(JSONB, default=dict)
     created_at: Mapped[dt.datetime] = created()
     last_seen: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    expire_at: Mapped[dt.datetime | None]      # appareil mémorisé : valable jusque-là, sans limite d'inactivité
 
 
 class PeriodeOfficielle(Base):
@@ -197,9 +209,10 @@ class Salle(Base):
     tenant_id: Mapped[uuid.UUID] = tenant_fk()
     etablissement_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("etablissement.id", ondelete="CASCADE"), index=True)
     nom: Mapped[str] = mapped_column(String(200))
+    code: Mapped[str] = mapped_column(String(12), default=code_salle)        # adresse courte : /s/<code>
     etablissement: Mapped[Etablissement] = relationship(back_populates="salles")
     bornes: Mapped[list["Borne"]] = relationship(secondary="salle_borne", back_populates="salles", order_by="Borne.libelle")
-    __table_args__ = (UniqueConstraint("etablissement_id", "nom"),)
+    __table_args__ = (UniqueConstraint("etablissement_id", "nom"), UniqueConstraint("tenant_id", "code", name="uq_salle_tenant_code"))
 
 
 class GroupeSalles(Base):
