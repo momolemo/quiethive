@@ -40,7 +40,7 @@ jobs:
       QH_TEST_ADMIN_URL: postgresql://quiethive:quiethive@127.0.0.1:5432/postgres
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
           cache: pip
