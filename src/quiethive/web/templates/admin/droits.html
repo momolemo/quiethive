@@ -3,23 +3,27 @@
 {% block titre %}Droits sur les salles{% endblock %}
 {% block pretitre %}<div class="page-pretitle"><a href="/admin/utilisateurs">Utilisateurs</a></div>{% endblock %}
 {% block actions %}
+<div class="btn-list">
+{{ ui.bouton_modale("m-remplacement", "Remplacement", "user-share", cls="btn") }}
 {{ ui.bouton_modale("m-droit", "Attribuer un droit", "key") }}
+</div>
 {% endblock %}
 {% block contenu %}
 <div class="card mb-3">
   <div class="card-body pb-0"><p class="text-secondary">Droit = (utilisateur ou groupe) × (salle ou groupe de salles) × (allumer, planifier). En primaire, le directeur attribue chaque enseignant à sa salle ; en secondaire, tous les enseignants ont un droit sur toutes les salles de l'établissement.</p></div>
   <div class="table-responsive">
   <table class="table table-vcenter card-table">
-    <thead><tr><th>Qui</th><th>Où</th><th>Allumer</th><th>Planifier</th><th></th></tr></thead>
+    <thead><tr><th>Qui</th><th>Où</th><th>Allumer</th><th>Planifier</th><th>Période</th><th></th></tr></thead>
     <tbody>
     {% for d in droits %}
     <tr>
       <td>{% if d.utilisateur_id %}{{ users[d.utilisateur_id].login if d.utilisateur_id in users else '?' }}{% else %}<i class="ti ti-users-group me-1" aria-hidden="true"></i>{{ (gu|selectattr('id','equalto',d.groupe_utilisateurs_id)|first).nom }}{% endif %}</td>
       <td>{% if d.salle_id %}{{ salles[d.salle_id].nom if d.salle_id in salles else '?' }}{% else %}<i class="ti ti-folders me-1" aria-hidden="true"></i>{{ (gs|selectattr('id','equalto',d.groupe_salles_id)|first).nom }}{% endif %}</td>
       <td>{% if d.allumer %}<i class="ti ti-check text-green" aria-label="oui"></i>{% endif %}</td><td>{% if d.planifier %}<i class="ti ti-check text-green" aria-label="oui"></i>{% endif %}</td>
+      <td>{{ ui.periode_droit(d) }}{% if d.motif %}<div class="small text-secondary">{{ d.motif }}</div>{% endif %}</td>
       <td class="text-end"><form method="post" action="/admin/droits/{{ d.id }}/supprimer">{{ ui.csrf_input(csrf) }}<button class="btn btn-sm btn-ghost-danger">Retirer</button></form></td>
     </tr>
-    {% else %}<tr><td colspan="5" class="text-secondary">Aucun droit attribué.</td></tr>{% endfor %}
+    {% else %}<tr><td colspan="6" class="text-secondary">Aucun droit attribué.</td></tr>{% endfor %}
     </tbody>
   </table>
   </div>
@@ -62,6 +66,18 @@
   <label class="form-label">Peut</label>
   <label class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="allumer" checked><span class="form-check-label">allumer</span></label>
   <label class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="planifier" checked><span class="form-check-label">planifier</span></label>
+  {{ ui.champs_periode("d", aujourd_hui) }}
+  <div class="mt-2"><label class="form-label" for="d-motif">Motif <span class="form-label-description">facultatif</span></label><input type="text" class="form-control" id="d-motif" name="motif" maxlength="200" placeholder="Remplacement, projet, stage…"></div>
+{% endcall %}
+{% call ui.modale("m-remplacement", "Remplacement", "/admin/droits/remplacement", csrf, bouton="Enregistrer", icone="user-share") %}
+  <p class="text-secondary">Le remplaçant reçoit les mêmes salles que l'enseignant absent, pour la période choisie. À la fin, ses droits et ses créneaux sont retirés automatiquement.</p>
+  <div class="mb-3"><label class="form-label" for="r-remplace">Enseignant absent</label><select class="form-select" id="r-remplace" name="remplace_id" required>{% for u in users.values() if u.role == 'enseignant' %}<option value="{{ u.id }}">{{ u.nom or u.login }} ({{ u.login }})</option>{% endfor %}</select></div>
+  <div class="mb-3"><label class="form-label" for="r-remplacant">Remplaçant</label><select class="form-select" id="r-remplacant" name="remplacant_id" required>{% for u in users.values() if u.role == 'enseignant' %}<option value="{{ u.id }}">{{ u.nom or u.login }} ({{ u.login }})</option>{% endfor %}</select>
+    <div class="form-hint">Pas encore de compte ? Créez-le d'abord dans <a href="/admin/utilisateurs">Utilisateurs</a>.</div></div>
+  <div class="row g-2">
+    <div class="col-6"><label class="form-label" for="r-debut">À partir du</label><input type="date" class="form-control" id="r-debut" name="debut" min="{{ aujourd_hui }}" value="{{ aujourd_hui }}"></div>
+    <div class="col-6"><label class="form-label" for="r-fin">Jusqu'au (inclus)</label><input type="date" class="form-control" id="r-fin" name="fin" min="{{ aujourd_hui }}" required></div>
+  </div>
 {% endcall %}
 {% for kind, titre in [('utilisateurs', "Nouveau groupe d'utilisateurs"), ('salles', 'Nouveau groupe de salles')] %}
 {% call ui.modale("m-groupe-" ~ kind, titre, "/admin/groupes/" ~ kind, csrf) %}

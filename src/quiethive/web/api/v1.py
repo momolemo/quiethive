@@ -511,14 +511,18 @@ async def reinit_totp(utilisateur_id: uuid.UUID, ctx: Ctx = C):
 
 @router.get("/droits", tags=["utilisateurs"])
 async def droits(ctx: Ctx = C):
-    return [ser(d, "id", "utilisateur_id", "groupe_utilisateurs_id", "salle_id", "groupe_salles_id", "allumer",
-                "planifier") for d in await svc.droits(ctx)]
+    return [ser(d, "id", "utilisateur_id", "groupe_utilisateurs_id", "salle_id", "groupe_salles_id", "allumer", "planifier", "debut", "fin", "motif") for d in await svc.droits(ctx)]
 
 
 @router.post("/droits", tags=["utilisateurs"], status_code=201)
 async def creer_droit(d: sc.DroitIn, ctx: Ctx = C):
-    return ser(await svc.creer_droit(ctx, d), "id", "utilisateur_id", "groupe_utilisateurs_id", "salle_id",
-               "groupe_salles_id", "allumer", "planifier")
+    return ser(await svc.creer_droit(ctx, d), "id", "utilisateur_id", "groupe_utilisateurs_id", "salle_id", "groupe_salles_id", "allumer", "planifier", "debut", "fin", "motif")
+
+
+@router.post("/droits/remplacement", tags=["utilisateurs"], status_code=201)
+async def creer_remplacement(d: sc.RemplacementIn, ctx: Ctx = C):
+    """Remplaçant : mêmes salles que l'enseignant remplacé, jusqu'à la date de fin (retirées automatiquement)."""
+    return [ser(x, "id", "utilisateur_id", "groupe_utilisateurs_id", "salle_id", "groupe_salles_id", "allumer", "planifier", "debut", "fin", "motif") for x in await svc.creer_remplacement(ctx, d)]
 
 
 @router.delete("/droits/{droit_id}", tags=["utilisateurs"], status_code=204)

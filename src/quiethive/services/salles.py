@@ -36,6 +36,7 @@ class Carte:
     reste_min: int | None = None            # actif et extinction proche : minutes restantes (arrondi au-dessus)
     peut_prolonger: bool = False            # la plage autorisée laisse le temps de prolonger
     fin_plage: dt.datetime | None = None
+    acces_jusqu_au: dt.date | None = None   # droit temporaire (remplaçant) : dernier jour d'accès
 
     def as_dict(self) -> dict:
         return {
@@ -46,6 +47,7 @@ class Carte:
             "prochain_creneau": [self.prochain[0].isoformat(), self.prochain[1].isoformat()] if self.prochain else None,
             "autorise": self.autorise, "autorise_a_partir_de": self.ouverture.isoformat() if self.ouverture else None,
             "extinction_dans_min": self.reste_min, "prolongeable": self.peut_prolonger,
+            "acces_jusqu_au": self.acces_jusqu_au.isoformat() if self.acces_jusqu_au else None,
             "bornes": [{"id": str(b.id), "libelle": b.libelle, "etat": b.etat, "clients": b.clients}
                        for b in self.salle.bornes],
         }
@@ -109,13 +111,19 @@ async def cartes(ctx: Ctx, etablissement_id: uuid.UUID | None = None) -> list[Ca
     salles = await droits.salles_visibles(ctx, "allumer", etablissement_id)
     planif = {s.id for s in await droits.salles_visibles(ctx, "planifier", etablissement_id)}
     etats = await etats_salles(ctx.db, ctx.tenant, salles, ctx.now)
-    return [_carte(etats[s.id], True, s.id in planif, ctx.now) for s in salles]
+    fins = await droits.fins_des_droits(ctx, salles)
+    out = [_carte(etats[s.id], True, s.id in planif, ctx.now) for s in salles]
+    for c in out:
+        c.acces_jusqu_au = fins.get(c.salle.id)
+    return out
 
 
 async def carte(ctx: Ctx, salle_id: uuid.UUID) -> Carte:
     s = await droits.salle_autorisee(ctx, salle_id, "allumer")
     e = (await etats_salles(ctx.db, ctx.tenant, [s], ctx.now))[s.id]
-    return _carte(e, True, await droits.peut(ctx, s, "planifier"), ctx.now)
+    c = _carte(e, True, await droits.peut(ctx, s, "planifier"), ctx.now)
+    c.acces_jusqu_au = await droits.fin_des_droits(ctx, s)
+    return c
 
 
 async def _reconcilier(ctx: Ctx) -> None:
@@ -244,12 +252,27 @@ async def _valider_creneau(ctx: Ctx, s: Salle, debut: dt.datetime, fin: dt.datet
                           f"{', chaque semaine' if c.hebdo else ''})", "debut")
 
 
+async def _limite_du_droit(ctx: Ctx, s: Salle, debut: dt.datetime, hebdo: bool,
+                           jusqu_au: dt.date | None) -> dt.date | None:
+    """Droit temporaire : pas de créneau après sa fin ; une répétition hebdomadaire s'arrête au dernier jour."""
+    fin_droit = await droits.fin_des_droits(ctx, s, "planifier")
+    if fin_droit is None:
+        return jusqu_au
+    if local(debut).date() > fin_droit:
+        raise Invalide(f"votre accès à {s.nom} s'arrête le {fin_droit.strftime('%d/%m/%Y')} : "
+                       "planifiez avant cette date")
+    if hebdo and (jusqu_au is None or jusqu_au > fin_droit):
+        return fin_droit
+    return jusqu_au
+
+
 async def planifier(ctx: Ctx, salle_id: uuid.UUID, debut: dt.datetime, fin: dt.datetime, hebdo: bool = False,
                     jusqu_au: dt.date | None = None, commentaire: str = "") -> Creneau:
     ctx.exiger_portee("pilotage")
     s = await droits.salle_autorisee(ctx, salle_id, "planifier")
     if not s.bornes:
         raise Invalide("aucune borne n'est associée à cette salle")
+    jusqu_au = await _limite_du_droit(ctx, s, debut, hebdo, jusqu_au)
     await _valider_creneau(ctx, s, debut, fin, hebdo, jusqu_au)
     c = Creneau(tenant_id=ctx.tenant.id, salle_id=s.id, debut=debut, fin=fin, hebdo=hebdo,
                 jusqu_au=jusqu_au if hebdo else None, exceptions=[], commentaire=commentaire[:200],
@@ -282,6 +305,7 @@ async def modifier_creneau(ctx: Ctx, creneau_id: uuid.UUID, debut: dt.datetime, 
     ctx.exiger_portee("pilotage")
     c = await get_creneau(ctx, creneau_id, modifier=True)
     s = await ctx.db.get(Salle, c.salle_id)
+    jusqu_au = await _limite_du_droit(ctx, s, debut, hebdo, jusqu_au)
     await _valider_creneau(ctx, s, debut, fin, hebdo, jusqu_au, ignorer=c.id)
     c.debut, c.fin, c.hebdo, c.jusqu_au, c.commentaire = debut, fin, hebdo, jusqu_au if hebdo else None, commentaire[:200]
     ctx.journal("pilotage", "creneau_modifie", salle_id=c.salle_id,

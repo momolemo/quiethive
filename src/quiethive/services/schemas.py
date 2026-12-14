@@ -102,6 +102,18 @@ class DroitIn(_M):
     groupe_salles_id: uuid.UUID | None = None
     allumer: bool = True
     planifier: bool = True
+    debut: dt.date | None = Field(None, description="droit temporaire : premier jour (vide : tout de suite)")
+    fin: dt.date | None = Field(None, description="droit temporaire : dernier jour inclus (vide : sans limite)")
+    motif: str = Field("", max_length=200, description="par exemple « remplacement de Mme Martin »")
+
+
+class RemplacementIn(_M):
+    """Donne au remplaçant les mêmes salles que l'enseignant remplacé, pour une période."""
+    remplacant_id: uuid.UUID
+    remplace_id: uuid.UUID
+    debut: dt.date | None = None
+    fin: dt.date
+    motif: str = Field("", max_length=200)
 
 
 class GroupeIn(_M):

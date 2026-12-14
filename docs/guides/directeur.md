@@ -11,7 +11,17 @@ En école primaire, chaque enseignant n'allume que les salles auxquelles il a dr
 1. Menu **Utilisateurs** → **Droits sur les salles**.
 2. **Attribuer un droit** : choisissez l'enseignant (ou un groupe d'enseignants), la salle (ou un groupe de
    salles), et cochez **Allumer** et/ou **Planifier**.
-3. Pour retirer un droit, cliquez sur **Retirer** sur sa ligne.
+3. Pour un accès limité dans le temps, remplissez **Jusqu'au** (et, si besoin, **À partir du**) : le droit est
+   retiré tout seul le lendemain de la date de fin.
+4. Pour retirer un droit, cliquez sur **Retirer** sur sa ligne. Les créneaux à venir que la personne avait
+   planifiés dans cette salle sont supprimés avec lui.
+
+### Un remplaçant
+
+**Droits sur les salles** → **Remplacement** : choisissez l'enseignant absent, le remplaçant et les dates. Le
+remplaçant reçoit les mêmes salles que l'enseignant absent, sa carte affiche « Accès jusqu'au … », et ses
+créneaux ne peuvent pas dépasser la date de fin. Le lendemain, tout est retiré automatiquement, et le journal
+le note. Le compte du remplaçant doit exister (ou se créer à sa première connexion par l'ENT).
 
 Les groupes évitent de répéter les mêmes droits : un groupe « Cycle 3 » sur un groupe « Salles du 1er étage »,
 par exemple.

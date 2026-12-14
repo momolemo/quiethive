@@ -1,6 +1,16 @@
 {# Petits composants Tabler partagés par les gabarits #}
 {% macro i(nom, cls="") %}<i class="ti ti-{{ nom }} {{ cls }}" aria-hidden="true"></i>{% endmacro %}
 
+{% macro periode_droit(d) %}{% if d.fin %}<span class="badge bg-yellow-lt" title="{{ d.motif }}"><i class="ti ti-clock-hour-4 me-1" aria-hidden="true"></i>{% if d.debut %}du {{ d.debut.strftime('%d/%m') }} {% endif %}jusqu'au {{ d.fin.strftime('%d/%m/%Y') }}</span>{% elif d.debut %}<span class="badge bg-yellow-lt" title="{{ d.motif }}">à partir du {{ d.debut.strftime('%d/%m/%Y') }}</span>{% endif %}{% endmacro %}
+
+{% macro champs_periode(prefixe, aujourd_hui) %}
+<div class="row g-2 mt-1">
+  <div class="col-6"><label class="form-label" for="{{ prefixe }}-debut">À partir du <span class="form-label-description">facultatif</span></label><input type="date" class="form-control" id="{{ prefixe }}-debut" name="debut" min="{{ aujourd_hui }}"></div>
+  <div class="col-6"><label class="form-label" for="{{ prefixe }}-fin">Jusqu'au <span class="form-label-description">inclus</span></label><input type="date" class="form-control" id="{{ prefixe }}-fin" name="fin" min="{{ aujourd_hui }}"></div>
+</div>
+<div class="form-hint">Sans date de fin, le droit est permanent. Avec une date de fin, il est retiré automatiquement le lendemain, avec les créneaux qui en dépendaient.</div>
+{% endmacro %}
+
 {% macro vide(titre, texte="", icone="mood-empty", action=None) %}
 <div class="empty">
   <div class="empty-icon"><i class="ti ti-{{ icone }}" aria-hidden="true"></i></div>

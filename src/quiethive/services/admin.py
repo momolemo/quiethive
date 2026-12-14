@@ -16,15 +16,17 @@ from ..db import notify
 from ..drivers import profil as profilm
 from ..drivers import registry
 from ..models import (
-    Alerte, AuthProvider, Borne, Droit, Equipement, Etablissement, Fermeture, GroupeSalles,
-    GroupeUtilisateurs, JetonApi, JetonIndex, Journal, PlageAutorisee, ProfilConstructeur, Salle,
+    Alerte, AuthProvider, Borne, Creneau, Droit, Equipement, Etablissement, Fermeture, GroupeSalles,
+    GroupeSallesMembre, GroupeUtilisateurs, GroupeUtilisateursMembre, JetonApi, JetonIndex, Journal, PlageAutorisee, ProfilConstructeur, Salle,
     SalleBorne, Tache, Utilisateur, code_salle,
 )
 from ..secrets import auth_path, switch_path, vault
 from . import calendrier
+from . import droits as droits_mod
 from . import schemas as sc
 from .ctx import Conflit, Ctx, Introuvable, Invalide, Refus
 from .droits import exiger_etablissement
+from .temps import local
 from .salles import CANAL_RECONCILE
 
 CANAL_TACHE = "qh_tache"
@@ -678,8 +680,26 @@ async def _droit_en_clair(ctx: Ctx, dr: Droit) -> dict[str, str]:
     return {"qui": qui, "sur": sur}
 
 
-async def creer_droit(ctx: Ctx, d: sc.DroitIn) -> Droit:
+def _periode(ctx: Ctx, debut: dt.date | None, fin: dt.date | None) -> None:
+    aujourd_hui = local(ctx.now).date()
+    if fin is not None and fin < aujourd_hui:
+        raise Invalide("la date de fin est déjà passée")
+    if debut is not None and fin is not None and fin < debut:
+        raise Invalide("la date de fin est avant la date de début")
+
+
+def _periode_en_clair(debut: dt.date | None, fin: dt.date | None) -> dict[str, str]:
+    out = {}
+    if debut:
+        out["debut"] = debut.isoformat()
+    if fin:
+        out["fin"] = fin.isoformat()
+    return out
+
+
+async def creer_droit(ctx: Ctx, d: sc.DroitIn, commit: bool = True) -> Droit:
     ctx.exiger("directeur", "admin")
+    _periode(ctx, d.debut, d.fin)
     if bool(d.utilisateur_id) == bool(d.groupe_utilisateurs_id):
         raise Invalide("indiquez un utilisateur ou un groupe d'utilisateurs")
     if bool(d.salle_id) == bool(d.groupe_salles_id):
@@ -696,10 +716,97 @@ async def creer_droit(ctx: Ctx, d: sc.DroitIn) -> Droit:
         await _get(ctx, GroupeUtilisateurs, d.groupe_utilisateurs_id)
     dr = Droit(tenant_id=ctx.tenant.id, **d.model_dump())
     ctx.db.add(dr)
-    ctx.journal("config", "droit_cree", details={**{k: str(v) for k, v in d.model_dump().items() if v is not None},
+    ctx.journal("config", "droit_cree", details={**{k: str(v) for k, v in d.model_dump().items() if v not in (None, "")},
                                                   **await _droit_en_clair(ctx, dr)})
-    await ctx.db.commit()
+    if commit:
+        await ctx.db.commit()
     return dr
+
+
+async def creer_remplacement(ctx: Ctx, d: sc.RemplacementIn) -> list[Droit]:
+    """Remplaçant : les mêmes salles que l'enseignant remplacé (droits directs et par groupe), pour la période."""
+    ctx.exiger("directeur", "admin")
+    _periode(ctx, d.debut, d.fin)
+    remplacant = await _get(ctx, Utilisateur, d.remplacant_id)
+    remplace = await _get(ctx, Utilisateur, d.remplace_id)
+    if remplacant.id == remplace.id:
+        raise Invalide("choisissez deux personnes différentes")
+    jour = max(d.debut or local(ctx.now).date(), local(ctx.now).date())
+    par_salle = await droits_mod.droits_par_salle(ctx.db, remplace.id, "allumer", jour)
+    par_salle_p = await droits_mod.droits_par_salle(ctx.db, remplace.id, "planifier", jour)
+    salles_ = [s for s in await salles(ctx) if s.id in par_salle or s.id in par_salle_p]
+    if not salles_:
+        raise Invalide(f"{remplace.nom or remplace.login} n'a de droit sur aucune salle que vous gérez")
+    motif = d.motif or f"remplacement de {remplace.nom or remplace.login}"
+    out = []
+    for s in salles_:
+        out.append(await creer_droit(ctx, sc.DroitIn(
+            utilisateur_id=remplacant.id, salle_id=s.id, allumer=s.id in par_salle, planifier=s.id in par_salle_p,
+            debut=d.debut, fin=d.fin, motif=motif), commit=False))
+    await ctx.db.commit()
+    return out
+
+
+async def retirer_creneaux_sans_droit(ctx: Ctx, utilisateurs: set[uuid.UUID], salles_ids: set[uuid.UUID]) -> int:
+    """Après un droit retiré ou expiré : les créneaux futurs de ces personnes dans des salles où elles n'ont plus
+    d'accès sont supprimés (une répétition hebdomadaire s'arrête la veille)."""
+    jour = local(ctx.now).date()
+    n = 0
+    for uid in utilisateurs:
+        u = await ctx.db.get(Utilisateur, uid)
+        if u is None or u.role in ("directeur", "admin"):
+            continue
+        restent = set(await droits_mod.droits_par_salle(ctx.db, uid, "planifier", jour))
+        cs = (await ctx.db.scalars(select(Creneau).where(Creneau.auteur_id == uid,
+                                                         Creneau.salle_id.in_(salles_ids)))).all()
+        for c in cs:
+            if c.salle_id in restent:
+                continue
+            s = await ctx.db.get(Salle, c.salle_id)
+            if u.etablissement_id == s.etablissement_id:
+                e = await ctx.db.get(Etablissement, s.etablissement_id)
+                if e.profil == "secondaire":
+                    continue
+            premier = local(c.debut).date()
+            if premier >= jour:
+                await ctx.db.delete(c)
+            elif c.hebdo and (c.jusqu_au is None or c.jusqu_au >= jour):
+                c.jusqu_au = jour - dt.timedelta(days=1)
+            else:
+                continue
+            n += 1
+            ctx.journal("pilotage", "creneau_retire_sans_droit", salle_id=s.id,
+                        details={"salle": s.nom, "qui": u.nom or u.login, "creneau": str(c.id)})
+    return n
+
+
+async def _concernes(ctx: Ctx, dr: Droit) -> tuple[set[uuid.UUID], set[uuid.UUID]]:
+    us = {dr.utilisateur_id} if dr.utilisateur_id else set((await ctx.db.scalars(select(
+        GroupeUtilisateursMembre.utilisateur_id).where(
+        GroupeUtilisateursMembre.groupe_id == dr.groupe_utilisateurs_id))).all())
+    ss = {dr.salle_id} if dr.salle_id else set((await ctx.db.scalars(select(GroupeSallesMembre.salle_id).where(
+        GroupeSallesMembre.groupe_id == dr.groupe_salles_id))).all())
+    return us, ss
+
+
+async def expirer_droits(ctx: Ctx) -> int:
+    """Travaux de nuit : retire les droits temporaires arrivés à leur fin, et les créneaux qui en dépendaient."""
+    jour = local(ctx.now).date()
+    expires = (await ctx.db.scalars(select(Droit).where(Droit.fin < jour))).all()
+    us: set[uuid.UUID] = set()
+    ss: set[uuid.UUID] = set()
+    for dr in expires:
+        u, s = await _concernes(ctx, dr)
+        us |= u
+        ss |= s
+        ctx.journal("config", "droit_expire", details={"droit": str(dr.id), "fin": dr.fin.isoformat(),
+                                                        "motif": dr.motif, **await _droit_en_clair(ctx, dr)})
+        await ctx.db.delete(dr)
+    await ctx.db.flush()
+    if expires:
+        await retirer_creneaux_sans_droit(ctx, us, ss)
+    await ctx.db.commit()
+    return len(expires)
 
 
 async def supprimer_droit(ctx: Ctx, id_: uuid.UUID) -> None:
@@ -713,7 +820,10 @@ async def supprimer_droit(ctx: Ctx, id_: uuid.UUID) -> None:
         exiger_etablissement(ctx, g.etablissement_id)
     ctx.journal("config", "droit_supprime", details={"droit": str(dr.id), "allumer": str(dr.allumer),
                                                       "planifier": str(dr.planifier), **await _droit_en_clair(ctx, dr)})
+    us, ss = await _concernes(ctx, dr)
     await ctx.db.delete(dr)
+    await ctx.db.flush()
+    await retirer_creneaux_sans_droit(ctx, us, ss)
     await ctx.db.commit()
 
 

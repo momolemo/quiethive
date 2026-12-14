@@ -21,7 +21,8 @@ from .. import db as dbm
 from ..config import settings
 from ..drivers import ssh as ssh_driver
 from ..models import Alerte, Journal, Tenant, Utilisateur
-from ..services import calendrier, stats
+from ..services import admin, calendrier, stats
+from ..services.ctx import Ctx
 from ..services.salles import CANAL_RECONCILE
 from ..services.temps import local
 from ..web.site import url_tenant
@@ -163,6 +164,10 @@ class Worker:
             await s.execute(delete(Journal).where(Journal.ts < limite))
             await s.execute(text("DELETE FROM tache WHERE finished_at < now() - interval '7 days'"))
             await s.commit()
+            # droits temporaires arrivés à leur fin (remplaçants)
+            n = await admin.expirer_droits(Ctx(db=s, tenant=t, canal="worker"))
+            if n:
+                log.info("%s : %d droit(s) temporaire(s) expiré(s)", t.slug, n)
 
     # -- calendrier officiel ------------------------------------------------------
     async def calendrier_officiel(self) -> None:

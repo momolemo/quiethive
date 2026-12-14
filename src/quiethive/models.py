@@ -242,6 +242,13 @@ class Droit(Base):
     groupe_salles_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("groupe_salles.id", ondelete="CASCADE"))
     allumer: Mapped[bool] = mapped_column(Boolean, default=True)
     planifier: Mapped[bool] = mapped_column(Boolean, default=True)
+    # droit temporaire (remplaçant) : valable du `debut` au `fin` inclus, dates de Paris ; vide = sans limite
+    debut: Mapped[dt.date | None] = mapped_column(Date)
+    fin: Mapped[dt.date | None] = mapped_column(Date)
+    motif: Mapped[str] = mapped_column(String(200), default="", server_default="")
+
+    def valable(self, jour: dt.date) -> bool:
+        return (self.debut is None or self.debut <= jour) and (self.fin is None or jour <= self.fin)
 
 
 # ---------------------------------------------------------------------------

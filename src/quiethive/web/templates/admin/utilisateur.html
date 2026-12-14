@@ -49,7 +49,8 @@
     {% for d in droits %}
       <div class="list-group-item d-flex align-items-center">
         <div class="flex-fill">{% if d.salle_id %}{{ salles[d.salle_id].nom if d.salle_id in salles else '?' }}{% else %}<i class="ti ti-folders me-1" aria-hidden="true"></i>groupe {{ (groupes_salles|selectattr('id','equalto',d.groupe_salles_id)|first).nom }}{% endif %}
-          {% if d.allumer %}<span class="badge bg-green-lt ms-1">allumer</span>{% endif %}{% if d.planifier %}<span class="badge bg-blue-lt ms-1">planifier</span>{% endif %}</div>
+          {% if d.allumer %}<span class="badge bg-green-lt ms-1">allumer</span>{% endif %}{% if d.planifier %}<span class="badge bg-blue-lt ms-1">planifier</span>{% endif %}
+          {{ ui.periode_droit(d) }}{% if d.motif %}<div class="small text-secondary">{{ d.motif }}</div>{% endif %}</div>
         <form method="post" action="/admin/droits/{{ d.id }}/supprimer">{{ ui.csrf_input(csrf) }}<input type="hidden" name="retour" value="/admin/utilisateurs/{{ u.id }}"><button class="btn btn-sm btn-ghost-danger">Retirer</button></form>
       </div>
     {% else %}<div class="list-group-item text-secondary">Aucun droit direct{% if u.etablissement and u.etablissement.profil == 'secondaire' %} : en secondaire, l'enseignant a droit à toutes les salles de son établissement{% endif %}.</div>{% endfor %}
@@ -63,5 +64,7 @@
   <label class="form-label">Peut</label>
   <label class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="allumer" checked><span class="form-check-label">allumer</span></label>
   <label class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="planifier" checked><span class="form-check-label">planifier</span></label>
+  {{ ui.champs_periode("u", aujourd_hui) }}
+  <div class="mt-2"><label class="form-label" for="u-motif">Motif <span class="form-label-description">facultatif</span></label><input type="text" class="form-control" id="u-motif" name="motif" maxlength="200" placeholder="Remplacement, projet, stage…"></div>
 {% endcall %}
 {% endblock %}

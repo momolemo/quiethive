@@ -35,6 +35,11 @@ curl -X POST -H "Authorization: Bearer $QH_JETON" https://ma-commune.quiethive.f
 curl -H "Authorization: Bearer $QH_JETON" "https://ma-commune.quiethive.fr/api/v1/salles/<id>/qr.svg?taille_cm=7" -o salle.svg
 curl -X POST -H "Authorization: Bearer $QH_JETON" https://ma-commune.quiethive.fr/api/v1/salles/<id>/code
 
+# Remplaçant : mêmes salles que l'enseignant absent jusqu'au 19 décembre inclus
+curl -X POST -H "Authorization: Bearer $QH_JETON" -H "Content-Type: application/json" \
+     -d '{"remplacant_id": "<id>", "remplace_id": "<id>", "fin": "2026-12-19"}' \
+     https://ma-commune.quiethive.fr/api/v1/droits/remplacement
+
 # Journal, avec le texte lisible de chaque événement
 curl -H "Authorization: Bearer $QH_JETON" "https://ma-commune.quiethive.fr/api/v1/journal?categorie=etat"
 ```

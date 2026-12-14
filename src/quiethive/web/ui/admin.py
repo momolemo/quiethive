@@ -787,7 +787,8 @@ async def droits(request: Request, ctx=CtxDep):
 async def creer_droit(request: Request, ctx=CtxDep):
     f = await form_dict(request)
     qui, ou = f.get("qui", ""), f.get("ou", "")
-    data = {"allumer": f.get("allumer") == "on", "planifier": f.get("planifier") == "on"}
+    data = {"allumer": f.get("allumer") == "on", "planifier": f.get("planifier") == "on",
+            "debut": f.get("debut") or None, "fin": f.get("fin") or None, "motif": f.get("motif", "")}
     if qui.startswith("u:"):
         data["utilisateur_id"] = qui[2:]
     elif qui.startswith("g:"):
@@ -799,6 +800,21 @@ async def creer_droit(request: Request, ctx=CtxDep):
     try:
         await svc.creer_droit(ctx, sc.DroitIn(**data))
         await flash(request, "Droit attribué.")
+    except (ServiceError, ValidationError) as ex:
+        return await _err(request, ex, f.get("retour") or "/admin/droits")
+    return redirect(f.get("retour") or "/admin/droits", request)
+
+
+@router.post("/droits/remplacement")
+@action("POST /api/v1/droits/remplacement")
+async def creer_remplacement(request: Request, ctx=CtxDep):
+    f = await form_dict(request)
+    try:
+        ds = await svc.creer_remplacement(ctx, sc.RemplacementIn(
+            remplacant_id=f.get("remplacant_id"), remplace_id=f.get("remplace_id"), debut=f.get("debut") or None,
+            fin=f.get("fin") or None, motif=f.get("motif", "")))
+        await flash(request, f"Remplacement enregistré : {len(ds)} salle{'s' if len(ds) > 1 else ''}, "
+                             "retiré automatiquement après la date de fin.")
     except (ServiceError, ValidationError) as ex:
         return await _err(request, ex, f.get("retour") or "/admin/droits")
     return redirect(f.get("retour") or "/admin/droits", request)

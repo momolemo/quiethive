@@ -374,6 +374,12 @@ def _phrase(j: Journal, n: _Noms) -> tuple[str, str, str]:
     if a in ("groupe_utilisateurs_enregistre", "groupe_salles_enregistre"):
         quoi, mot = ("d'utilisateurs", "membre") if "utilisateurs" in a else ("de salles", "salle")
         return f"Groupe {quoi} enregistré : {nom}.", f"{_pluriel(int(d.get('membres', 0)), mot)}.", ""
+    if a == "droit_expire":
+        return (f"Droit arrivé à son terme : {d.get('qui', '')} sur {d.get('sur', '')}.",
+                f"Valable jusqu'au {_date(d.get('fin'))}" + (f" ({d['motif']})." if d.get("motif") else "."), "")
+    if a == "creneau_retire_sans_droit":
+        return (f"Créneau retiré : {d.get('qui', '')} n'a plus accès à {d.get('salle', '')}.",
+                "Ses créneaux à venir dans cette salle sont supprimés.", "")
     if a in ("droit_cree", "droit_supprime"):
         qui = d.get("qui") or (n.user(d["utilisateur_id"]) if d.get("utilisateur_id") else
                                f"le groupe {n.groupes_u.get(_uuid(d.get('groupe_utilisateurs_id')), 'supprimé')}"
@@ -384,8 +390,16 @@ def _phrase(j: Journal, n: _Noms) -> tuple[str, str, str]:
         peut = _liste([x for x, k in (("allumer", "allumer"), ("planifier", "planifier"))
                        if str(d.get(k, "True")).lower() == "true"])
         if a == "droit_cree":
+            periode = ""
+            if d.get("fin"):
+                periode = (f"Du {_date(d['debut'])} au {_date(d['fin'])}" if d.get("debut")
+                           else f"Jusqu'au {_date(d['fin'])}")
+            elif d.get("debut"):
+                periode = f"À partir du {_date(d['debut'])}"
+            if periode and d.get("motif"):
+                periode += f" ({d['motif']})"
             return (f"Droit accordé : {qui} peut {peut or 'voir'} {quoi}." if qui and quoi
-                    else "Droit d'accès à des salles accordé."), "", ""
+                    else "Droit d'accès à des salles accordé."), (periode + "." if periode else ""), ""
         return (f"Droit retiré : {qui} sur {quoi}." if qui and quoi else "Droit d'accès à des salles retiré."), "", ""
     if a == "fournisseur_enregistre":
         t = TYPES_FOURNISSEUR.get(d.get("type", ""), d.get("type", ""))

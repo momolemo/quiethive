@@ -80,6 +80,12 @@ vous est pas attribuée, la page le dit et vous indique à qui le demander.
 
 ![Page d'une salle ouverte depuis son affiche](../assets/captures/enseignant-salle-qr.webp){ width="320" }
 
+## Vous êtes remplaçant
+
+Votre directeur vous a donné les salles de l'enseignant que vous remplacez : leurs cartes affichent
+**Accès jusqu'au …**. Vos créneaux ne peuvent pas aller au-delà ; le lendemain de cette date, l'accès est retiré
+tout seul.
+
 ## Une question ?
 
 Votre directeur peut vous donner accès à d'autres salles. Pour un problème de matériel, le service

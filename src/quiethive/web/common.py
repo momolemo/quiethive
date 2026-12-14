@@ -187,7 +187,8 @@ async def render(request: Request, template: str, status: int = 200, **kw: Any) 
                 tenant=ctx.tenant if ctx else None, user=ctx.user if ctx else None,
                 pu=getattr(request.state, "pu", None) or (ctx.platform_user if ctx else None),
                 site=getattr(request.state, "site", None),
-                path=request.url.path, now=dt.datetime.now(dt.UTC))
+                path=request.url.path, now=dt.datetime.now(dt.UTC),
+                aujourd_hui=local(ctx.now if ctx else dt.datetime.now(dt.UTC)).date().isoformat())
     data.update(kw)
     return TEMPLATES.TemplateResponse(request, template, data, status_code=status)
 
