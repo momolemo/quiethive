@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "quiethive"
-version = "1.0.0"
+version = "1.1.0"
 description = "Pilotage du Wi-Fi des écoles (loi Abeille) par le PoE des switchs ou la radio des bornes"
 requires-python = ">=3.12"
 license = {text = "AGPL-3.0-or-later"}
