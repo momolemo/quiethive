@@ -89,7 +89,11 @@ services:
   web:
     <<: *app
     command: ["web"]
-    environment: *env
+    environment:
+      <<: *env
+      # Le web n'est joignable que par Caddy (réseau interne) : on croit ses en-têtes X-Forwarded-*.
+      # compose.proxy.yml remplace cette valeur par les adresses du front.
+      QH_PROXY_IPS: "*"
     volumes:
       - bao-web:/run/bao:ro
 

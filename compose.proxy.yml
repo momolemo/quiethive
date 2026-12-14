@@ -1,0 +1,16 @@
+# Derrière un front existant (répartiteur, reverse proxy) qui termine déjà le TLS : Caddy n'est pas lancé.
+#   docker compose -f compose.yml -f compose.proxy.yml up -d
+# Le front doit transmettre l'en-tête Host d'origine, X-Forwarded-For et X-Forwarded-Proto: https, et bloquer
+# /_tls/ et /metrics. Voir docs/technique/exploitation.md, « Derrière un front existant ».
+services:
+  caddy:
+    profiles: ["caddy"]   # désactivé : n'est lancé que si l'on demande explicitement ce profil
+
+  web:
+    ports:
+      # Adresse d'écoute du web, joignable par le front seulement (ex. 10.0.0.5:8000 ou 127.0.0.1:8000).
+      - "${QH_WEB_BIND:?adresse:port où le front joint le web, ex. 10.0.0.5:8000}:8000"
+    environment:
+      # Adresses ou réseaux du front : seules ses requêtes peuvent fixer l'IP du client et le schéma https.
+      QH_PROXY_IPS: ${QH_PROXY_IPS:?adresses du front, ex. 10.0.0.10,10.0.0.11}
+      QH_TLS_ASK: "false"

@@ -38,6 +38,14 @@ class Settings(BaseSettings):
     qh_tz: str = "Europe/Paris"
     qh_log_level: str = "INFO"
     qh_rate_limit_per_min: int = 120
+    # Adresses (ou réseaux, « 10.0.0.0/8 ») des proxys dont on croit X-Forwarded-For et X-Forwarded-Proto :
+    # Caddy en compose, le répartiteur ou le front de la collectivité sinon. « * » : tout le monde (à réserver à
+    # un web joignable seulement par son proxy).
+    qh_proxy_ips: str = "127.0.0.1"
+    # /_tls/ask répond à Caddy en TLS à la demande ; désactivé avec un certificat fourni ou un front existant.
+    qh_tls_ask: bool = True
+    # Certificat fourni (chaîne PEM) : son expiration est affichée à la plateforme et exportée en métrique.
+    qh_tls_cert_file: str = ""
 
     # Worker
     qh_worker_id: str = ""

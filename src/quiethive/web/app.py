@@ -40,6 +40,7 @@ def create_app() -> FastAPI:
     from .site import domaine_autorise, resoudre
 
     LIBRES = ("/static/", "/sante", "/_tls/")
+    HSTS = settings().qh_public_url.startswith("https://")
 
     @app.middleware("http")
     async def entetes(request: Request, call_next):
@@ -54,6 +55,8 @@ def create_app() -> FastAPI:
                          "script-src 'self'; frame-ancestors 'none'; form-action 'self' https: http:")
         if request.url.path.startswith(("/admin", "/plateforme", "/compte", "/api")):
             h.setdefault("Cache-Control", "no-store")
+        if HSTS:
+            h.setdefault("Strict-Transport-Security", "max-age=31536000")
         return resp
 
     async def _par_site(request: Request, call_next):
@@ -80,8 +83,10 @@ def create_app() -> FastAPI:
 
     @app.get("/_tls/ask", include_in_schema=False)
     async def tls_ask(domain: str = ""):
-        """Caddy (TLS à la demande) ne délivre un certificat qu'aux hôtes servis ; bloqué de l'extérieur."""
-        return JSONResponse({}, 200 if await domaine_autorise(domain) else 404)
+        """Caddy (TLS à la demande) ne délivre un certificat qu'aux hôtes servis ; bloqué de l'extérieur.
+        Inutile avec un certificat fourni ou un front existant : il répond alors toujours 404."""
+        ok = settings().qh_tls_ask and await domaine_autorise(domain)
+        return JSONResponse({}, 200 if ok else 404)
 
     def api(request: Request) -> bool:
         return request.url.path.startswith("/api/")
@@ -138,6 +143,11 @@ def create_app() -> FastAPI:
     return app
 
 
+def ips_de_confiance() -> list[str]:
+    """Proxys dont uvicorn croit X-Forwarded-For / X-Forwarded-Proto (QH_PROXY_IPS, séparés par des virgules)."""
+    return [x.strip() for x in settings().qh_proxy_ips.split(",") if x.strip()] or ["127.0.0.1"]
+
+
 def main() -> None:
     import uvicorn
     cfg = settings()
@@ -145,4 +155,4 @@ def main() -> None:
     for bruyant in ("httpx", "httpcore", "paramiko", "netmiko", "asyncio"):
         logging.getLogger(bruyant).setLevel(logging.WARNING)
     uvicorn.run("quiethive.web.app:create_app", factory=True, host="0.0.0.0", port=8000, proxy_headers=True,
-                forwarded_allow_ips="*", access_log=False)
+                forwarded_allow_ips=ips_de_confiance(), access_log=False)

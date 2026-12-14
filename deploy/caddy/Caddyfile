@@ -17,7 +17,6 @@
 
 (quiethive) {
 	encode zstd gzip
-	header Strict-Transport-Security "max-age=31536000"
 	@interne path /metrics* /_tls/*
 	respond @interne 404
 	reverse_proxy web:8000

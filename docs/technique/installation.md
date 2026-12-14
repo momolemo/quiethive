@@ -19,7 +19,9 @@ docker compose exec web quiethive create-tenant ville-exemple "Ville d'Exemple"
 Chaque collectivité a son adresse, `https://<collectivité>.<domaine>` (ici
 `https://ville-exemple.quiethive.exemple.fr`) ; l'administration de la plateforme est sur
 `https://admin.<domaine>`. Avec `QH_TLS=<courriel>`, Caddy obtient un certificat Let's Encrypt par adresse à
-la première visite ; sinon il utilise son autorité interne. Voir [Exploitation](exploitation.md#adresses).
+la première visite ; sinon il utilise son autorité interne. Vous pouvez aussi
+[fournir votre propre certificat](exploitation.md#certificat-fourni) ou placer QuietHive
+[derrière un front existant](exploitation.md#derriere-un-front-existant).
 
 Les images sont aussi publiées sur le registre GitHub :
 `ghcr.io/momolemo/quiethive:<version>` et `ghcr.io/momolemo/quiethive-labsim:<version>`.

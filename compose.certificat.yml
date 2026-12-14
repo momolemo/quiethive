@@ -1,0 +1,22 @@
+# HTTPS avec votre propre certificat (wildcard *.QH_DOMAIN), à la place de Let's Encrypt ou de l'autorité interne.
+#   docker compose -f compose.yml -f compose.certificat.yml up -d
+# Fichiers attendus dans QH_CERT_DIR (par défaut deploy/certs) : fullchain.pem et privkey.pem.
+# Voir docs/technique/exploitation.md, « Certificats ».
+services:
+  caddy:
+    volumes:
+      - ./deploy/caddy/Caddyfile.certificat:/etc/caddy/Caddyfile:ro
+      - ${QH_CERT_DIR:-./deploy/certs}:/etc/caddy/certs:ro
+
+  web:
+    environment:
+      QH_TLS_ASK: "false"
+      QH_TLS_CERT_FILE: /run/certs/fullchain.pem
+    volumes:
+      - ${QH_CERT_DIR:-./deploy/certs}/fullchain.pem:/run/certs/fullchain.pem:ro
+
+  worker:
+    environment:
+      QH_TLS_CERT_FILE: /run/certs/fullchain.pem
+    volumes:
+      - ${QH_CERT_DIR:-./deploy/certs}/fullchain.pem:/run/certs/fullchain.pem:ro

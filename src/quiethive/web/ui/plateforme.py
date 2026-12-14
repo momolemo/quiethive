@@ -1,4 +1,4 @@
-"""Écrans de l'admin plateforme (opérateur de l.instance)."""
+"""Écrans de l'admin plateforme (opérateur de l'instance)."""
 from __future__ import annotations
 
 import datetime as dt
@@ -8,7 +8,9 @@ from fastapi import APIRouter, Request
 from pydantic import ValidationError
 from sqlalchemy import select
 
+from ... import certificat as certm
 from ... import db as dbm
+from ...config import settings
 from ...drivers import profil as profilm
 from ...models import ProfilConstructeur
 from ...services import plateforme as svc
@@ -16,7 +18,7 @@ from ...services import schemas as sc
 from ...services import stats
 from ...services.ctx import ServiceError
 from ...services.temps import local
-from ..site import url_tenant
+from ..site import base_domain, url_tenant
 from ..common import PlatformDep, echec, en_modale, flash, secret_modale, form_dict, redirect, render, save_session, web_session
 
 router = APIRouter(prefix="/plateforme")
@@ -26,7 +28,23 @@ router = APIRouter(prefix="/plateforme")
 async def accueil(request: Request, pu=PlatformDep):
     ts = await svc.tenants()
     resumes = {t.id: await svc.resume_tenant(t) for t in ts}
-    return await render(request, "plateforme/accueil.html", tenants=ts, resumes=resumes, nouveau=None)
+    return await render(request, "plateforme/accueil.html", tenants=ts, resumes=resumes, nouveau=None,
+                        certificat=etat_certificat())
+
+
+def etat_certificat() -> dict | None:
+    """Certificat fourni par l'exploitant (QH_TLS_CERT_FILE) : expiration et noms couverts."""
+    chemin = settings().qh_tls_cert_file
+    if not chemin:
+        return None
+    try:
+        c = certm.lire(chemin)
+    except (OSError, ValueError) as e:
+        return {"erreur": f"lecture impossible de {chemin} : {e}"}
+    d = base_domain()
+    manquants = [h for h in (d, f"admin.{d}", f"exemple.{d}") if not c.couvre(h)]
+    return {"c": c, "niveau": c.niveau(), "jours": c.jours_restants(), "expire": local(c.expire),
+            "manquants": [h.replace(f"exemple.{d}", f"*.{d}") for h in manquants]}
 
 
 @router.post("/tenants")

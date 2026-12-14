@@ -11,6 +11,10 @@ x-env: &env
   QH_SECRET_KEY: ${QH_SECRET_KEY:?clé partagée par tous les nœuds}
   QH_PUBLIC_URL: ${QH_PUBLIC_URL:?}
   QH_BASE_DOMAIN: ${QH_BASE_DOMAIN:-}
+  # Le répartiteur termine le TLS : seules ses adresses peuvent fixer l'IP du client (X-Forwarded-For).
+  QH_PROXY_IPS: ${QH_PROXY_IPS:?adresses du répartiteur, ex. 10.0.0.10,10.0.0.11}
+  QH_TLS_ASK: "false"
+  QH_TLS_CERT_FILE: ${QH_TLS_CERT_FILE:-}
   QH_TZ: ${QH_TZ:-Europe/Paris}
   SMTP_HOST: ${SMTP_HOST:-}
   SMTP_FROM: ${SMTP_FROM:-quiethive@localhost}

@@ -10,6 +10,24 @@
     Compte admin de secours : <code>{{ nouveau.login }}</code> / <code id="mdp">{{ nouveau.mot_de_passe }}</code> <button class="btn btn-sm" data-copier="mdp">Copier</button>
     <div class="text-secondary mt-1">Transmettez-le par un canal sûr : il ne sera plus affiché. Ce compte local reste utilisable si l'annuaire tombe.</div></div></div>
 {% endif %}
+{% if certificat %}
+{% set cn = certificat.niveau if not certificat.erreur else 'expire' %}
+<div class="alert alert-{{ {'ok': 'success', 'bientot': 'warning', 'expire': 'danger'}[cn] }}{{ ' alert-important' if cn == 'expire' }}" role="{{ 'alert' if cn != 'ok' else 'status' }}">
+  <div class="alert-icon"><i class="ti ti-{{ 'certificate' if cn == 'ok' else 'alert-triangle' }}" aria-hidden="true"></i></div>
+  <div>
+  {% if certificat.erreur %}
+    <strong>Certificat HTTPS illisible.</strong> {{ certificat.erreur }}
+  {% else %}
+    <strong>Certificat HTTPS fourni</strong>
+    {% if cn == 'expire' %}: <strong>expiré depuis le {{ certificat.expire|dt('%d/%m/%Y') }}</strong>. Les navigateurs refusent la connexion : remplacez-le.
+    {% elif cn == 'bientot' %}: expire le <strong>{{ certificat.expire|dt('%d/%m/%Y') }}</strong>, dans {{ certificat.jours }} jour{{ 's' if certificat.jours > 1 }}. Pensez à le renouveler.
+    {% else %}: valable jusqu'au {{ certificat.expire|dt('%d/%m/%Y') }}.{% endif %}
+    <div class="small mt-1">Noms couverts : <span class="mono">{{ certificat.c.noms|join(', ') }}</span>{% if certificat.c.emetteur %} · émis par {{ certificat.c.emetteur }}{% endif %}</div>
+    {% if certificat.manquants %}<div class="small mt-1"><strong>Non couverts :</strong> <span class="mono">{{ certificat.manquants|join(', ') }}</span> — ces adresses afficheront une erreur de certificat.</div>{% endif %}
+  {% endif %}
+  </div>
+</div>
+{% endif %}
 <div class="card mb-3">
   {% if not tenants %}{{ ui.vide("Aucune collectivité", "Créez la première avec « Nouvelle collectivité ».", "building-community") }}{% else %}
   <div class="table-responsive">

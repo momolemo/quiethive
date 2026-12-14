@@ -1,0 +1,30 @@
+# Point d'entrée HTTPS avec un certificat fourni par l'exploitant (compose.certificat.yml).
+# Le certificat doit couvrir {$QH_DOMAIN} et *.{$QH_DOMAIN} (une adresse par collectivité, plus admin.) :
+#   deploy/certs/fullchain.pem  certificat du serveur suivi des intermédiaires (PEM)
+#   deploy/certs/privkey.pem    clé privée (PEM, non chiffrée)
+# Renouvellement : remplacer les deux fichiers puis « docker compose restart caddy ».
+# {$QH_SITE} (adresse IP ou nom du serveur) garde un certificat de l'autorité interne : page neutre seulement.
+{
+	admin off
+	default_sni {$QH_DOMAIN:quiethive.localhost}
+	servers {
+		trusted_proxies static private_ranges
+	}
+}
+
+(quiethive) {
+	encode zstd gzip
+	@interne path /metrics* /_tls/*
+	respond @interne 404
+	reverse_proxy web:8000
+}
+
+{$QH_DOMAIN:quiethive.localhost}, *.{$QH_DOMAIN:quiethive.localhost} {
+	tls /etc/caddy/certs/fullchain.pem /etc/caddy/certs/privkey.pem
+	import quiethive
+}
+
+{$QH_SITE:localhost} {
+	tls internal
+	import quiethive
+}

@@ -1,0 +1,3 @@
+# Certificat fourni (compose.certificat.yml) : fullchain.pem et privkey.pem, jamais versionnés.
+*
+!.gitignore

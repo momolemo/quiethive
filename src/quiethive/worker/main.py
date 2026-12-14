@@ -16,6 +16,7 @@ import psycopg
 from prometheus_client import start_http_server
 from sqlalchemy import delete, select, text
 
+from .. import certificat
 from .. import db as dbm
 from ..config import settings
 from ..drivers import ssh as ssh_driver
@@ -39,6 +40,7 @@ class Worker:
         self.id = cfg.qh_worker_id or f"{socket.gethostname()}-{os.getpid()}"
         self.wake: dict[uuid.UUID, asyncio.Event] = {}
         self.tache_evt = asyncio.Event()
+        self._cert_averti: dt.date | None = None
         self.stop = asyncio.Event()
         self.postgres_ok = True
 
@@ -170,7 +172,24 @@ class Worker:
                     await self.envoyer_alertes(t)
             except Exception:
                 log.exception("envoi des alertes")
+            self.surveiller_certificat()
             await self._attendre(60)
+
+    def surveiller_certificat(self) -> None:
+        """Certificat fourni : métrique d'expiration, et un avertissement par jour dans les 30 derniers jours."""
+        if not self.cfg.qh_tls_cert_file:
+            return
+        try:
+            c = certificat.lire(self.cfg.qh_tls_cert_file)
+        except (OSError, ValueError) as e:
+            log.error("certificat %s illisible : %s", self.cfg.qh_tls_cert_file, e)
+            return
+        metrics.CERTIFICAT_EXPIRE.set(c.expire.timestamp())
+        jour = dt.date.today()
+        if c.niveau() != "ok" and self._cert_averti != jour:
+            self._cert_averti = jour
+            log.warning("le certificat HTTPS expire le %s (%d jours) : remplacer %s puis redémarrer caddy",
+                        c.expire.date(), c.jours_restants(), self.cfg.qh_tls_cert_file)
 
     async def envoyer_alertes(self, t: Tenant) -> None:
         async with dbm.session(t.id) as s:
