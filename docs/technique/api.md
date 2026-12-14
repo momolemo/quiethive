@@ -28,6 +28,9 @@ curl -X POST -H "Authorization: Bearer $QH_JETON" -H "Content-Type: application/
 # Vacances et jours fériés officiels à venir pour la collectivité
 curl -H "Authorization: Bearer $QH_JETON" https://ma-commune.quiethive.fr/api/v1/calendrier-officiel
 
+# Repousser l'extinction de 15 minutes (ou {"minutes": 30}), sans dépasser la plage autorisée
+curl -X POST -H "Authorization: Bearer $QH_JETON" https://ma-commune.quiethive.fr/api/v1/salles/<id>/prolongation
+
 # Journal, avec le texte lisible de chaque événement
 curl -H "Authorization: Bearer $QH_JETON" "https://ma-commune.quiethive.fr/api/v1/journal?categorie=etat"
 ```

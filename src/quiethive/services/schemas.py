@@ -145,6 +145,10 @@ class AllumageIn(_M):
     duree_min: int = Field(60, ge=1, le=600)
 
 
+class ProlongationIn(_M):
+    minutes: int = Field(15, ge=1, le=600, description="minutes ajoutées à l'heure d'extinction prévue")
+
+
 class CreneauIn(_M):
     debut: dt.datetime
     fin: dt.datetime

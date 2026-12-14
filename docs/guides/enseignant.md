@@ -24,6 +24,17 @@ Le Wi-Fi **s'éteint tout seul** à l'heure indiquée. Vous n'avez rien à faire
 
 ![Choix de la durée](../assets/captures/enseignant-allumer.webp)
 
+## Besoin d'un peu plus de temps ?
+
+Cinq minutes avant l'extinction, la carte affiche **Le Wi-Fi s'éteint dans 5 min** (l'onglet du navigateur
+aussi, si la page est en arrière-plan). Cliquez sur **+ 15 min** pour repousser l'extinction ; vous pouvez
+recommencer. Cela marche aussi pour un créneau planifié.
+
+Le bouton n'apparaît pas quand la fin des horaires autorisés est atteinte : le Wi-Fi s'éteint alors à
+l'heure prévue.
+
+![Extinction dans 4 minutes, avec le bouton « + 15 min »](../assets/captures/enseignant-extinction.webp)
+
 ## Éteindre plus tôt
 
 Cliquez sur **Éteindre** sur la carte de la salle.

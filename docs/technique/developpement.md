@@ -36,6 +36,7 @@ mémoire qui applique les mêmes règles que les politiques OpenBao.
 | `test_journal.py` | chaque entrée du journal de démo se lit en phrase, sans identifiant technique |
 | `test_cartes.py` | cartes des salles grisées hors des plages autorisées : motif et prochaine ouverture |
 | `test_calendrier.py` | lecture du calendrier du ministère (reprise exclue, ponts, populations, « début des »), téléchargement simulé et échec, écriture réservée à la plateforme, fermetures et établissement qui ne suit pas le calendrier |
+| `test_prolongation.py` | avertissement 5 min avant l'extinction, « + 15 min » (demande prolongée, créneau relayé), limite de la plage autorisée, salle éteinte ou d'un collègue |
 | `test_tls.py` | certificat fourni (expiration, noms couverts), `/_tls/ask` coupé, proxys de confiance, HSTS |
 | `test_securite.py` | double authentification (essais par compte, rejeu, désactivation), messages de connexion, formules dans les exports, ports de borne, destinations OIDC / LDAP, périmètre du directeur, taille des imports, sessions closes après réinitialisation |
 

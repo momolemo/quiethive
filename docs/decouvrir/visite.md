@@ -19,6 +19,11 @@ règlent par collectivité.
 
 ![Choix de la durée](../assets/captures/enseignant-allumer.webp)
 
+Cinq minutes avant l'extinction, la carte prévient et propose **+ 15 min**, sans dépasser les horaires
+autorisés.
+
+![Extinction dans 4 minutes, avec le bouton « + 15 min »](../assets/captures/enseignant-extinction.webp)
+
 ### Planifier un créneau
 
 Le bouton calendrier de chaque carte planifie un créneau, une fois ou chaque semaine jusqu'à une date. La

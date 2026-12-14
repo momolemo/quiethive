@@ -77,7 +77,8 @@ suffit de leur demander au bon moment, et de le prouver.
 
 L'enseignant voit les salles où il a le droit d'allumer. Il choisit une durée (30 min, 1 h, 1 h 30, 2 h) ;
 la borne démarre et la carte l'indique. Le Wi-Fi s'éteint tout seul à la fin de la durée, ou plus tôt si la
-plage autorisée se termine.
+plage autorisée se termine. Cinq minutes avant, la carte prévient : un clic sur **+ 15 min** suffit pour
+finir l'activité.
 
 Hors des horaires autorisés et pendant les vacances, la carte est grisée et dit **à partir de quand** le
 Wi-Fi pourra s'allumer. Planifier un créneau reste possible.

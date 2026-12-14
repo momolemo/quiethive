@@ -15,6 +15,8 @@ from .etat import EtatSalle, calendrier_de, calendriers, etats_salles
 from .temps import chevauchent, fmt_h, fmt_plage, fmt_quand, local, occurrences, to_utc
 
 CANAL_RECONCILE = "qh_reconcile"
+AVERTISSEMENT_MIN = 5       # la carte prévient quand l'extinction approche…
+PROLONGATION_MIN = 15       # … et propose de prolonger d'autant
 
 
 @dataclass
@@ -31,6 +33,9 @@ class Carte:
     autorise: bool = True                   # l'heure permet-elle d'allumer ? (plages et fermetures)
     ouverture: dt.datetime | None = None    # sinon : début de la prochaine plage autorisée
     motif: str | None = None                # sinon : explication pour l'enseignant
+    reste_min: int | None = None            # actif et extinction proche : minutes restantes (arrondi au-dessus)
+    peut_prolonger: bool = False            # la plage autorisée laisse le temps de prolonger
+    fin_plage: dt.datetime | None = None
 
     def as_dict(self) -> dict:
         return {
@@ -40,6 +45,7 @@ class Carte:
             "jusqu_a": self.fin.isoformat() if self.fin else None,
             "prochain_creneau": [self.prochain[0].isoformat(), self.prochain[1].isoformat()] if self.prochain else None,
             "autorise": self.autorise, "autorise_a_partir_de": self.ouverture.isoformat() if self.ouverture else None,
+            "extinction_dans_min": self.reste_min, "prolongeable": self.peut_prolonger,
             "bornes": [{"id": str(b.id), "libelle": b.libelle, "etat": b.etat, "clients": b.clients}
                        for b in self.salle.bornes],
         }
@@ -54,6 +60,15 @@ def _motif(e: EtatSalle, now: dt.datetime) -> str | None:
     if e.fermeture:
         return f"{e.fermeture} : le Wi-Fi pourra s'allumer {quand}."
     return f"Wi-Fi non autorisé à cette heure. Possible {quand}."
+
+
+def _avertissement(e: EtatSalle, now: dt.datetime) -> dict:
+    """Extinction dans moins de AVERTISSEMENT_MIN minutes : combien de temps reste-t-il, peut-on prolonger ?"""
+    if not e.fin or e.fin - now > dt.timedelta(minutes=AVERTISSEMENT_MIN):
+        return {}
+    reste = max(1, -(-int((e.fin - now).total_seconds()) // 60))
+    return {"reste_min": reste, "fin_plage": e.fin_plage,
+            "peut_prolonger": bool(e.fin_plage and e.fin_plage - e.fin >= dt.timedelta(minutes=1))}
 
 
 def _carte(e: EtatSalle, peut_allumer: bool, peut_planifier: bool, now: dt.datetime) -> Carte:
@@ -72,6 +87,7 @@ def _carte(e: EtatSalle, peut_allumer: bool, peut_planifier: bool, now: dt.datet
     if any(b.etat == "injoignable" for b in bornes):
         return Carte(etat="injoignable", texte="Injoignable", **base)
     if e.active:
+        base.update(_avertissement(e, now))
         if any(b.etat in ("demarrage", "eteint", "inconnu") for b in bornes):
             return Carte(etat="demarrage", texte="Démarrage…", **base)
         parts = ["Actif"]
@@ -130,6 +146,38 @@ async def allumer(ctx: Ctx, salle_id: uuid.UUID, duree_min: int) -> Carte:
                        origine="api" if ctx.canal == "api" else "clic"))
     ctx.journal("pilotage", "allumage_demande", salle_id=s.id,
                 details={"salle": s.nom, "duree_min": duree_min, "jusqu_a": fin.isoformat()})
+    await _reconcilier(ctx)
+    await ctx.db.commit()
+    return await carte(ctx, s.id)
+
+
+async def prolonger(ctx: Ctx, salle_id: uuid.UUID, minutes: int = PROLONGATION_MIN) -> Carte:
+    """Repousse l'extinction d'une salle allumée (clic ou créneau), dans la limite de la plage autorisée."""
+    ctx.exiger_portee("pilotage")
+    s = await droits.salle_autorisee(ctx, salle_id, "allumer")
+    if not 1 <= minutes <= ctx.tenant.duree_max_min:
+        raise Invalide(f"prolongation de 1 à {ctx.tenant.duree_max_min} min", "minutes")
+    now = ctx.now
+    e = (await etats_salles(ctx.db, ctx.tenant, [s], now))[s.id]
+    if not e.active or e.fin is None:
+        raise Invalide("le Wi-Fi n'est pas allumé dans cette salle : utilisez « Allumer »")
+    if e.fin_plage is None or e.fin_plage <= e.fin:
+        raise Refus(f"les horaires autorisés se terminent à {fmt_h(e.fin_plage or e.fin)} : impossible de prolonger")
+    fin = min(e.fin + dt.timedelta(minutes=minutes), e.fin_plage, now + dt.timedelta(minutes=ctx.tenant.duree_max_min))
+    if fin <= e.fin:
+        raise Invalide(f"durée maximale : {ctx.tenant.duree_max_min} min à partir de maintenant")
+    d = (await ctx.db.scalars(select(Demande).where(
+        Demande.salle_id == s.id, Demande.terminee_at.is_(None), Demande.debut <= now, Demande.fin > now)
+        .order_by(Demande.fin.desc()))).first()
+    if d is not None:
+        d.fin = fin
+    else:       # allumée par un créneau : une demande prend le relais jusqu'à la nouvelle heure
+        ctx.db.add(Demande(tenant_id=ctx.tenant.id, salle_id=s.id, debut=now, fin=fin,
+                           auteur_id=ctx.user.id if ctx.user else None,
+                           origine="api" if ctx.canal == "api" else "clic"))
+    ctx.journal("pilotage", "prolongation", salle_id=s.id,
+                details={"salle": s.nom, "minutes": round((fin - e.fin).total_seconds() / 60),
+                         "jusqu_a": fin.isoformat()})
     await _reconcilier(ctx)
     await ctx.db.commit()
     return await carte(ctx, s.id)

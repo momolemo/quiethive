@@ -56,6 +56,16 @@ async def allumer(request: Request, sid: uuid.UUID, ctx=CtxDep):
     return resp
 
 
+@router.post("/salles/{sid}/prolonger")
+@action("POST /api/v1/salles/{salle_id}/prolongation")
+async def prolonger(request: Request, sid: uuid.UUID, ctx=CtxDep):
+    try:
+        c = await svc.prolonger(ctx, sid)
+    except ServiceError as e:
+        return toast(e.message)
+    return await render(request, "partials/carte.html", c=c)
+
+
 @router.post("/salles/{sid}/eteindre")
 @action("POST /api/v1/salles/{salle_id}/extinction")
 async def eteindre(request: Request, sid: uuid.UUID, ctx=CtxDep):

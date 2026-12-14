@@ -280,6 +280,9 @@ def _phrase(j: Journal, n: _Noms) -> tuple[str, str, str]:
     if a == "allumage_demande":
         fin = f", jusqu'à {_heure(d['jusqu_a'])}" if d.get("jusqu_a") else ""
         return f"Allumage du Wi-Fi demandé pour {salle}, pendant {_duree(d.get('duree_min'))}{fin}.", "", ""
+    if a == "prolongation":
+        fin = f", jusqu'à {_heure(d['jusqu_a'])}" if d.get("jusqu_a") else ""
+        return f"Wi-Fi prolongé de {_duree(d.get('minutes'))} pour {salle}{fin}.", "", ""
     if a == "extinction_demande":
         return f"Extinction du Wi-Fi demandée pour {salle}.", "", ""
     if a in ("creneau_cree", "creneau_modifie", "creneau_supprime"):

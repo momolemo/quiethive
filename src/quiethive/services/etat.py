@@ -36,6 +36,7 @@ class EtatSalle:
     prochain: Activite | None = None                               # prochain créneau du jour
     ouverture: dt.datetime | None = None                           # hors plage : début de la prochaine plage
     fermeture: str | None = None                                   # hors plage : libellé de la fermeture en cours
+    fin_plage: dt.datetime | None = None                           # dans une plage : son heure de fin
 
     @property
     def active(self) -> bool:
@@ -83,7 +84,8 @@ async def etats_salles(db: AsyncSession, tenant: Tenant, salles: list[Salle], no
     out = {}
     for s in salles:
         cal = calendrier_de(cals, s.etablissement_id)
-        e = EtatSalle(salle=s, autorise=cal.autorise(now))
+        fenetre = cal.fenetre(now)
+        e = EtatSalle(salle=s, autorise=fenetre is not None, fin_plage=fenetre[1] if fenetre else None)
         if not e.autorise:
             e.ouverture = cal.ouverture(now)
             f = cal.ferme(local(now).date())

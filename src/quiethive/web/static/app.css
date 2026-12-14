@@ -168,3 +168,14 @@ textarea.mono{font-family:var(--tblr-font-monospace);font-size:.85rem}
 .journal .badge{font-weight:500}
 .journal-correction td:first-child{box-shadow:inset 3px 0 0 var(--qh-planifie)}
 .journal-technique{color:var(--qh-texte-doux);font-family:var(--tblr-font-monospace);font-size:.75rem;overflow-wrap:anywhere}
+
+/* Extinction proche : bandeau dans la carte, bouton « + 15 min » */
+.carte-salle .avertissement-extinction{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:8px 10px;padding:12px;border-radius:8px;
+  background:var(--qh-bleu-nuit);color:#fff;font-weight:600;font-size:15px;line-height:20px}
+.carte-salle .avertissement-extinction>i{font-size:20px;color:var(--qh-miel);animation:qh-pulse 1.4s ease-in-out infinite}
+.carte-salle .avertissement-extinction .small{font-weight:400;opacity:.85}
+.carte-salle .avertissement-extinction .btn-prolonger{grid-column:1/-1}
+.carte-salle .btn-prolonger{--tblr-btn-bg:var(--qh-miel);--tblr-btn-color:var(--qh-bleu-nuit);--tblr-btn-border-color:var(--qh-miel);
+  --tblr-btn-hover-bg:#fff;--tblr-btn-hover-color:var(--qh-bleu-nuit);--tblr-btn-hover-border-color:#fff;font-weight:700;white-space:nowrap;
+  min-height:44px;font-size:16px}
+@media (prefers-reduced-motion:reduce){.carte-salle .avertissement-extinction>i{animation:none}}

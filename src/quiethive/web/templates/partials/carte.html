@@ -4,7 +4,7 @@
 {% set icone = {'actif': 'wifi', 'demarrage': 'wifi-2', 'planifie': 'clock', 'injoignable': 'alert-triangle',
                 'hors_plage': 'clock-pause', 'sans_borne': 'access-point-off'}.get(c.etat, 'wifi-off') %}
 {% set ferme = not c.autorise and c.etat not in ('actif', 'demarrage') %}
-<article class="card carte-salle etat-{{ c.etat }} {{ 'carte-fermee' if ferme }} h-100" id="salle-{{ c.salle.id }}" aria-labelledby="nom-{{ c.salle.id }}">
+<article class="card carte-salle etat-{{ c.etat }} {{ 'carte-fermee' if ferme }} {{ 'carte-bientot' if c.reste_min }} h-100" id="salle-{{ c.salle.id }}" aria-labelledby="nom-{{ c.salle.id }}">
   <div class="card-body d-flex flex-column">
     <div class="d-flex align-items-start gap-3 mb-3">
       <div class="flex-fill">
@@ -16,6 +16,13 @@
     <div class="etat-salle" role="status">
       <span class="pastille"><span class="point"></span>{{ c.texte }}</span>
     </div>
+    {% if c.reste_min %}
+      <div class="avertissement-extinction mt-3">
+        <i class="ti ti-hourglass-low" aria-hidden="true"></i>
+        <span>Le Wi-Fi s'éteint {{ "dans moins d'une minute" if c.reste_min <= 1 else 'dans ' ~ c.reste_min ~ ' min' }}{% if not c.peut_prolonger %}<span class="d-block small">fin des horaires autorisés</span>{% endif %}</span>
+        {% if c.peut_prolonger %}<button class="btn btn-prolonger w-100" hx-post="/salles/{{ c.salle.id }}/prolonger" hx-target="#salle-{{ c.salle.id }}" hx-swap="outerHTML" aria-label="Prolonger le Wi-Fi de {{ c.salle.nom }} de 15 minutes"><i class="ti ti-plus me-1" aria-hidden="true"></i>15 min</button>{% endif %}
+      </div>
+    {% endif %}
     {% if ferme %}
       <p class="motif mt-2 mb-0"><i class="ti ti-clock-off me-1" aria-hidden="true"></i>{{ c.motif }}</p>
     {% elif c.prochain and c.etat in ('actif','demarrage') %}

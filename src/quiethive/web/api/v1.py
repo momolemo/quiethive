@@ -167,6 +167,12 @@ async def allumer(salle_id: uuid.UUID, d: sc.AllumageIn, ctx: Ctx = C):
     return (await salles.allumer(ctx, salle_id, d.duree_min)).as_dict()
 
 
+@router.post("/salles/{salle_id}/prolongation", tags=["pilotage"])
+async def prolonger(salle_id: uuid.UUID, d: sc.ProlongationIn = Body(default_factory=sc.ProlongationIn), ctx: Ctx = C):
+    """Repousse l'extinction d'une salle allumée (15 min par défaut), dans la limite de la plage autorisée."""
+    return (await salles.prolonger(ctx, salle_id, d.minutes)).as_dict()
+
+
 @router.post("/salles/{salle_id}/extinction", tags=["pilotage"])
 async def eteindre(salle_id: uuid.UUID, ctx: Ctx = C):
     return (await salles.eteindre(ctx, salle_id)).as_dict()

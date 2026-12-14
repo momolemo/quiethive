@@ -36,6 +36,15 @@
   });
   document.body.addEventListener("fermer-modale", () => { const m = modale(); if (m) m.hide(); });
 
+  // Extinction proche : le titre de l'onglet le dit aussi (utile quand la page est en arrière-plan)
+  const titre = document.title;
+  const majTitre = () => {
+    const n = document.querySelectorAll(".carte-bientot").length;
+    document.title = n ? "⏳ Wi-Fi bientôt éteint · " + titre : titre;
+  };
+  document.addEventListener("htmx:afterSettle", majTitre);
+  majTitre();
+
   document.addEventListener("click", (e) => {
     const t = e.target;
     if (t.closest("[data-fermer]")) { const m = modale(); if (m) m.hide(); }
