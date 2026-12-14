@@ -47,7 +47,8 @@ PARAMETRES = {"nom": "nom de la collectivité", "totp_politique": "double authen
               "prealumage_min": "pré-allumage", "demarrage_s": "temps de démarrage des bornes",
               "duree_max_min": "durée maximale d'allumage", "durees_min": "durées proposées",
               "retention_mesures_j": "conservation des mesures", "retention_journal_j": "conservation du journal",
-              "alertes_emails": "destinataires des alertes"}
+              "alertes_emails": "destinataires des alertes", "academie": "académie (vacances scolaires)",
+              "feries_zone": "jours fériés"}
 IMPORTS = {"salles-bornes": "salles et bornes", "utilisateurs-droits": "comptes et droits", "switchs": "switchs"}
 TESTS_PROFIL = {"etat": "lecture de l'état d'un port", "couper": "coupure d'un port", "rallumer": "rallumage d'un port"}
 
@@ -307,6 +308,10 @@ def _phrase(j: Journal, n: _Noms) -> tuple[str, str, str]:
         "jeton_revoque": "Jeton d'accès à l'API révoqué : « {nom} ».",
         "tenant_cree": "Collectivité créée : {nom}.",
     }
+    if a == "etablissement_modifie" and "calendrier_officiel" in d:
+        return (f"Établissement modifié : {nom}.",
+                "Suit désormais le calendrier officiel (vacances et jours fériés)." if d["calendrier_officiel"]
+                else "Ne suit plus le calendrier officiel : le Wi-Fi peut s'allumer pendant les vacances.", "")
     if a in simples:
         return simples[a].format(nom=nom, profil=d.get("profil", "")), "", ""
     if a in ("equipement_modifie", "equipement_supprime", "secret_remplace"):

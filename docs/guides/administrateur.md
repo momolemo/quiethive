@@ -12,7 +12,22 @@ secours** créé avec la collectivité ne peut être ni supprimé ni désactivé
   l'établissement allument toutes ses salles).
 - **Plages autorisées** : les jours et heures où le Wi-Fi peut émettre. En dehors, rien ne s'allume.
 - **Vacances et fermetures** : périodes où rien ne s'allume. Une fermeture peut valoir pour toute la
-  collectivité.
+  collectivité. Les vacances scolaires et les jours fériés s'ajoutent tout seuls une fois l'académie choisie
+  (voir ci-dessous) ; la fiche liste ceux des douze prochains mois.
+- **Suivre le calendrier officiel** : activé par défaut. À décocher pour un accueil de loisirs ouvert pendant
+  les vacances : seules ses fermetures saisies s'appliquent alors.
+
+### Le calendrier scolaire officiel
+
+**Réglages → Paramètres → Calendrier scolaire** : choisissez l'académie (la zone A, B ou C en découle) et la
+zone des jours fériés (métropole, Alsace-Moselle, outre-mer). Pendant les vacances et les jours fériés, le
+Wi-Fi reste éteint, créneaux réguliers compris, et les cartes des enseignants disent quand il pourra se
+rallumer. Le calendrier vient de data.education.gouv.fr et de calendrier.api.gouv.fr, mis à jour chaque jour.
+
+Par prudence, QuietHive ne ferme que les jours où **tout le monde** est en congé : quand élèves et enseignants
+n'ont pas les mêmes dates, c'est la période la plus courte qui compte (le jour de la pré-rentrée reste
+ouvert). Les congés propres à une partie du territoire (Saint-Martin, Saint-Barthélemy…) sont à saisir en
+fermeture.
 
 ![Un établissement : salles, plages et fermetures](../assets/captures/admin-etablissement.webp)
 
@@ -53,8 +68,8 @@ vérifiez-le sur un vrai port avec le panneau de test avant de l'utiliser.
 - **Réglages → Authentification** : ajoutez un annuaire LDAP / Active Directory ou un fournisseur OIDC (ENT,
   Entra ID, Keycloak, Google), et faites correspondre groupes et rôles (enseignant, directeur, admin).
 - **Utilisateurs** : comptes locaux, rattachement aux établissements, rôles.
-- **Réglages → Paramètres** : double authentification recommandée ou imposée, durées d'allumage proposées et
-  maximum, pré-allumage des créneaux, conservation des données, adresses des alertes.
+- **Réglages → Paramètres** : double authentification recommandée ou imposée, calendrier scolaire, durées
+  d'allumage proposées et maximum, pré-allumage des créneaux, conservation des données, adresses des alertes.
 
 ## 6. Tout importer d'un coup
 

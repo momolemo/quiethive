@@ -14,7 +14,7 @@ from ...drivers import profil as profilm
 from ...drivers import registry
 from ...models import Borne, Equipement, Etablissement, Salle, Utilisateur
 from ...services import admin as svc
-from ...services import fichiers, journal_texte, stats
+from ...services import calendrier, fichiers, journal_texte, stats
 from ...services import schemas as sc
 from ...services.ctx import Refus, ServiceError
 from ...services.temps import local
@@ -90,15 +90,21 @@ async def etablissement(request: Request, eid: uuid.UUID, ctx=CtxDep):
     e = await ctx.db.get(Etablissement, eid)
     if e is None:
         return redirect("/admin/etablissements", request)
+    aujourd_hui = local(ctx.now).date()
+    officielles = await calendrier.periodes(ctx.db, ctx.tenant, depuis=aujourd_hui)
     return await render(request, "admin/etablissement.html", e=e, salles=await svc.salles(ctx, eid),
                         plages=await svc.plages(ctx, eid),
-                        fermetures=[f for f in await svc.fermetures(ctx) if f.etablissement_id in (None, eid)])
+                        fermetures=[f for f in await svc.fermetures(ctx) if f.etablissement_id in (None, eid)],
+                        officielles=[p for p in officielles if p.debut <= aujourd_hui + dt.timedelta(days=366)
+                                     and not (p.source == "feries" and any(  # férié pendant les vacances : déjà fermé
+                                         v.source == "vacances" and v.debut <= p.debut <= v.fin for v in officielles))])
 
 
 @router.post("/etablissements/{eid}")
 @action("PUT /api/v1/etablissements/{etablissement_id}")
 async def modifier_etablissement(request: Request, eid: uuid.UUID, ctx=CtxDep):
     f = await form_dict(request)
+    f["calendrier_officiel"] = "calendrier_officiel" in f       # case décochée : absente du formulaire
     try:
         await svc.modifier_etablissement(ctx, eid, sc.EtablissementIn(**f))
         await flash(request, "Établissement enregistré.")
@@ -945,7 +951,9 @@ async def page_stats(request: Request, ctx=CtxDep, du: str = "", au: str = "", e
 @router.get("/parametres")
 async def parametres(request: Request, ctx=CtxDep):
     ctx.exiger("admin")
-    return await render(request, "admin/parametres.html")
+    sources = await calendrier.etat(ctx.db)
+    return await render(request, "admin/parametres.html", academies=await calendrier.academies(ctx.db),
+                        zones_feries=calendrier.ZONES_FERIES, maj_calendrier=sources.get("vacances"))
 
 
 @router.post("/parametres")
@@ -959,7 +967,8 @@ async def enregistrer_parametres(request: Request, ctx=CtxDep):
             duree_max_min=int(f["duree_max_min"]),
             durees_min=sorted({int(x) for x in f.get("durees_min", "").replace(" ", "").split(",") if x}),
             retention_mesures_j=int(f["retention_mesures_j"]), retention_journal_j=int(f["retention_journal_j"]),
-            alertes_emails=[x.strip() for x in f.get("alertes_emails", "").split(",") if x.strip()]))
+            alertes_emails=[x.strip() for x in f.get("alertes_emails", "").split(",") if x.strip()],
+            academie=f.get("academie", ""), feries_zone=f.get("feries_zone", "")))
         await flash(request, "Paramètres enregistrés.")
     except (ServiceError, ValidationError, ValueError, KeyError) as ex:
         return await _err(request, ex, "/admin/parametres")

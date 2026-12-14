@@ -14,7 +14,8 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from ..models import Borne, Creneau, Demande, Fermeture, PlageAutorisee, Salle, Tenant
+from ..models import Borne, Creneau, Demande, Etablissement, Fermeture, PlageAutorisee, Salle, Tenant
+from . import calendrier
 from .temps import Calendrier, local, occurrences
 
 
@@ -46,14 +47,22 @@ class EtatSalle:
 
 
 async def calendriers(db: AsyncSession) -> dict[uuid.UUID | None, Calendrier]:
+    """Calendrier de chaque établissement : ses plages, ses fermetures et celles de la collectivité, puis le
+    calendrier officiel (vacances de l'académie, jours fériés) s'il le suit. Les fermetures saisies passent
+    devant : c'est leur libellé qui s'affiche quand deux périodes se recouvrent."""
     plages = (await db.scalars(select(PlageAutorisee))).all()
     fermetures = (await db.scalars(select(Fermeture))).all()
+    tid = db.info.get("tenant_id")
+    tenant = await db.get(Tenant, tid) if tid else None
+    officielles = await calendrier.periodes(db, tenant, depuis=dt.date.today() - dt.timedelta(days=400))
+    suivent = dict((await db.execute(select(Etablissement.id, Etablissement.calendrier_officiel))).all())
+    communes = [f for f in fermetures if f.etablissement_id is None]
     out: dict[uuid.UUID | None, Calendrier] = {}
-    etabs = {p.etablissement_id for p in plages} | {f.etablissement_id for f in fermetures if f.etablissement_id}
-    for e in etabs:
+    for e, suit in suivent.items():
         out[e] = Calendrier([p for p in plages if p.etablissement_id == e],
-                            [f for f in fermetures if f.etablissement_id in (e, None)])
-    out[None] = Calendrier([], [f for f in fermetures if f.etablissement_id is None])
+                            [f for f in fermetures if f.etablissement_id == e] + communes
+                            + (officielles if suit else []))
+    out[None] = Calendrier([], communes + officielles)
     return out
 
 

@@ -15,7 +15,7 @@ from ...drivers import profil as profilm
 from ...models import ProfilConstructeur
 from ...services import plateforme as svc
 from ...services import schemas as sc
-from ...services import stats
+from ...services import calendrier, stats
 from ...services.ctx import ServiceError
 from ...services.temps import local
 from ..site import base_domain, url_tenant
@@ -29,7 +29,19 @@ async def accueil(request: Request, pu=PlatformDep):
     ts = await svc.tenants()
     resumes = {t.id: await svc.resume_tenant(t) for t in ts}
     return await render(request, "plateforme/accueil.html", tenants=ts, resumes=resumes, nouveau=None,
-                        certificat=etat_certificat())
+                        certificat=etat_certificat(), calendrier=await etat_calendrier(ts))
+
+
+async def etat_calendrier(tenants) -> dict | None:
+    """Calendrier officiel : à signaler seulement s'il sert et n'a pas été téléchargé depuis plus de 3 jours."""
+    if not any(t.academie or t.feries_zone for t in tenants):
+        return None
+    async with dbm.session(platform=True) as s:
+        src = (await calendrier.etat(s)).get("vacances")
+    if src and src.ok_at and dt.datetime.now(dt.UTC) - src.ok_at < dt.timedelta(days=3):
+        return None
+    return {"ok_at": src.ok_at if src else None, "erreur": src.erreur if src else "",
+            "desactive": not settings().qh_calendrier}
 
 
 def etat_certificat() -> dict | None:

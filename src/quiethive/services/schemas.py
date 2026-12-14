@@ -16,6 +16,7 @@ class EtablissementIn(_M):
     nom: str = Field(min_length=2, max_length=200)
     code: str = Field("", max_length=20, description="UAI")
     profil: Literal["primaire", "secondaire"] = "primaire"
+    calendrier_officiel: bool = Field(True, description="suivre les vacances et jours fériés officiels de la collectivité")
 
 
 class SalleIn(_M):
@@ -136,6 +137,8 @@ class TenantParams(_M):
     retention_mesures_j: int | None = Field(None, ge=7, le=730)
     retention_journal_j: int | None = Field(None, ge=30, le=3650)
     alertes_emails: list[str] | None = None
+    academie: str | None = Field(None, max_length=60, description="académie dont suivre les vacances ; vide : aucune")
+    feries_zone: str | None = Field(None, max_length=40, description="zone des jours fériés (metropole, alsace-moselle…) ; vide : aucune")
 
 
 class AllumageIn(_M):

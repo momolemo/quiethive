@@ -30,7 +30,12 @@
         <div class="col-md-4"><label class="form-label">UAI</label><input type="text" class="form-control" name="code" value="{{ e.code }}"></div>
       </div>
       <label class="form-label">Profil</label>
-      <select class="form-select" name="profil"><option value="primaire" {{ 'selected' if e.profil=='primaire' }}>Primaire : le directeur attribue chaque enseignant à sa salle</option><option value="secondaire" {{ 'selected' if e.profil=='secondaire' }}>Secondaire : droit sur toutes les salles, réservation par créneau</option></select>
+      <select class="form-select mb-3" name="profil"><option value="primaire" {{ 'selected' if e.profil=='primaire' }}>Primaire : le directeur attribue chaque enseignant à sa salle</option><option value="secondaire" {{ 'selected' if e.profil=='secondaire' }}>Secondaire : droit sur toutes les salles, réservation par créneau</option></select>
+      <label class="form-check form-switch mb-0">
+        <input class="form-check-input" type="checkbox" name="calendrier_officiel" value="1" {{ 'checked' if e.calendrier_officiel }}>
+        <span class="form-check-label">Suivre le calendrier officiel (vacances scolaires et jours fériés)</span>
+        <span class="form-check-description">À décocher pour un accueil de loisirs ouvert pendant les vacances : seules ses fermetures saisies s'appliquent alors.</span>
+      </label>
     </div>
     <div class="card-footer text-end"><button class="btn btn-primary">Enregistrer</button></div>
   </form>
@@ -56,9 +61,24 @@
       <tbody>
       {% for f in fermetures %}<tr><td>{{ f.libelle }}{% if not f.etablissement_id %} <span class="badge bg-secondary-lt">toute la collectivité</span>{% endif %}</td><td class="text-nowrap">{{ f.debut.strftime('%d/%m/%Y') }} – {{ f.fin.strftime('%d/%m/%Y') }}</td>
       <td class="text-end"><form method="post" action="/admin/fermetures/{{ f.id }}/supprimer">{{ ui.csrf_input(csrf) }}<input type="hidden" name="retour" value="/admin/etablissements/{{ e.id }}"><button class="btn btn-sm btn-ghost-danger">Retirer</button></form></td></tr>
-      {% else %}<tr><td class="text-secondary">Aucune période.</td></tr>{% endfor %}
+      {% else %}<tr><td class="text-secondary">Aucune période saisie.</td></tr>{% endfor %}
       </tbody>
     </table>
+    </div>
+    <div class="card-body border-top">
+    {% if not (tenant.academie or tenant.feries_zone) %}
+      <p class="text-secondary mb-0">Les vacances scolaires et les jours fériés peuvent s'ajouter tout seuls : choisissez l'académie dans <a href="/admin/parametres">Réglages → Paramètres</a>.</p>
+    {% elif not e.calendrier_officiel %}
+      <p class="text-secondary mb-0"><i class="ti ti-calendar-off me-1" aria-hidden="true"></i>Cet établissement ne suit pas le calendrier officiel : le Wi-Fi peut s'allumer pendant les vacances, dans ses plages autorisées.</p>
+    {% else %}
+      <h4 class="subheader mb-2">Calendrier officiel{% if tenant.academie %} · académie {{ tenant.academie }}{% endif %} <span class="text-secondary fw-normal">— 12 prochains mois</span></h4>
+      {% if officielles %}
+      <ul class="list-unstyled mb-0">
+      {% for p in officielles %}<li class="d-flex justify-content-between py-1{{ ' text-secondary' if p.source == 'feries' }}"><span><i class="ti {{ 'ti-beach' if p.source == 'vacances' else 'ti-flag' }} me-2" aria-hidden="true"></i>{{ p.libelle }}</span>
+        <span class="text-nowrap">{% if p.debut == p.fin %}{{ p.debut.strftime('%d/%m/%Y') }}{% else %}{{ p.debut.strftime('%d/%m/%Y') }} – {{ p.fin.strftime('%d/%m/%Y') }}{% endif %}</span></li>{% endfor %}
+      </ul>
+      {% else %}<p class="text-secondary mb-0">Aucune période connue pour l'instant : le calendrier est téléchargé chaque jour.</p>{% endif %}
+    {% endif %}
     </div>
   </div>
 </div>

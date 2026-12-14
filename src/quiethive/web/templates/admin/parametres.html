@@ -18,6 +18,25 @@
         <option value="admins" {{ 'selected' if tenant.totp_politique == 'admins' }}>Obligatoire pour les admins et directeurs</option>
         <option value="tous" {{ 'selected' if tenant.totp_politique == 'tous' }}>Obligatoire pour tous</option></select></div>
     </div>
+    <h3 class="card-title">Calendrier scolaire</h3>
+    <div class="row g-2 mb-1">
+      <div class="col-md-6"><label class="form-label" for="p-academie">Vacances scolaires de l'académie</label>
+        <select class="form-select" id="p-academie" name="academie">
+          <option value="">Aucune : saisir les vacances à la main</option>
+          {% for a, z in academies %}<option value="{{ a }}" {{ 'selected' if tenant.academie == a }}>{{ a }}{% if z and z != a %} ({{ 'zone ' ~ z[5:] if z.startswith('Zone ') else z }}){% endif %}</option>{% endfor %}
+        </select></div>
+      <div class="col-md-6"><label class="form-label" for="p-feries">Jours fériés</label>
+        <select class="form-select" id="p-feries" name="feries_zone">
+          <option value="">Aucun</option>
+          {% for k, nom in zones_feries.items() %}<option value="{{ k }}" {{ 'selected' if tenant.feries_zone == k }}>{{ nom }}</option>{% endfor %}
+        </select></div>
+    </div>
+    <div class="form-hint mb-4">
+      Le Wi-Fi reste éteint pendant les vacances de l'académie et les jours fériés, créneaux réguliers compris,
+      dans les établissements qui suivent le calendrier officiel (réglable sur la fiche de chacun).
+      {% if not academies %}<br><span class="text-warning"><i class="ti ti-alert-triangle me-1" aria-hidden="true"></i>Le calendrier officiel n'a pas encore été téléchargé : la liste des académies apparaîtra après le prochain passage du service de pilotage.</span>
+      {% elif maj_calendrier and maj_calendrier.ok_at %}Calendrier officiel mis à jour le {{ local(maj_calendrier.ok_at).strftime('%d/%m/%Y') }}.{% endif %}
+    </div>
     <h3 class="card-title">Pilotage</h3>
     <div class="row g-2 mb-4">
       <div class="col-md-3"><label class="form-label">Pré-allumage d'un créneau (min)</label><input type="number" class="form-control" name="prealumage_min" min="0" max="30" value="{{ tenant.prealumage_min }}"></div>

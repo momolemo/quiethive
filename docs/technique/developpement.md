@@ -35,6 +35,7 @@ mémoire qui applique les mêmes règles que les politiques OpenBao.
 | `test_drivers.py` | SNMPv3, SSH ProCurve, SSH Cisco et contrôleur REST contre le labo (ignorés s'il est injoignable) |
 | `test_journal.py` | chaque entrée du journal de démo se lit en phrase, sans identifiant technique |
 | `test_cartes.py` | cartes des salles grisées hors des plages autorisées : motif et prochaine ouverture |
+| `test_calendrier.py` | lecture du calendrier du ministère (reprise exclue, ponts, populations, « début des »), téléchargement simulé et échec, écriture réservée à la plateforme, fermetures et établissement qui ne suit pas le calendrier |
 | `test_tls.py` | certificat fourni (expiration, noms couverts), `/_tls/ask` coupé, proxys de confiance, HSTS |
 | `test_securite.py` | double authentification (essais par compte, rejeu, désactivation), messages de connexion, formules dans les exports, ports de borne, destinations OIDC / LDAP, périmètre du directeur, taille des imports, sessions closes après réinitialisation |
 

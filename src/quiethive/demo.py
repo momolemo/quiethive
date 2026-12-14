@@ -161,7 +161,11 @@ async def valdeloire() -> None:
         await _user(ctx, "m.leroy", "M. Leroy", "enseignant", mou, [sm["Classe 1"]])
         await _user(ctx, "prof.dupont", "Mme Dupont", "enseignant", col)
         await _user(ctx, "ref.college", "M. Moreau (référent numérique)", "directeur", col)
-    print("  valdeloire : 1 école (profil primaire), 1 collège (profil secondaire), 2 switchs")
+        # Calendrier officiel : vacances de l'académie et jours fériés (téléchargés par le worker).
+        tm = await ctx.db.get(Tenant, t.id)
+        tm.academie, tm.feries_zone = "Orléans-Tours", "metropole"
+        await ctx.db.commit()
+    print("  valdeloire : 1 école (profil primaire), 1 collège (profil secondaire), 2 switchs, calendrier officiel")
 
 
 async def charger() -> None:

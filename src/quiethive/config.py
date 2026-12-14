@@ -53,6 +53,8 @@ class Settings(BaseSettings):
     qh_measure_minutes: int = 5
     qh_metrics_port: int = 9100
     qh_max_workers_threads: int = 16
+    # Calendrier officiel (vacances scolaires, jours fériés) téléchargé chaque jour ; false sans accès à Internet
+    qh_calendrier: bool = True
 
     # Alertes par courriel
     smtp_host: str = ""

@@ -92,7 +92,8 @@ ferment d'elles-mêmes au retour à la normale.
 
 ### Établissements, salles et plages autorisées
 
-Chaque établissement a ses plages autorisées (jours et heures) et ses fermetures (vacances, jours fériés).
+Chaque établissement a ses plages autorisées (jours et heures) et ses fermetures. Les vacances scolaires de
+l'académie et les jours fériés s'ajoutent tout seuls, d'après le calendrier officiel mis à jour chaque jour.
 Chaque salle est associée à ses bornes.
 
 ![Un établissement : salles, plages et fermetures](../assets/captures/admin-etablissement.webp)

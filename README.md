@@ -21,8 +21,9 @@ lisible, statistiques, alertes).
 - **Enseignant** : une carte par salle, un clic pour allumer (30, 60, 90 min…) ou éteindre, des créneaux
   ponctuels ou hebdomadaires.
 - **Directeur** : droits des enseignants sur les salles, tableau de bord, journal, statistiques de son école.
-- **Admin collectivité** : établissements, salles, plages et vacances, switchs et contrôleurs, profils
-  constructeurs, authentification (local + TOTP, LDAP/AD, OIDC), import/export CSV-XLSX, jetons d'API, alertes.
+- **Admin collectivité** : établissements, salles, plages, vacances scolaires et jours fériés officiels,
+  switchs et contrôleurs, profils constructeurs, authentification (local + TOTP, LDAP/AD, OIDC),
+  import/export CSV-XLSX, jetons d'API, alertes.
 - **Admin plateforme** : collectivités, profils partagés, vue agrégée ; chaque accès aux données d'une
   collectivité est journalisé et visible par elle.
 

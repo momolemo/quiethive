@@ -24,7 +24,7 @@ from ...config import settings
 from ...drivers import profil as profilm
 from ...models import AuthProvider, JetonApi, JetonIndex, Tenant, Utilisateur
 from ...services import admin as svc
-from ...services import fichiers, salles, stats
+from ...services import calendrier, fichiers, salles, stats
 from ...services import schemas as sc
 from ...services.ctx import Ctx, Introuvable, Invalide
 from ...services.temps import local
@@ -209,17 +209,17 @@ async def annuler_creneau(creneau_id: uuid.UUID, ctx: Ctx = C, occurrence: dt.da
 # ---------------------------------------------------------------------------
 @router.get("/etablissements", tags=["référentiel"])
 async def etablissements(ctx: Ctx = C):
-    return [ser(e, "id", "nom", "code", "profil") for e in await svc.etablissements(ctx)]
+    return [ser(e, "id", "nom", "code", "profil", "calendrier_officiel") for e in await svc.etablissements(ctx)]
 
 
 @router.post("/etablissements", tags=["référentiel"], status_code=201)
 async def creer_etablissement(d: sc.EtablissementIn, ctx: Ctx = C):
-    return ser(await svc.creer_etablissement(ctx, d), "id", "nom", "code", "profil")
+    return ser(await svc.creer_etablissement(ctx, d), "id", "nom", "code", "profil", "calendrier_officiel")
 
 
 @router.put("/etablissements/{etablissement_id}", tags=["référentiel"])
 async def modifier_etablissement(etablissement_id: uuid.UUID, d: sc.EtablissementIn, ctx: Ctx = C):
-    return ser(await svc.modifier_etablissement(ctx, etablissement_id, d), "id", "nom", "code", "profil")
+    return ser(await svc.modifier_etablissement(ctx, etablissement_id, d), "id", "nom", "code", "profil", "calendrier_officiel")
 
 
 @router.delete("/etablissements/{etablissement_id}", tags=["référentiel"], status_code=204)
@@ -280,6 +280,21 @@ async def creer_fermeture(d: sc.FermetureIn, ctx: Ctx = C):
 @router.delete("/fermetures/{fermeture_id}", tags=["référentiel"], status_code=204)
 async def supprimer_fermeture(fermeture_id: uuid.UUID, ctx: Ctx = C):
     await svc.supprimer_fermeture(ctx, fermeture_id)
+
+
+@router.get("/calendrier-officiel", tags=["référentiel"])
+async def calendrier_officiel(ctx: Ctx = C):
+    """Vacances de l'académie et jours fériés de la zone choisies dans les paramètres (à venir et en cours)."""
+    periodes = await calendrier.periodes(ctx.db, ctx.tenant, depuis=local(ctx.now).date())
+    return {"academie": ctx.tenant.academie, "feries_zone": ctx.tenant.feries_zone,
+            "periodes": [{"type": p.source, "libelle": p.libelle, "debut": p.debut, "fin": p.fin} for p in periodes]}
+
+
+@router.get("/calendrier-officiel/academies", tags=["référentiel"])
+async def academies(ctx: Ctx = C):
+    """Académies dont le calendrier est connu, et zones de jours fériés."""
+    return {"academies": [{"nom": a, "zone": z} for a, z in await calendrier.academies(ctx.db)],
+            "feries_zones": calendrier.ZONES_FERIES}
 
 
 # ---------------------------------------------------------------------------
@@ -565,7 +580,7 @@ async def revoquer_jeton(jeton_id: uuid.UUID, ctx: Ctx = C):
 # Paramètres, journal, alertes, statistiques, fichiers
 # ---------------------------------------------------------------------------
 TP = ("slug", "nom", "totp_politique", "prealumage_min", "demarrage_s", "duree_max_min", "durees_min",
-      "retention_mesures_j", "retention_journal_j", "alertes_emails")
+      "retention_mesures_j", "retention_journal_j", "alertes_emails", "academie", "feries_zone")
 
 
 @router.get("/parametres", tags=["administration"])

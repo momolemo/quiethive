@@ -28,6 +28,17 @@
   </div>
 </div>
 {% endif %}
+{% if calendrier %}
+<div class="alert alert-warning" role="alert">
+  <div class="alert-icon"><i class="ti ti-calendar-exclamation" aria-hidden="true"></i></div>
+  <div>
+    <strong>Calendrier scolaire officiel {{ 'jamais téléchargé' if not calendrier.ok_at else 'pas mis à jour depuis le ' ~ (calendrier.ok_at|dt('%d/%m/%Y')) }}.</strong>
+    {% if calendrier.desactive %}Le téléchargement est coupé (<span class="mono">QH_CALENDRIER=false</span>) : les collectivités qui suivent une académie doivent saisir leurs vacances à la main.
+    {% else %}Le service de pilotage n'arrive pas à joindre data.education.gouv.fr et calendrier.api.gouv.fr : vérifiez son accès à Internet (proxy, pare-feu).
+    {% if calendrier.erreur %}<div class="small mt-1 mono">{{ calendrier.erreur }}</div>{% endif %}{% endif %}
+  </div>
+</div>
+{% endif %}
 <div class="card mb-3">
   {% if not tenants %}{{ ui.vide("Aucune collectivité", "Créez la première avec « Nouvelle collectivité ».", "building-community") }}{% else %}
   <div class="table-responsive">

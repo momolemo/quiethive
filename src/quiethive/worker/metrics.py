@@ -20,5 +20,7 @@ def update_tenant(slug: str, equips, bornes) -> None:
     BORNES_ON.labels(slug).set(sum(1 for b in bornes if b.etat_reel))
     ECARTS_OUVERTS.labels(slug).set(sum(1 for b in bornes if b.etat_voulu is not None
                                         and b.etat_reel is not None and b.etat_voulu != b.etat_reel))
+CALENDRIER_MAJ = Gauge("quiethive_calendrier_maj_timestamp_secondes",
+                       "Dernier téléchargement réussi du calendrier officiel, en secondes depuis 1970")
 CERTIFICAT_EXPIRE = Gauge("quiethive_certificat_expiration_timestamp_secondes",
                           "Expiration du certificat HTTPS fourni (QH_TLS_CERT_FILE), en secondes depuis 1970")

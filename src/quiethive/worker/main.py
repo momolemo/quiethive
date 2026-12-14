@@ -21,7 +21,7 @@ from .. import db as dbm
 from ..config import settings
 from ..drivers import ssh as ssh_driver
 from ..models import Alerte, Journal, Tenant, Utilisateur
-from ..services import stats
+from ..services import calendrier, stats
 from ..services.salles import CANAL_RECONCILE
 from ..services.temps import local
 from ..web.site import url_tenant
@@ -164,6 +164,29 @@ class Worker:
             await s.execute(text("DELETE FROM tache WHERE finished_at < now() - interval '7 days'"))
             await s.commit()
 
+    # -- calendrier officiel ------------------------------------------------------
+    async def calendrier_officiel(self) -> None:
+        """Vacances scolaires et jours fériés : un téléchargement par jour (le premier worker qui y pense)."""
+        if not self.cfg.qh_calendrier:
+            return
+        while not self.stop.is_set():
+            attente, src = 6 * 3600, None
+            try:
+                async with dbm.session(platform=True) as s:
+                    src = (await calendrier.etat(s)).get("vacances")
+                if src and src.ok_at:
+                    metrics.CALENDRIER_MAJ.set(src.ok_at.timestamp())
+                recent = src and src.ok_at and dt.datetime.now(dt.UTC) - src.ok_at < dt.timedelta(hours=20)
+                essai_recent = src and src.essai_at and dt.datetime.now(dt.UTC) - src.essai_at < dt.timedelta(minutes=55)
+                if not recent and not essai_recent:
+                    await calendrier.synchroniser()
+                    metrics.CALENDRIER_MAJ.set(dt.datetime.now(dt.UTC).timestamp())
+            except Exception as e:
+                age = "jamais" if not (src and src.ok_at) else f"le {local(src.ok_at):%d/%m/%Y}"
+                log.warning("calendrier officiel non téléchargé (%s) ; dernière mise à jour : %s", e, age)
+                attente = 3600
+            await self._attendre(attente)
+
     # -- alertes par courriel ------------------------------------------------------
     async def alertes(self) -> None:
         while not self.stop.is_set():
@@ -230,7 +253,8 @@ class Worker:
         for sig in (signal.SIGTERM, signal.SIGINT):
             loop.add_signal_handler(sig, self.stop.set)
         tasks = [asyncio.create_task(c) for c in
-                 (self.boucle(), self.ecoute(), self.balayage_taches(), self.nuit(), self.alertes())]
+                 (self.boucle(), self.ecoute(), self.balayage_taches(), self.nuit(), self.alertes(),
+                  self.calendrier_officiel())]
         await self.stop.wait()
         for t in tasks:
             t.cancel()

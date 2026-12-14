@@ -51,6 +51,9 @@ class Tenant(Base):
     retention_journal_j: Mapped[int] = mapped_column(Integer, default=1825)
     alertes_emails: Mapped[list[str]] = mapped_column(ARRAY(Text), default=list)
     stats_par_personne: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Calendrier officiel : vacances de l'académie, jours fériés de la zone ("" = non suivi)
+    academie: Mapped[str] = mapped_column(String(60), default="", server_default="")
+    feries_zone: Mapped[str] = mapped_column(String(40), default="", server_default="")
     created_at: Mapped[dt.datetime] = created()
 
 
@@ -80,6 +83,30 @@ class WebSession(Base):
     data: Mapped[dict] = mapped_column(JSONB, default=dict)
     created_at: Mapped[dt.datetime] = created()
     last_seen: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class PeriodeOfficielle(Base):
+    """Calendrier officiel, commun à la plateforme : vacances scolaires par académie, jours fériés par zone.
+
+    Données publiques téléchargées par le worker ; lisibles par tous, écrites par la plateforme seulement (RLS).
+    """
+    __tablename__ = "periode_officielle"
+    source: Mapped[str] = mapped_column(String(10), primary_key=True)      # vacances | feries
+    cle: Mapped[str] = mapped_column(String(60), primary_key=True)          # académie, ou zone de jours fériés
+    debut: Mapped[dt.date] = mapped_column(Date, primary_key=True)
+    libelle: Mapped[str] = mapped_column(String(200), primary_key=True)
+    fin: Mapped[dt.date] = mapped_column(Date)                              # inclus
+    zone: Mapped[str] = mapped_column(String(60), default="")               # « Zone B »… (affichage)
+
+
+class SourceExterne(Base):
+    """Dernier téléchargement d'une source publique (calendrier officiel)."""
+    __tablename__ = "source_externe"
+    nom: Mapped[str] = mapped_column(String(20), primary_key=True)
+    essai_at: Mapped[dt.datetime | None]
+    ok_at: Mapped[dt.datetime | None]
+    nb: Mapped[int] = mapped_column(Integer, default=0)
+    erreur: Mapped[str] = mapped_column(Text, default="")
 
 
 class ProfilConstructeur(Base):
@@ -118,6 +145,8 @@ class Etablissement(Base):
     nom: Mapped[str] = mapped_column(String(200))
     code: Mapped[str] = mapped_column(String(20), default="")      # UAI
     profil: Mapped[str] = mapped_column(String(12), default="primaire")  # primaire | secondaire
+    # Vacances et jours fériés officiels de la collectivité ; à décocher pour un accueil de loisirs
+    calendrier_officiel: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"))
     salles: Mapped[list["Salle"]] = relationship(back_populates="etablissement", order_by="Salle.nom")
     __table_args__ = (UniqueConstraint("tenant_id", "nom"),)
 

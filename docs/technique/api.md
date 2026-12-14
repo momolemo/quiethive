@@ -25,6 +25,9 @@ curl -H "Authorization: Bearer $QH_JETON" https://ma-commune.quiethive.fr/api/v1
 curl -X POST -H "Authorization: Bearer $QH_JETON" -H "Content-Type: application/json" \
      -d '{"duree_min": 60}' https://ma-commune.quiethive.fr/api/v1/salles/<id>/allumage
 
+# Vacances et jours fériés officiels à venir pour la collectivité
+curl -H "Authorization: Bearer $QH_JETON" https://ma-commune.quiethive.fr/api/v1/calendrier-officiel
+
 # Journal, avec le texte lisible de chaque événement
 curl -H "Authorization: Bearer $QH_JETON" "https://ma-commune.quiethive.fr/api/v1/journal?categorie=etat"
 ```

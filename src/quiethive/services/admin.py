@@ -21,6 +21,7 @@ from ..models import (
     SalleBorne, Tache, Utilisateur,
 )
 from ..secrets import auth_path, switch_path, vault
+from . import calendrier
 from . import schemas as sc
 from .ctx import Conflit, Ctx, Introuvable, Invalide, Refus
 from .droits import exiger_etablissement
@@ -70,9 +71,14 @@ async def creer_etablissement(ctx: Ctx, d: sc.EtablissementIn) -> Etablissement:
 async def modifier_etablissement(ctx: Ctx, id_: uuid.UUID, d: sc.EtablissementIn) -> Etablissement:
     ctx.exiger("admin", "admin")
     e = await _get(ctx, Etablissement, id_)
+    avant = e.calendrier_officiel
     for k, v in d.model_dump().items():
         setattr(e, k, v)
-    ctx.journal("config", "etablissement_modifie", details={"nom": e.nom})
+    details = {"nom": e.nom}
+    if avant != e.calendrier_officiel:
+        details["calendrier_officiel"] = e.calendrier_officiel
+        await notify(ctx.db, CANAL_RECONCILE, str(ctx.tenant.id))
+    ctx.journal("config", "etablissement_modifie", details=details)
     await _commit(ctx, "un établissement porte déjà ce nom")
     return e
 
@@ -828,6 +834,13 @@ async def revoquer_jeton(ctx: Ctx, id_: uuid.UUID) -> None:
 async def parametres(ctx: Ctx, d: sc.TenantParams) -> None:
     ctx.exiger("admin", "admin")
     data = d.model_dump(exclude_unset=True, exclude_none=True)
+    if data.get("academie"):
+        if data["academie"] not in {a for a, _ in await calendrier.academies(ctx.db)}:
+            raise Invalide("académie inconnue du calendrier officiel", "academie")
+        if "feries_zone" not in data and not ctx.tenant.feries_zone:
+            data["feries_zone"] = calendrier.feries_par_defaut(data["academie"])
+    if data.get("feries_zone") and data["feries_zone"] not in calendrier.ZONES_FERIES:
+        raise Invalide("zone de jours fériés inconnue", "feries_zone")
     t = ctx.tenant
     tm = await ctx.db.merge(t)
     for k, v in data.items():

@@ -35,6 +35,7 @@ def main(argv: list[str] | None = None) -> None:
     a = sub.add_parser("create-platform-admin", help="créer un admin plateforme")
     a.add_argument("login")
     a.add_argument("--password", default=os.environ.get("QH_PLATFORM_PASSWORD"))
+    sub.add_parser("calendrier", help="télécharger tout de suite le calendrier officiel (vacances, jours fériés)")
     d = sub.add_parser("demo", help="charger les données de démonstration du labo simulé")
     d.add_argument("--labsim-ip-prefix", default="")
     args = p.parse_args(argv)
@@ -61,6 +62,14 @@ def main(argv: list[str] | None = None) -> None:
             print(f"erreur : {getattr(e, 'message', e)}", file=sys.stderr)
             sys.exit(1)
         print(f"admin plateforme {u.login} créé ; mot de passe : {pw}")
+    elif args.cmd == "calendrier":
+        from .services.calendrier import synchroniser
+        try:
+            n = asyncio.run(synchroniser())
+        except Exception as e:
+            print(f"erreur : {e}", file=sys.stderr)
+            sys.exit(1)
+        print(f"calendrier officiel : {n['vacances']} périodes de vacances, {n['feries']} jours fériés")
     elif args.cmd == "demo":
         from .demo import charger
         asyncio.run(charger())
