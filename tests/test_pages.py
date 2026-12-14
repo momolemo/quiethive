@@ -70,13 +70,13 @@ async def test_pages_par_role(demo, hote, login, minimum):
 
 async def test_pages_plateforme(demo):
     async with await _client("admin.quiethive.test") as c:
-        r = await _login(c, "recia")
+        r = await _login(c, "operateur")
         if "/connexion/totp/activer" in str(r.url):
             secret = re.search(r'user-select-all">([A-Z2-7]+)<', r.text).group(1)
             csrf = re.search(r'name="csrf" content="([^"]+)"', r.text).group(1)
             r = await c.post("/connexion/totp/activer", data={"csrf": csrf, "code": pyotp.TOTP(secret).now()})
         else:
-            pytest.skip("TOTP déjà activé pour recia dans cette base")
+            pytest.skip("TOTP déjà activé pour operateur dans cette base")
         vus = await _parcourir(c, "/plateforme")
         assert sum(1 for s in vus.values() if s == 200) >= 5, vus
         # entrer dans une collectivité depuis l'adresse d'administration

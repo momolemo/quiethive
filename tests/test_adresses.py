@@ -78,7 +78,7 @@ async def test_jeton_valable_sur_sa_seule_adresse(c):
 async def test_administration_de_la_plateforme(c):
     r = await c.get("http://admin.quiethive.test/connexion")
     assert "Administration de la plateforme" in r.text
-    r = await _login(c, "admin.quiethive.test", "recia")
+    r = await _login(c, "admin.quiethive.test", "operateur")
     assert "/connexion/totp/activer" in str(r.url)          # TOTP imposé
     assert (await c.get("http://beaulieu.quiethive.test/plateforme")).status_code == 404
 

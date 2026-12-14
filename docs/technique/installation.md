@@ -65,7 +65,7 @@ Comptes de démonstration (mot de passe `Demo-QuietHive-2026`) :
 | | `mme.martin` (Salle 01, BCD), `m.durand`, `mme.petit`, `mme.roux` | enseignants (primaire) |
 | Communauté de communes du Val | `admin`, `dir.moulin`, `ref.college` | admin, directeurs |
 | | `m.leroy` (école), `prof.dupont` (collège, profil secondaire) | enseignants |
-| Plateforme | `recia` | admin plateforme (TOTP demandé à la 1re connexion) |
+| Plateforme | `operateur` | admin plateforme (TOTP demandé à la 1re connexion) |
 
 Beaulieu a une plage autorisée de 7 h à 23 h 30 tous les jours pour pouvoir essayer à toute heure ; le Val a de
 vrais horaires scolaires. Annuaire de test : `prof.ldap` / `Ldap-Prof-2026`, `dir.ldap` / `Ldap-Dir-2026` ;

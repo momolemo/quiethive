@@ -1,4 +1,4 @@
-"""Écrans de l'admin plateforme (RECIA)."""
+"""Écrans de l'admin plateforme (opérateur de l.instance)."""
 from __future__ import annotations
 
 import datetime as dt

@@ -58,7 +58,7 @@ async def test_anciennes_entrees_sans_identifiants_visibles(ctx_de):
                   acteur="m.durand", utilisateur_id=u.id,
                   details={"canal": "api", "chemin": f"/api/v1/salles/{s.id}/allumage"})
     plat = Journal(tenant_id=t, categorie="plateforme", action="acces_plateforme", origine="plateforme",
-                   acteur="plateforme:recia", details={"ressource": "entrée"})
+                   acteur="plateforme:operateur", details={"ressource": "entrée"})
     x, y, z = await lignes(adm, [droit, api, plat])
     assert x.phrase == "Droit accordé : M. Durand peut allumer Salle 02."
     assert (x.qui, x.comment) == ("admin", "en ligne de commande")

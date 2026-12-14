@@ -168,9 +168,9 @@ async def charger() -> None:
     await installer_profils()
     async with dbm.session() as s:
         from .models import PlatformUser
-        existe = await s.scalar(select(PlatformUser).where(PlatformUser.login == "recia"))
+        existe = await s.scalar(select(PlatformUser).where(PlatformUser.login == "operateur"))
     if not existe:
-        await creer_platform_user("recia", MDP_DEMO, nom="Admin plateforme (démo)")
+        await creer_platform_user("operateur", MDP_DEMO, nom="Admin plateforme (démo)")
     print("Chargement de la démonstration :")
     await beaulieu()
     await valdeloire()
