@@ -1,4 +1,5 @@
 """Journal lisible : phrases en clair, noms à la place des identifiants, qui et comment compréhensibles."""
+import datetime as dt
 import re
 
 from sqlalchemy import select
@@ -7,6 +8,7 @@ from quiethive.models import Borne, Equipement, Journal, Salle, Utilisateur
 from quiethive.services import admin, salles
 from quiethive.services import schemas as sc
 from quiethive.services.journal_texte import UUID_RE, lignes
+from quiethive.services.temps import to_utc
 
 
 def _txt(x) -> str:
@@ -14,7 +16,8 @@ def _txt(x) -> str:
 
 
 async def test_allumage_demande_par_une_enseignante(ctx_de):
-    ctx = await ctx_de("beaulieu", "mme.martin")
+    # heure figée dans la plage de démonstration et hors fermeture : le test ne dépend pas de l'heure où il tourne
+    ctx = await ctx_de("beaulieu", "mme.martin", horloge=to_utc(dt.date(2027, 1, 5), dt.time(12)))
     s = await ctx.db.scalar(select(Salle).where(Salle.nom == "Salle 01"))
     await salles.allumer(ctx, s.id, 30)
     adm = await ctx_de("beaulieu", "admin")
