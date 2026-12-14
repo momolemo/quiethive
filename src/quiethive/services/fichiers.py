@@ -12,6 +12,8 @@ import io
 import json
 from dataclasses import dataclass, field
 
+import re
+
 from openpyxl import Workbook, load_workbook
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
@@ -57,15 +59,26 @@ class Rapport:
 # ---------------------------------------------------------------------------
 # Lecture / écriture des fichiers
 # ---------------------------------------------------------------------------
+def _brut(v: str) -> str:
+    """Inverse de cellule() : un export relu donne les mêmes valeurs."""
+    return v[1:] if v[:1] == "'" and v[1:2] in ("=", "+", "-", "@") else v
+
+
 def lire(contenu: bytes, nom: str) -> list[dict[str, str]]:
+    if len(contenu) > TAILLE_MAX:
+        raise Invalide("fichier trop volumineux (5 Mo au plus)")
     if nom.lower().endswith(".xlsx"):
         wb = load_workbook(io.BytesIO(contenu), read_only=True, data_only=True)
         ws = wb.active
-        rows = list(ws.iter_rows(values_only=True))
+        rows = []
+        for r in ws.iter_rows(values_only=True):
+            rows.append(r)
+            if len(rows) > LIGNES_MAX:
+                raise Invalide(f"trop de lignes ({LIGNES_MAX} au plus)")
         if not rows:
             return []
         head = [str(h or "").strip().lower() for h in rows[0]]
-        return [{h: ("" if v is None else str(v)).strip() for h, v in zip(head, r)} for r in rows[1:]
+        return [{h: _brut(("" if v is None else str(v)).strip()) for h, v in zip(head, r)} for r in rows[1:]
                 if any(v not in (None, "") for v in r)]
     texte = contenu.decode("utf-8-sig")
     entete = texte.splitlines()[0] if texte else ""
@@ -74,10 +87,22 @@ def lire(contenu: bytes, nom: str) -> list[dict[str, str]]:
     rd = csv.DictReader(io.StringIO(texte), delimiter=sep)
     lignes = []
     for r in rd:   # colonnes en trop (clé None) ignorées
-        d = {k.strip().lower(): (v or "").strip() for k, v in r.items() if k is not None and not isinstance(v, list)}
+        d = {k.strip().lower(): _brut((v or "").strip()) for k, v in r.items() if k is not None and not isinstance(v, list)}
         if any(d.values()):
             lignes.append(d)
     return lignes
+
+
+PORT_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9/._:-]{0,49}")
+TAILLE_MAX = 5 * 1024 * 1024        # fichiers importés : 5 Mo
+LIGNES_MAX = 20_000                 # un classeur compressé peut cacher bien plus de lignes que sa taille ne le dit
+
+
+def cellule(v):
+    """Neutralise une valeur qui serait interprétée comme une formule par un tableur (injection CSV / Excel)."""
+    if isinstance(v, str) and v[:1] in ("=", "+", "-", "@", "\t", "\r"):
+        return "'" + v
+    return v
 
 
 def ecrire(type_: str, lignes: list[dict], fmt: str) -> tuple[bytes, str]:
@@ -88,7 +113,7 @@ def ecrire(type_: str, lignes: list[dict], fmt: str) -> tuple[bytes, str]:
         ws.title = type_
         ws.append(cols)
         for r in lignes:
-            ws.append([r.get(c, "") for c in cols])
+            ws.append([cellule(r.get(c, "")) for c in cols])
         buf = io.BytesIO()
         wb.save(buf)
         return buf.getvalue(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -96,7 +121,7 @@ def ecrire(type_: str, lignes: list[dict], fmt: str) -> tuple[bytes, str]:
     w = csv.DictWriter(buf, fieldnames=cols, delimiter=";", extrasaction="ignore")
     w.writeheader()
     for r in lignes:
-        w.writerow(r)
+        w.writerow({k: cellule(v) for k, v in r.items()})
     return ("﻿" + buf.getvalue()).encode(), "text/csv; charset=utf-8"
 
 
@@ -158,6 +183,8 @@ async def importer(ctx: Ctx, type_: str, contenu: bytes, nom: str, simulation: b
         raise Invalide("type d'import inconnu")
     try:
         rows = lire(contenu, nom)
+    except Invalide:
+        raise
     except Exception as e:
         raise Invalide(f"fichier illisible : {e}") from e
     manquantes = set(COLONNES[type_]) - {"action"} - (set(rows[0]) if rows else set())
@@ -247,6 +274,8 @@ async def _ligne_salle_borne(ctx: Ctx, r: dict) -> tuple[str, str]:
         raise Invalide(f"switch inconnu : {ip} (déclarez-le d'abord)")
     if not port:
         raise Invalide("port vide")
+    if not PORT_RE.fullmatch(port):
+        raise Invalide(f"port « {port} » invalide : identifiant d'interface attendu (1, 1/0/12, Gi1/0/3…)")
     b = await ctx.db.scalar(select(Borne).where(Borne.switch_id == sw.id, Borne.port == port))
     if b is None:
         b = Borne(tenant_id=ctx.tenant.id, switch_id=sw.id, port=port, libelle=lib or f"{sw.nom}:{port}")

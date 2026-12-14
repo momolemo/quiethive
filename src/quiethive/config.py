@@ -27,7 +27,6 @@ class Settings(BaseSettings):
     bao_fake: bool = False          # tests uniquement : coffre en mémoire
 
     # Web
-    qh_secret_key: str = "dev-insecure-change-me"
     # Une adresse par collectivité : <slug>.<domaine> ; administration de la plateforme : admin.<domaine>.
     # Le domaine est l'hôte de QH_PUBLIC_URL (QH_BASE_DOMAIN pour le fixer autrement).
     qh_public_url: str = "http://localhost:8000"

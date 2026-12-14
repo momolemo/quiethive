@@ -8,6 +8,11 @@ Ouvrez l'adresse QuietHive de votre collectivité (par exemple `https://ma-commu
 connectez-vous avec l'identifiant que vous a donné votre directeur, ou avec le bouton de l'ENT ou de l'annuaire
 s'il est proposé. **Mot de passe oublié ?** Adressez-vous à votre directeur.
 
+Si la double authentification est activée, l'application de votre téléphone (Google Authenticator, Aegis,
+FreeOTP…) donne un code à 6 chiffres à chaque connexion. Pour la désactiver ou changer de téléphone, page
+**Mon compte** : saisissez le code actuel, puis cliquez sur **Désactiver**. **Téléphone perdu ?** Demandez à votre
+directeur de réinitialiser la double authentification.
+
 ## Allumer le Wi-Fi d'une salle
 
 1. Sur la page **Mes salles**, repérez la carte de la salle.

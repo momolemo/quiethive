@@ -29,11 +29,26 @@ l'interface ni par l'API.
 
 - Mots de passe argon2 (12 caractères, 3 types), limite de tentatives, double authentification TOTP
   recommandée ou imposée, obligatoire pour l'opérateur de la plateforme.
-- LDAP / Active Directory en LDAPS uniquement ; OIDC avec PKCE.
+- Codes de double authentification : 5 essais par quart d'heure et par compte (une reconnexion ne remet pas le
+  compteur à zéro), un code ne sert qu'une fois. La désactiver demande un code valide ; un appareil perdu se
+  règle par une réinitialisation du directeur ou de l'admin.
+- Un mot de passe changé ou réinitialisé, un compte désactivé : les autres sessions du compte sont fermées.
+- La page de connexion n'affiche que des messages prévus : un lien piégé ne peut pas y faire écrire un texte.
+- LDAP / Active Directory en LDAPS uniquement ; OIDC avec PKCE. Les adresses saisies par une collectivité ne
+  peuvent viser ni la machine elle-même, ni une adresse réservée (métadonnées cloud), ni les services internes
+  de la plateforme ; les réseaux privés restent permis (annuaire ou Keycloak interne).
 - Un compte « admin de secours » local par collectivité, qui ne peut être ni supprimé ni désactivé, pour garder
   la main si l'annuaire tombe.
 - Protection CSRF, cookies `Secure` et `HttpOnly`, politique de sécurité du contenu stricte (aucun script en
-  ligne, aucun CDN : toutes les ressources sont servies par l'application).
+  ligne, aucun CDN : toutes les ressources sont servies par l'application, documentation de l'API comprise).
+
+## Fichiers et équipements
+
+- Imports limités à 5 Mo et 20 000 lignes ; les exports CSV et Excel neutralisent les cellules qui seraient
+  lues comme des formules par un tableur.
+- Le port d'une borne n'accepte qu'un identifiant d'interface (`1`, `1/0/12`, `Gi1/0/3`…) : rien ne peut s'ajouter
+  aux commandes envoyées au switch.
+- Un directeur ne voit que les bornes et les alertes qui concernent son établissement.
 
 ## Données personnelles
 

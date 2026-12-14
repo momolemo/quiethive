@@ -33,6 +33,10 @@ mémoire qui applique les mêmes règles que les politiques OpenBao.
 | `test_fichiers.py` | export → import identique, simulation sans écriture, erreurs par ligne |
 | `test_secrets.py` | le web écrit sans relire, le worker lit sans écrire |
 | `test_drivers.py` | SNMPv3, SSH ProCurve, SSH Cisco et contrôleur REST contre le labo (ignorés s'il est injoignable) |
+| `test_journal.py` | chaque entrée du journal de démo se lit en phrase, sans identifiant technique |
+| `test_cartes.py` | cartes des salles grisées hors des plages autorisées : motif et prochaine ouverture |
+| `test_tls.py` | certificat fourni (expiration, noms couverts), `/_tls/ask` coupé, proxys de confiance, HSTS |
+| `test_securite.py` | double authentification (essais par compte, rejeu, désactivation), messages de connexion, formules dans les exports, ports de borne, destinations OIDC / LDAP, périmètre du directeur, taille des imports, sessions closes après réinitialisation |
 
 Pour les tests de drivers, lancer le labo : `docker compose -f compose.yml -f compose.sim.yml up -d labsim`
 (l'hôte joint les adresses 10.99.x par le pont Docker), ou en local avec des alias sur `lo` :

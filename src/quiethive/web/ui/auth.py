@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import datetime as dt
+import hmac
+import logging
 import uuid
 
 from fastapi import APIRouter, Request
@@ -22,9 +24,19 @@ from ..common import (
     CtxDep, check_csrf, echec, en_modale, flash, secret_modale, form_dict, redirect, render, save_session, web_session,
 )
 from ..site import site, url_tenant
-from ..ratelimit import ECHECS_CONNEXION
+from ..ratelimit import ECHECS_CONNEXION, ECHECS_TOTP
 
 router = APIRouter()
+log = logging.getLogger("quiethive.web.auth")
+
+# Messages d'erreur de la page de connexion : l'adresse ne porte qu'un code, jamais un texte libre
+# (sinon un lien piégé ferait afficher n'importe quel message sur la vraie page).
+ERREURS = {
+    "identifiants": "Identifiant ou mot de passe incorrect.",
+    "session": "Session expirée : reconnectez-vous.",
+    "fournisseur": "Connexion refusée par le fournisseur d'identité.",
+    "indisponible": "Fournisseur d'identité indisponible : réessayez plus tard.",
+}
 
 
 def _cookie(resp, tok: str) -> None:
@@ -57,7 +69,26 @@ async def _page_connexion(request: Request, erreur: str | None = None, status: i
 
 @router.get("/connexion")
 async def page_connexion(request: Request, erreur: str | None = None):
-    return await _page_connexion(request, erreur)
+    message = ERREURS.get(erreur or "")
+    ws = await web_session(request)
+    if ws is not None and (ws.data or {}).get("erreur"):
+        # message précis (compte désactivé, aucun rôle…) laissé par la tentative précédente, affiché une fois
+        message = ws.data["erreur"]
+        ws.data = {k: v for k, v in ws.data.items() if k != "erreur"}
+        await save_session(ws)
+    return await _page_connexion(request, message)
+
+
+async def _retour_erreur(request: Request, code: str, message: str | None = None) -> RedirectResponse:
+    """Retour à la page de connexion : un code dans l'adresse, ou un message gardé dans la session anonyme."""
+    if message:
+        async with dbm.session() as s:
+            await ab.detruire_session(s, request.cookies.get(ab.COOKIE))
+            tok, _ = await ab.creer_session(s, etape="anonyme", data={"erreur": message[:300]})
+        resp = RedirectResponse("/connexion", 303)
+        _cookie(resp, tok)
+        return resp
+    return RedirectResponse(f"/connexion?erreur={code}", 303)
 
 
 async def _ouvrir_session(request: Request, **kw) -> RedirectResponse:
@@ -100,7 +131,7 @@ async def post_connexion(request: Request):
         if not ok:
             ECHECS_CONNEXION.ajouter(cle)
             ECHECS_CONNEXION.ajouter(ip + "|*")
-            return RedirectResponse("/connexion?erreur=identifiant+ou+mot+de+passe+incorrect", 303)
+            return await _retour_erreur(request, "identifiants")
         ECHECS_CONNEXION.reset(cle)
         etape = "totp" if pu.totp_actif else "totp_setup"   # obligatoire pour les admins plateforme
         return await _ouvrir_session(request, platform_user_id=pu.id, etape=etape)
@@ -117,8 +148,7 @@ async def post_connexion(request: Request):
             s.add(Journal(tenant_id=tenant.id, categorie="auth", action="echec_connexion", origine="auth",
                           acteur=login[:100], details={"ip": ip}))
             await s.commit()
-            from urllib.parse import quote
-            return RedirectResponse(f"/connexion?erreur={quote(str(e))}", 303)
+            return await _retour_erreur(request, "identifiants", str(e))
         await s.refresh(u, ["provider"])
         ECHECS_CONNEXION.reset(cle)
         etape = "totp" if u.totp_actif else ("totp_setup" if totp_exige(tenant, u) else "ok")
@@ -127,6 +157,11 @@ async def post_connexion(request: Request):
         await s.commit()
         uid = u.id
     return await _ouvrir_session(request, tenant_id=tenant.id, utilisateur_id=uid, etape=etape)
+
+
+def _sujet_totp(ws: WebSession) -> str:
+    """Clé du compte pour la limite d'essais et l'anti-rejeu des codes."""
+    return f"totp|p:{ws.platform_user_id}" if ws.platform_user_id else f"totp|u:{ws.utilisateur_id}"
 
 
 async def _sujet(ws: WebSession):
@@ -155,10 +190,10 @@ async def post_totp(request: Request):
         return RedirectResponse("/connexion", 303)
     check_csrf(request, ws, form.get("csrf"))
     ip = request.client.host if request.client else ""
-    cle = f"totp|{ws.id_hash}"
-    if ECHECS_CONNEXION.depasse(cle):
-        return await render(request, "auth/totp.html", mode="verifier", erreur="trop d'essais : reconnectez-vous",
-                            status=429)
+    cle = _sujet_totp(ws)
+    if ECHECS_TOTP.depasse(cle):
+        return await render(request, "auth/totp.html", mode="verifier",
+                            erreur="trop de codes incorrects : réessayez dans un quart d'heure", status=429)
     cm, model, uid, tenant = await _sujet(ws)
     async with cm as s:
         u = await s.get(model, uid)
@@ -166,9 +201,10 @@ async def post_totp(request: Request):
             secret = await ab.dechiffrer_totp(u.totp_secret_enc)
         except SecretError:
             return await render(request, "auth/totp.html", mode="verifier", erreur="coffre de secrets indisponible")
-        if not ab.verifier_totp(secret, str(form.get("code", ""))):
-            ECHECS_CONNEXION.ajouter(cle)
+        if not ab.verifier_totp(secret, str(form.get("code", "")), cle):
+            ECHECS_TOTP.ajouter(cle)
             return await render(request, "auth/totp.html", mode="verifier", erreur="code incorrect")
+        ECHECS_TOTP.reset(cle)
         if tenant is not None:
             await s.refresh(u, ["provider"])
             marquer_connexion(s, tenant, u, f"{u.provider.type}+totp", ip)
@@ -183,6 +219,8 @@ async def page_totp_activer(request: Request):
     ws = await web_session(request)
     if ws is None or ws.etape not in ("totp_setup", "ok"):
         return RedirectResponse("/connexion", 303)
+    if ws.etape == "ok" and await _totp_deja_actif(ws):
+        return RedirectResponse("/compte", 303)
     data = ws.data or {}
     if not data.get("totp_tmp"):
         secret = ab.nouveau_totp()
@@ -201,6 +239,14 @@ async def page_totp_activer(request: Request):
                         obligatoire=ws.etape == "totp_setup")
 
 
+async def _totp_deja_actif(ws: WebSession) -> bool:
+    """Une double authentification active ne se remplace pas depuis une session : la désactiver d'abord (code exigé)."""
+    cm, model, uid, _ = await _sujet(ws)
+    async with cm as s:
+        u = await s.get(model, uid)
+        return bool(u and u.totp_actif)
+
+
 @router.post("/connexion/totp/activer")
 async def post_totp_activer(request: Request):
     ws = await web_session(request)
@@ -208,8 +254,14 @@ async def post_totp_activer(request: Request):
     if ws is None or ws.etape not in ("totp_setup", "ok") or not (ws.data or {}).get("totp_tmp"):
         return RedirectResponse("/connexion", 303)
     check_csrf(request, ws, form.get("csrf"))
+    if ws.etape == "ok" and await _totp_deja_actif(ws):
+        return RedirectResponse("/compte", 303)
+    cle = _sujet_totp(ws)
+    if ECHECS_TOTP.depasse(cle):
+        return RedirectResponse("/connexion/totp/activer?erreur=1", 303)
     secret = await ab.dechiffrer_totp(ws.data["totp_tmp"])
-    if not ab.verifier_totp(secret, str(form.get("code", ""))):
+    if not ab.verifier_totp(secret, str(form.get("code", "")), cle):
+        ECHECS_TOTP.ajouter(cle)
         return RedirectResponse("/connexion/totp/activer?erreur=1", 303)
     cm, model, uid, tenant = await _sujet(ws)
     async with cm as s:
@@ -250,19 +302,20 @@ def _redirect_uri(tenant: Tenant) -> str:
 # Déclarée avant /connexion/oidc/{provider}, qui sinon la capterait.
 @router.get("/connexion/oidc/retour")
 async def oidc_retour(request: Request, code: str = "", state: str = "", error: str = ""):
-    from urllib.parse import quote
     ws = await web_session(request)
     if ws is None or ws.etape != "oidc":
-        return RedirectResponse("/connexion?erreur=session+expir%C3%A9e", 303)
+        return await _retour_erreur(request, "session")
     pending = (ws.data or {}).get("oidc", {})
     tenant = site(request).tenant
     if tenant is None or pending.get("tenant") != str(tenant.id):
-        return RedirectResponse("/connexion?erreur=session+expir%C3%A9e", 303)
+        return await _retour_erreur(request, "session")
     tenant_id = tenant.id
-    if error or not code or state != pending.get("state"):
-        return RedirectResponse(f"/connexion?erreur={quote('connexion refusée par le fournisseur')}", 303)
+    if error or not code or not hmac.compare_digest(state, pending.get("state", "")):
+        return await _retour_erreur(request, "fournisseur")
     async with dbm.session(tenant_id) as s:
         p = await s.get(AuthProvider, uuid.UUID(pending["provider"]))
+        if p is None or not p.actif:
+            return await _retour_erreur(request, "session")
         try:
             cfg = oidcm.OidcConfig(**p.config)
             secret = (await vault().read(p.secret_ref)).get("client_secret", "") if p.secret_ref else ""
@@ -270,9 +323,13 @@ async def oidc_retour(request: Request, code: str = "", state: str = "", error: 
             u = await upsert(s, tenant, p, oidcm.identite(cfg, claims))
             if not u.actif:
                 raise LoginError("compte désactivé")
-        except (oidcm.OidcError, LoginError, SecretError) as e:
+        except LoginError as e:
             await s.rollback()
-            return RedirectResponse(f"/connexion?erreur={quote(str(e)[:200])}", 303)
+            return await _retour_erreur(request, "fournisseur", str(e))
+        except (oidcm.OidcError, SecretError) as e:
+            await s.rollback()
+            log.warning("OIDC %s (%s) : %s", p.nom if p else "?", tenant.slug, e)
+            return await _retour_erreur(request, "fournisseur")
         await s.refresh(u, ["provider"])
         marquer_connexion(s, tenant, u, "oidc", request.client.host if request.client else "")
         await s.commit()
@@ -294,9 +351,9 @@ async def oidc_depart(request: Request, provider: str):
         cfg = oidcm.OidcConfig(**p.config)
         secret = (await vault().read(p.secret_ref)).get("client_secret", "") if p.secret_ref else ""
         url, pending = await oidcm.url_autorisation(cfg, secret, _redirect_uri(tenant))
-    except (oidcm.OidcError, SecretError, Exception) as e:
-        from urllib.parse import quote
-        return RedirectResponse(f"/connexion?erreur={quote('fournisseur indisponible : ' + str(e)[:120])}", 303)
+    except Exception as e:      # découverte, réseau, configuration : le détail va au journal du serveur
+        log.warning("OIDC %s (%s) indisponible : %s", p.nom, tenant.slug, e)
+        return await _retour_erreur(request, "indisponible")
     async with dbm.session() as s:
         await ab.detruire_session(s, request.cookies.get(ab.COOKIE))
         tok, ws = await ab.creer_session(s, etape="oidc", data={"oidc": {**pending, "tenant": str(tenant.id),
@@ -334,6 +391,9 @@ async def compte_mdp(request: Request, ctx=CtxDep):
     u.password_hash = ab.hash_password(f["nouveau"])
     ctx.journal("auth", "mot_de_passe_change")
     await ctx.db.commit()
+    async with dbm.session() as s:
+        await ab.fermer_sessions(s, u.id, sauf=request.cookies.get(ab.COOKIE))
+        await s.commit()
     await flash(request, "Mot de passe modifié.")
     return redirect("/compte", request)
 
@@ -342,6 +402,19 @@ async def compte_mdp(request: Request, ctx=CtxDep):
 async def compte_totp_off(request: Request, ctx=CtxDep):
     if ctx.user and totp_exige(ctx.tenant, ctx.user):
         await flash(request, "La double authentification est obligatoire pour votre rôle.", "err")
+        return redirect("/compte", request)
+    if ctx.user is None or not ctx.user.totp_actif:
+        return redirect("/compte", request)
+    f = await form_dict(request)
+    cle = f"totp|u:{ctx.user.id}"
+    try:
+        secret = await ab.dechiffrer_totp(ctx.user.totp_secret_enc)
+    except SecretError:
+        await flash(request, "Coffre de secrets indisponible : réessayez plus tard.", "err")
+        return redirect("/compte", request)
+    if ECHECS_TOTP.depasse(cle) or not ab.verifier_totp(secret, str(f.get("code", "")), cle):
+        ECHECS_TOTP.ajouter(cle)
+        await flash(request, "Code incorrect : la double authentification reste active.", "err")
         return redirect("/compte", request)
     ctx.user.totp_actif, ctx.user.totp_secret_enc = False, None
     ctx.journal("auth", "totp_desactive")

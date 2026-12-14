@@ -24,8 +24,20 @@ def create_app() -> FastAPI:
     app = FastAPI(
         title="QuietHive", version=__version__,
         description="Pilotage du Wi-Fi des écoles (loi Abeille). Toute action de l'interface est disponible ici.",
-        docs_url="/api/docs", redoc_url=None, openapi_url="/api/v1/openapi.json",
+        docs_url=None, redoc_url=None, openapi_url="/api/v1/openapi.json",
     )
+
+    @app.get("/api/docs", include_in_schema=False)
+    async def api_docs():
+        """Swagger UI servi par l'application (static/vendor/swagger-ui), sous la même CSP que le reste."""
+        return HTMLResponse(
+            '<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>QuietHive — API</title>'
+            '<meta name="viewport" content="width=device-width, initial-scale=1">'
+            '<link rel="icon" href="/static/favicon.svg">'
+            '<link rel="stylesheet" href="/static/vendor/swagger-ui/swagger-ui.css"></head>'
+            '<body><div id="swagger-ui"></div>'
+            '<script src="/static/vendor/swagger-ui/swagger-ui-bundle.js"></script>'
+            '<script src="/static/vendor/swagger-ui/init.js"></script></body></html>')
     from .api import v1
     from .ui import admin, auth, enseignant, plateforme
 
@@ -49,10 +61,10 @@ def create_app() -> FastAPI:
         h.setdefault("X-Content-Type-Options", "nosniff")
         h.setdefault("X-Frame-Options", "DENY")
         h.setdefault("Referrer-Policy", "same-origin")
-        if not request.url.path.startswith("/api/docs"):
-            h.setdefault("Content-Security-Policy",
-                         "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; "
-                         "script-src 'self'; frame-ancestors 'none'; form-action 'self' https: http:")
+        h.setdefault("Content-Security-Policy",
+                     "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; "
+                     "script-src 'self'; frame-ancestors 'none'; form-action 'self' https: http:")
+        h.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=()")
         if request.url.path.startswith(("/admin", "/plateforme", "/compte", "/api")):
             h.setdefault("Cache-Control", "no-store")
         if HSTS:

@@ -14,7 +14,6 @@ QH_DOMAIN=${DOMAINE}
 QH_SITE=${SITE:-localhost}
 POSTGRES_PASSWORD=$(r)
 QH_APP_PASSWORD=$(r)
-QH_SECRET_KEY=$(r)
 # QH_TLS=internal (autorité interne de Caddy) ou un courriel pour Let's Encrypt avec un nom de domaine public
 QH_TLS=internal
 SMTP_HOST=

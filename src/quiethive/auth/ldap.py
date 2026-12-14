@@ -3,12 +3,15 @@ from __future__ import annotations
 
 import asyncio
 import ssl
+from urllib.parse import urlsplit
 from dataclasses import dataclass, field
 
 from ldap3 import BASE, SUBTREE, Connection, Server, Tls
 from ldap3.core.exceptions import LDAPException
 from ldap3.utils.conv import escape_filter_chars
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from .. import reseau
 
 
 class LdapConfig(BaseModel):
@@ -34,6 +37,7 @@ class LdapConfig(BaseModel):
         for u in v.split():
             if not u.lower().startswith("ldaps://"):
                 raise ValueError("LDAPS obligatoire : les URL doivent commencer par ldaps://")
+            reseau.verifier_url(u, ("ldaps",))
         return v
 
 
@@ -56,7 +60,15 @@ def _servers(cfg: LdapConfig):
     if cfg.ca_pem.strip():
         tls_kw["ca_certs_data"] = cfg.ca_pem
     tls = Tls(**tls_kw)
-    return [Server(u, use_ssl=True, tls=tls, connect_timeout=cfg.timeout_s) for u in cfg.url.split()]
+    serveurs = []
+    for u in cfg.url.split():
+        p = urlsplit(u)
+        try:
+            reseau.verifier_resolution_sync(p.hostname or "", p.port or 636)
+        except reseau.DestinationInterdite as e:
+            raise LdapError(str(e)) from e
+        serveurs.append(Server(u, use_ssl=True, tls=tls, connect_timeout=cfg.timeout_s))
+    return serveurs
 
 
 def _first(entry, attr: str) -> str:

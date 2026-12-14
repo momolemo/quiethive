@@ -23,6 +23,9 @@ class Fenetre:
         return len(self._purge(key)) >= self.n
 
     def ajouter(self, key: str) -> None:
+        if len(self.ev) > 50_000:       # clés vides ou anciennes : on fait le ménage plutôt que de grossir sans fin
+            for k in [k for k in self.ev if not self._purge(k)]:
+                del self.ev[k]
         self._purge(key).append(time.monotonic())
 
     def prendre(self, key: str) -> bool:
@@ -37,3 +40,5 @@ class Fenetre:
 
 
 ECHECS_CONNEXION = Fenetre(8, 300)
+# Codes de double authentification faux, par compte (et non par session : une reconnexion ne remet pas à zéro).
+ECHECS_TOTP = Fenetre(5, 900)

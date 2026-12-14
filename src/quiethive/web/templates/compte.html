@@ -38,8 +38,13 @@
     {% elif user.totp_actif %}
       <div class="d-flex align-items-center justify-content-between">
         <span class="badge bg-green-lt"><i class="ti ti-shield-check me-1" aria-hidden="true"></i>Activée</span>
-        <form method="post" action="/compte/totp/desactiver">{{ ui.csrf_input(csrf) }}<button class="btn btn-outline-danger btn-sm">Désactiver</button></form>
       </div>
+      <form method="post" action="/compte/totp/desactiver" class="row g-2 align-items-end mt-2">{{ ui.csrf_input(csrf) }}
+        <div class="col"><label class="form-label" for="totp-off">Code actuel de l'application</label>
+          <input class="form-control" id="totp-off" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" required></div>
+        <div class="col-auto"><button class="btn btn-outline-danger">Désactiver</button></div>
+        <div class="form-hint">Pour désactiver ou changer d'appareil, saisissez le code affiché par votre application. Appareil perdu : demandez une réinitialisation à votre directeur.</div>
+      </form>
     {% else %}
       <div class="d-flex align-items-center justify-content-between">
         <span class="badge bg-secondary-lt">Non activée</span>

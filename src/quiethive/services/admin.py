@@ -11,7 +11,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload
 
-from ..auth.base import hash_password, mot_de_passe_aleatoire, nouveau_jeton, politique_mot_de_passe
+from ..auth.base import fermer_sessions, hash_password, mot_de_passe_aleatoire, nouveau_jeton, politique_mot_de_passe
 from ..db import notify
 from ..drivers import profil as profilm
 from ..drivers import registry
@@ -313,9 +313,12 @@ async def derniere_tache(ctx: Ctx, type_: str, cle: str, valeur: str) -> Tache |
 # ---------------------------------------------------------------------------
 async def bornes(ctx: Ctx) -> list[Borne]:
     ctx.exiger("directeur")
-    return list((await ctx.db.scalars(select(Borne).options(
-        selectinload(Borne.switch), selectinload(Borne.controleur),
-        selectinload(Borne.salles).selectinload(Salle.etablissement)).order_by(Borne.libelle))).all())
+    q = select(Borne).options(selectinload(Borne.switch), selectinload(Borne.controleur),
+                              selectinload(Borne.salles).selectinload(Salle.etablissement)).order_by(Borne.libelle)
+    if not ctx.au_moins("admin"):
+        q = q.where(Borne.id.in_(select(SalleBorne.borne_id).join(Salle, Salle.id == SalleBorne.salle_id)
+                                 .where(Salle.etablissement_id == ctx.user.etablissement_id)))
+    return list((await ctx.db.scalars(q)).all())
 
 
 async def _valider_borne(ctx: Ctx, d: sc.BorneIn) -> None:
@@ -539,6 +542,8 @@ async def modifier_utilisateur(ctx: Ctx, id_: uuid.UUID, d: sc.UtilisateurMaj) -
         raise Refus("le compte admin de secours reste toujours actif et admin")
     if not ctx.au_moins("admin") and data.get("role") not in (None, "enseignant"):
         raise Refus("un directeur ne change pas les rôles")
+    if not ctx.au_moins("admin") and "etablissement_id" in data and data["etablissement_id"] != ctx.user.etablissement_id:
+        raise Refus("un directeur ne rattache un enseignant qu'à son établissement")
     pw = data.pop("mot_de_passe", None)
     for k, v in data.items():
         setattr(u, k, v)
@@ -553,6 +558,8 @@ async def modifier_utilisateur(ctx: Ctx, id_: uuid.UUID, d: sc.UtilisateurMaj) -
             raise Invalide(f"mot de passe : {err}", "mot_de_passe")
         u.password_hash = hash_password(pw)
     ctx.journal("config", "utilisateur_modifie", details={"login": u.login, "nom": u.nom, "champs": sorted(data) + (["mot_de_passe"] if pw else [])})
+    if pw or data.get("actif") is False:
+        await fermer_sessions(ctx.db, u.id)        # mot de passe réinitialisé ou compte désactivé : sessions closes
     await ctx.db.commit()
     return u, genere
 
@@ -562,6 +569,7 @@ async def reinitialiser_totp(ctx: Ctx, id_: uuid.UUID) -> None:
     u = await _utilisateur_gere(ctx, id_)
     u.totp_secret_enc, u.totp_actif = None, False
     ctx.journal("auth", "totp_reinitialise", details={"login": u.login, "nom": u.nom})
+    await fermer_sessions(ctx.db, u.id)     # appareil perdu : une session ouverte ailleurs ne doit pas survivre
     await ctx.db.commit()
 
 
@@ -835,6 +843,15 @@ async def alertes(ctx: Ctx, ouvertes: bool = True) -> list[Alerte]:
     q = select(Alerte).order_by(Alerte.created_at.desc()).limit(300)
     if ouvertes:
         q = q.where(Alerte.ouverte.is_(True))
+    if not ctx.au_moins("admin"):
+        # directeur : alertes des équipements qui servent son établissement (ou sans équipement)
+        eqs = select(Borne.switch_id).where(Borne.id.in_(
+            select(SalleBorne.borne_id).join(Salle, Salle.id == SalleBorne.salle_id)
+            .where(Salle.etablissement_id == ctx.user.etablissement_id))).union(
+            select(Borne.controleur_id).where(Borne.id.in_(
+                select(SalleBorne.borne_id).join(Salle, Salle.id == SalleBorne.salle_id)
+                .where(Salle.etablissement_id == ctx.user.etablissement_id))))
+        q = q.where(or_(Alerte.equipement_id.is_(None), Alerte.equipement_id.in_(eqs)))
     return list((await ctx.db.scalars(q)).all())
 
 
@@ -872,6 +889,7 @@ async def journal_csv(ctx: Ctx, entries: list[Journal]) -> str:
     """Export lisible (colonnes en clair) suivi des colonnes techniques, conservées pour l'audit."""
     import json
 
+    from .fichiers import cellule
     from .journal_texte import lignes
     from .temps import local
     buf = io.StringIO()
@@ -880,8 +898,8 @@ async def journal_csv(ctx: Ctx, entries: list[Journal]) -> str:
                 "categorie", "action", "origine", "acteur", "salle_id", "borne_id", "equipement_id", "details"])
     for x in await lignes(ctx, entries):
         j, t = x.j, local(x.j.ts)
-        w.writerow([t.strftime("%d/%m/%Y"), t.strftime("%H:%M:%S"), x.type, x.phrase.replace("\u00a0", " "),
+        w.writerow([cellule(v) for v in [t.strftime("%d/%m/%Y"), t.strftime("%H:%M:%S"), x.type, x.phrase.replace("\u00a0", " "),
                     x.precision.replace("\u00a0", " "), x.qui, x.comment, x.technique,
                     j.categorie, j.action, j.origine, j.acteur, j.salle_id or "", j.borne_id or "",
-                    j.equipement_id or "", json.dumps(j.details, ensure_ascii=False)])
+                    j.equipement_id or "", json.dumps(j.details, ensure_ascii=False)]])
     return buf.getvalue()

@@ -8,7 +8,6 @@ x-env: &env
   BAO_CACERT: ${BAO_CACERT:-}
   BAO_ROLE_ID_FILE: /run/bao/role_id
   BAO_SECRET_ID_FILE: /run/bao/secret_id
-  QH_SECRET_KEY: ${QH_SECRET_KEY:?clé partagée par tous les nœuds}
   QH_PUBLIC_URL: ${QH_PUBLIC_URL:?}
   QH_BASE_DOMAIN: ${QH_BASE_DOMAIN:-}
   # Le répartiteur termine le TLS : seules ses adresses peuvent fixer l'IP du client (X-Forwarded-For).
@@ -25,14 +24,16 @@ services:
     restart: unless-stopped
     command: ["web"]
     environment: *env
-    ports: ["8000:8000"]
+    # joignable par le répartiteur seulement (ex. QH_WEB_BIND=10.0.0.5:8000)
+    ports: ["${QH_WEB_BIND:?adresse:port d'écoute du web pour le répartiteur}:8000"]
     volumes: ["${BAO_WEB_DIR:-/etc/quiethive/bao-web}:/run/bao:ro"]
   worker:
     image: ${QH_IMAGE:-quiethive:1.0.0}
     restart: unless-stopped
     command: ["worker"]
     environment: *env
-    ports: ["9100:9100"]
+    # métriques : leurs étiquettes nomment les collectivités, à réserver au réseau de supervision
+    ports: ["${QH_METRICS_BIND:-127.0.0.1}:9100:9100"]
     volumes: ["${BAO_WORKER_DIR:-/etc/quiethive/bao-worker}:/run/bao:ro"]
 # Migrations : une seule fois par mise à jour, depuis un nœud :
 #   docker compose -f compose.ha.yml run --rm -e DATABASE_URL=… web migrate

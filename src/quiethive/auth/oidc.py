@@ -9,7 +9,9 @@ import httpx
 from authlib.integrations.httpx_client import AsyncOAuth2Client
 from authlib.jose import JsonWebKey, jwt
 from authlib.jose.errors import JoseError
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from .. import reseau
 
 _discovery: dict[str, tuple[float, dict]] = {}
 _jwks: dict[str, tuple[float, Any]] = {}
@@ -29,6 +31,16 @@ class OidcConfig(BaseModel):
     verifier_tls: bool = True
     url_interne: str = Field("", description="URL d'accès serveur à serveur si différente (ex. réseau Docker)")
 
+    @field_validator("issuer")
+    @classmethod
+    def _issuer(cls, v: str) -> str:
+        return reseau.verifier_url(v)
+
+    @field_validator("url_interne")
+    @classmethod
+    def _interne(cls, v: str) -> str:
+        return reseau.verifier_url(v) if v.strip() else ""
+
 
 class OidcError(Exception):
     pass
@@ -44,16 +56,32 @@ def _rewrite(cfg: OidcConfig, url: str) -> str:
     return cfg.url_interne.rstrip("/") + url[len(origin):] if url.startswith(origin) else url
 
 
+async def _get(cfg: OidcConfig, url: str) -> httpx.Response:
+    """GET vers le fournisseur, après contrôle de la destination (pas de service interne ni d'adresse locale)."""
+    u = httpx.URL(url)
+    try:
+        await reseau.verifier_resolution(u.host, u.port or (443 if u.scheme == "https" else 80))
+    except reseau.DestinationInterdite as e:
+        raise OidcError(str(e)) from e
+    async with httpx.AsyncClient(verify=cfg.verifier_tls, timeout=10, follow_redirects=False) as c:
+        return await c.get(url)
+
+
 async def discovery(cfg: OidcConfig) -> dict:
     hit = _discovery.get(cfg.issuer)
     if hit and time.time() - hit[0] < 3600:
         return hit[1]
     url = _rewrite(cfg, cfg.issuer.rstrip("/") + "/.well-known/openid-configuration")
-    async with httpx.AsyncClient(verify=cfg.verifier_tls, timeout=10) as c:
-        r = await c.get(url)
+    r = await _get(cfg, url)
     if r.status_code != 200:
         raise OidcError(f"découverte OIDC impossible ({r.status_code})")
-    d = r.json()
+    try:
+        d = r.json()
+        for k in ("issuer", "authorization_endpoint", "token_endpoint", "jwks_uri"):
+            if not isinstance(d.get(k), str):
+                raise KeyError(k)
+    except (ValueError, KeyError) as e:
+        raise OidcError(f"document de découverte OIDC invalide ({e})") from e
     _discovery[cfg.issuer] = (time.time(), d)
     return d
 
@@ -63,9 +91,11 @@ async def jwks(cfg: OidcConfig, force: bool = False):
     if hit and not force and time.time() - hit[0] < 3600:
         return hit[1]
     d = await discovery(cfg)
-    async with httpx.AsyncClient(verify=cfg.verifier_tls, timeout=10) as c:
-        r = await c.get(_rewrite(cfg, d["jwks_uri"]))
-    keys = JsonWebKey.import_key_set(r.json())
+    r = await _get(cfg, _rewrite(cfg, d["jwks_uri"]))
+    try:
+        keys = JsonWebKey.import_key_set(r.json())
+    except (ValueError, JoseError) as e:
+        raise OidcError(f"clés du fournisseur illisibles ({e})") from e
     _jwks[cfg.issuer] = (time.time(), keys)
     return keys
 
@@ -106,10 +136,16 @@ async def _decode(cfg: OidcConfig, token: str, claims_options: dict) -> dict:
 
 async def echanger_code(cfg: OidcConfig, client_secret: str, redirect_uri: str, code: str, pending: dict) -> dict:
     d = await discovery(cfg)
+    jeton_url = _rewrite(cfg, d["token_endpoint"])
+    u = httpx.URL(jeton_url)
+    try:
+        await reseau.verifier_resolution(u.host, u.port or (443 if u.scheme == "https" else 80))
+    except reseau.DestinationInterdite as e:
+        raise OidcError(str(e)) from e
     client = AsyncOAuth2Client(cfg.client_id, client_secret, redirect_uri=redirect_uri,
                                verify=cfg.verifier_tls, timeout=10)
     try:
-        tok = await client.fetch_token(_rewrite(cfg, d["token_endpoint"]), code=code,
+        tok = await client.fetch_token(jeton_url, code=code,
                                        code_verifier=pending["verifier"], grant_type="authorization_code")
     except Exception as e:
         raise OidcError(f"échange du code refusé : {e}") from e

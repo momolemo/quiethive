@@ -16,7 +16,6 @@ x-env: &env
   BAO_ADDR: http://openbao:8200
   BAO_ROLE_ID_FILE: /run/bao/role_id
   BAO_SECRET_ID_FILE: /run/bao/secret_id
-  QH_SECRET_KEY: ${QH_SECRET_KEY:?lancer deploy/gen-env.sh}
   # <collectivité>.QH_DOMAIN pour chaque collectivité, admin.QH_DOMAIN pour la plateforme
   QH_PUBLIC_URL: https://${QH_DOMAIN:-quiethive.localhost}
   QH_TZ: ${QH_TZ:-Europe/Paris}

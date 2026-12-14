@@ -633,5 +633,5 @@ async def exporter(type_: str, ctx: Ctx = C, format: str = "csv"):
 
 @router.post("/imports/{type_}", tags=["fichiers"])
 async def importer(type_: str, fichier: UploadFile = File(...), simulation: bool = True, ctx: Ctx = C):
-    rapport = await fichiers.importer(ctx, type_, await fichier.read(), fichier.filename or "import.csv", simulation)
+    rapport = await fichiers.importer(ctx, type_, await fichier.read(fichiers.TAILLE_MAX + 1), fichier.filename or "import.csv", simulation)
     return rapport.as_dict()

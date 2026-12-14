@@ -6,6 +6,7 @@ import hashlib
 import io
 import re
 import secrets as pysecrets
+import time
 import uuid
 
 import pyotp
@@ -73,9 +74,24 @@ def qr_svg(data: str) -> str:
     return buf.getvalue().decode()
 
 
-def verifier_totp(secret: str, code: str) -> bool:
+# Codes déjà acceptés (sujet, code) → instant : un code TOTP ne sert qu'une fois pendant sa durée de validité.
+_CODES_UTILISES: dict[tuple[str, str], float] = {}
+_DUREE_CODE = 120     # fenêtre de ±30 s autour d'une période de 30 s, avec marge
+
+
+def verifier_totp(secret: str, code: str, sujet: str = "") -> bool:
+    """Vérifie un code à 6 chiffres. Avec `sujet` (compte), refuse un code déjà utilisé (rejeu)."""
     code = re.sub(r"\s", "", code or "")
-    return bool(re.fullmatch(r"\d{6}", code)) and pyotp.TOTP(secret).verify(code, valid_window=1)
+    if not (re.fullmatch(r"\d{6}", code) and pyotp.TOTP(secret).verify(code, valid_window=1)):
+        return False
+    if sujet:
+        maintenant = time.monotonic()
+        for k in [k for k, t in _CODES_UTILISES.items() if maintenant - t > _DUREE_CODE]:
+            del _CODES_UTILISES[k]
+        if (sujet, code) in _CODES_UTILISES:
+            return False
+        _CODES_UTILISES[(sujet, code)] = maintenant
+    return True
 
 
 async def chiffrer_totp(secret: str) -> str:
@@ -127,6 +143,14 @@ async def lire_session(s: AsyncSession, tok: str | None) -> WebSession | None:
         ws.last_seen = now
         await s.commit()
     return ws
+
+
+async def fermer_sessions(s: AsyncSession, utilisateur_id: uuid.UUID, sauf: str | None = None) -> None:
+    """Ferme les sessions d'un utilisateur (mot de passe changé ou réinitialisé), sauf éventuellement la courante."""
+    q = delete(WebSession).where(WebSession.utilisateur_id == utilisateur_id)
+    if sauf:
+        q = q.where(WebSession.id_hash != sha256(sauf))
+    await s.execute(q)
 
 
 async def detruire_session(s: AsyncSession, tok: str | None) -> None:

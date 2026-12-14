@@ -63,7 +63,8 @@ class SecretIn(_M):
 class BorneIn(_M):
     libelle: str = Field(min_length=1, max_length=200)
     switch_id: uuid.UUID | None = None
-    port: str | None = Field(None, max_length=50)
+    # inséré dans les commandes du switch : identifiant d'interface seulement (1, 1/0/12, Gi1/0/3, A1…)
+    port: str | None = Field(None, max_length=50, pattern=r"^[A-Za-z0-9][A-Za-z0-9/._:-]*$")
     controleur_id: uuid.UUID | None = None
     ap_ref: str | None = Field(None, max_length=100)
     pilotage: Literal["poe", "radio"] = "poe"

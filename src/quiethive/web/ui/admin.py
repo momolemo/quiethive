@@ -598,7 +598,7 @@ async def profil_yaml(request: Request, pid: uuid.UUID, ctx=CtxDep):
 @router.post("/profils/importer")
 async def profil_importer(request: Request, fichier: UploadFile, ctx=CtxDep):
     try:
-        p = await svc.enregistrer_profil(ctx, (await fichier.read()).decode("utf-8"))
+        p = await svc.enregistrer_profil(ctx, (await fichier.read(256 * 1024)).decode("utf-8"))
     except (ServiceError, UnicodeDecodeError) as ex:
         return await _err(request, ex, "/admin/profils")
     await flash(request, f"Profil « {p.nom} » importé.")
@@ -865,7 +865,7 @@ async def importer(request: Request, ctx=CtxDep):
     if up is None or not hasattr(up, "read"):
         await flash(request, "Choisissez un fichier.", "err")
         return redirect("/admin/fichiers", request)
-    contenu = await up.read()
+    contenu = await up.read(fichiers.TAILLE_MAX + 1)
     try:
         rapport = await fichiers.importer(ctx, type_, contenu, up.filename or "import.csv", simulation)
     except ServiceError as e:
