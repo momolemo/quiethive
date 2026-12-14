@@ -1,0 +1,85 @@
+site_name: QuietHive
+site_description: Pilotage du Wi-Fi des écoles (loi Abeille) par le PoE des switchs ou la radio des bornes, sans matériel ajouté.
+site_url: https://momolemo.github.io/quiethive/
+repo_url: https://github.com/momolemo/quiethive
+repo_name: momolemo/quiethive
+edit_uri: edit/main/docs/
+copyright: QuietHive — logiciel libre sous licence AGPL-3.0-or-later
+
+theme:
+  name: material
+  language: fr
+  font: false              # polices de la charte servies par le site (aucun appel à Google Fonts)
+  logo: assets/marque/quiethive-symbole-fond-sombre.svg
+  favicon: assets/marque/quiethive-favicon.svg
+  icon:
+    repo: fontawesome/brands/github
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: custom
+      accent: custom
+      toggle: {icon: material/weather-night, name: Thème sombre}
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: custom
+      accent: custom
+      toggle: {icon: material/weather-sunny, name: Thème clair}
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.top
+    - navigation.footer
+    - navigation.indexes
+    - content.code.copy
+    - content.action.edit
+    - search.suggest
+    - search.highlight
+    - toc.follow
+
+exclude_docs: |
+  requirements.txt
+
+extra_css:
+  - stylesheets/extra.css
+
+plugins:
+  - search:
+      lang: fr
+  - glightbox:
+      touchNavigation: true
+      zoomable: true
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.superfences
+  - pymdownx.tabbed:
+      alternate_style: true
+  - pymdownx.emoji:
+      emoji_index: !!python/name:material.extensions.emoji.twemoji
+      emoji_generator: !!python/name:material.extensions.emoji.to_svg
+
+
+nav:
+  - Accueil: index.md
+  - Découvrir:
+      - Visite en images: decouvrir/visite.md
+      - Loi Abeille et conformité: decouvrir/conformite.md
+      - Sécurité et données: decouvrir/securite.md
+      - Feuille de route: decouvrir/feuille-de-route.md
+  - Guides:
+      - Enseignant: guides/enseignant.md
+      - Directeur: guides/directeur.md
+      - Administrateur de la collectivité: guides/administrateur.md
+  - Technique:
+      - Installation et démonstration: technique/installation.md
+      - Architecture: technique/architecture.md
+      - Exploitation: technique/exploitation.md
+      - API: technique/api.md
+      - Développement: technique/developpement.md

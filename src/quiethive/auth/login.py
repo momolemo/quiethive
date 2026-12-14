@@ -9,7 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..models import AuthProvider, Journal, Tenant, Utilisateur
-from ..secrets import SecretError, auth_path, vault
+from ..secrets import SecretError, vault
 from ..services.ctx import RANK
 from . import ldap as ldapm
 from .base import verify_password

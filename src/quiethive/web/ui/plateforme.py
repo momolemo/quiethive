@@ -10,7 +10,7 @@ from sqlalchemy import select
 
 from ... import db as dbm
 from ...drivers import profil as profilm
-from ...models import ProfilConstructeur, Tenant
+from ...models import ProfilConstructeur
 from ...services import plateforme as svc
 from ...services import schemas as sc
 from ...services import stats

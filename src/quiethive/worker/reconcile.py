@@ -11,14 +11,14 @@ import time
 import uuid
 from collections import defaultdict
 
-from sqlalchemy import insert, or_, select, text, update
+from sqlalchemy import insert, or_, select, text
 from sqlalchemy.orm import selectinload
 
 from .. import db as dbm
 from ..drivers import registry
 from ..drivers.base import Driver, DriverError, EquipementInfo, Unreachable
-from ..models import Alerte, Bail, Borne, Equipement, Journal, ProfilConstructeur, Tenant, mesure
-from ..secrets import SecretError, switch_path, vault
+from ..models import Alerte, Bail, Borne, Equipement, Journal, Tenant, mesure
+from ..secrets import SecretError, vault
 from ..services.etat import Voulu, etat_voulu_bornes
 from . import metrics
 

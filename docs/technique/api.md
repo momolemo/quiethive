@@ -1,0 +1,30 @@
+# API
+
+Toute action de l'interface existe dans l'API REST `/api/v1` ; un test le vérifie. La documentation OpenAPI
+est servie par chaque instance sur `/api/docs`.
+
+![Documentation de l'API](../assets/captures/api-docs.webp)
+
+## Authentification
+
+- **Jetons personnels ou de compte de service** : `Authorization: Bearer qh_…`, créés dans *Mon compte* ou
+  *Réglages → Jetons d'API*. Portées *lecture*, *pilotage*, *admin* ; date d'expiration ; révocation ; limite de
+  débit. Chaque appel est journalisé avec le nom du jeton.
+- **OIDC client credentials** : un jeton émis par le fournisseur d'identité de la collectivité, rattaché à un
+  compte de service.
+
+Un jeton ne vaut que sur l'adresse de sa collectivité.
+
+## Exemples
+
+```sh
+# Salles visibles et leur état
+curl -H "Authorization: Bearer $QH_JETON" https://ma-commune.quiethive.fr/api/v1/salles
+
+# Allumer une salle pendant 60 minutes (portée « pilotage »)
+curl -X POST -H "Authorization: Bearer $QH_JETON" -H "Content-Type: application/json" \
+     -d '{"duree_min": 60}' https://ma-commune.quiethive.fr/api/v1/salles/<id>/allumage
+
+# Journal, avec le texte lisible de chaque événement
+curl -H "Authorization: Bearer $QH_JETON" "https://ma-commune.quiethive.fr/api/v1/journal?categorie=etat"
+```

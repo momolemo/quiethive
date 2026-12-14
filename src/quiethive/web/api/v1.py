@@ -12,7 +12,7 @@ import uuid
 from typing import Any, AsyncIterator
 
 from fastapi import APIRouter, Body, Depends, File, HTTPException, Query, Request, UploadFile
-from fastapi.responses import JSONResponse, Response
+from fastapi.responses import Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
@@ -26,7 +26,7 @@ from ...models import AuthProvider, JetonApi, JetonIndex, Tenant, Utilisateur
 from ...services import admin as svc
 from ...services import fichiers, salles, stats
 from ...services import schemas as sc
-from ...services.ctx import Ctx, Introuvable, Invalide, Refus
+from ...services.ctx import Ctx, Introuvable, Invalide
 from ...services.temps import local
 from ..ratelimit import Fenetre
 from ..site import site

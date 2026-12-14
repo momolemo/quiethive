@@ -1,0 +1,45 @@
+# Guide du directeur
+
+Le directeur (ou référent numérique) gère les droits des enseignants sur les salles de son école et suit
+l'activité. Il voit tout ce que voit un enseignant, plus les menus **Tableau de bord**, **Utilisateurs** et
+**Suivi**.
+
+## Donner accès à une salle
+
+En école primaire, chaque enseignant n'allume que les salles auxquelles il a droit.
+
+1. Menu **Utilisateurs** → **Droits sur les salles**.
+2. **Attribuer un droit** : choisissez l'enseignant (ou un groupe d'enseignants), la salle (ou un groupe de
+   salles), et cochez **Allumer** et/ou **Planifier**.
+3. Pour retirer un droit, cliquez sur **Retirer** sur sa ligne.
+
+Les groupes évitent de répéter les mêmes droits : un groupe « Cycle 3 » sur un groupe « Salles du 1er étage »,
+par exemple.
+
+!!! info "Collèges et lycées"
+    Si l'établissement est réglé en profil *secondaire*, tous les enseignants de l'établissement peuvent allumer
+    toutes ses salles : il n'y a pas de droits à gérer.
+
+![Droits sur les salles](../assets/captures/directeur-droits.webp)
+
+## Les comptes des enseignants
+
+Si votre collectivité utilise un annuaire ou l'ENT, les comptes se créent à la première connexion. Sinon,
+**Utilisateurs** → **Créer un compte local** : un mot de passe provisoire est affiché une seule fois, à
+transmettre à l'enseignant. Vous pouvez aussi réinitialiser un mot de passe ou la double authentification d'un
+enseignant de votre école.
+
+## Suivre l'activité
+
+- **Tableau de bord** : bornes qui émettent, équipements injoignables, heures d'émission sur 7 jours, heures
+  hors plage (objectif : zéro), alertes ouvertes et dernières actions.
+- **Suivi → Journal** : tout ce qui s'est passé dans vos salles, en phrases, avec qui l'a fait et comment.
+  Filtrez par type d'événement et par dates, exportez en CSV.
+- **Suivi → Statistiques** : heures d'émission par jour, par semaine et par salle.
+
+![Tableau de bord du directeur](../assets/captures/directeur-tableau.webp)
+
+## Ce qui relève de l'administrateur
+
+Les horaires autorisés, les vacances, les salles, les bornes et les switchs sont gérés par l'administrateur de
+la collectivité (en général le service informatique de la mairie ou de l'intercommunalité).
