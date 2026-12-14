@@ -1,13 +1,11 @@
 """Base de test dédiée (créée et migrée à chaque session), coffre en mémoire, données de la démo.
 
 Variables : QH_TEST_ADMIN_URL (rôle propriétaire, base « postgres »), QH_TEST_APP_PASSWORD.
-Par défaut : PostgreSQL de développement sur 127.0.0.1:15432 (voir docs/developpement.md).
+Par défaut : PostgreSQL de développement sur 127.0.0.1:15432 (voir docs/technique/developpement.md).
 """
 from __future__ import annotations
 
-import asyncio
 import os
-import uuid
 
 import psycopg
 import pytest

@@ -12,8 +12,8 @@ import uuid
 from collections import defaultdict
 from dataclasses import dataclass, field
 
-from sqlalchemy import and_, delete, func, select
-from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy import delete, select
+from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -55,7 +55,7 @@ async def calcul_jour(s: AsyncSession, tenant: Tenant, jour: dt.date, now: dt.da
     cals = await calendriers(s)
     # état initial : dernier changement avant le début du jour
     prev = (await s.execute(
-        select(Journal.borne_id, Journal.action).distinct(Journal.borne_id)
+        select(Journal.borne_id, Journal.action).ext(distinct_on(Journal.borne_id))
         .where(Journal.categorie == "etat", Journal.borne_id.in_(ids), Journal.ts < a,
                Journal.action.in_(["allumage", "extinction"]))
         .order_by(Journal.borne_id, Journal.ts.desc()))).all()
@@ -70,7 +70,7 @@ async def calcul_jour(s: AsyncSession, tenant: Tenant, jour: dt.date, now: dt.da
     # disponibilité de l'équipement
     eq_ids = list({x.switch_id or x.controleur_id for x in bornes if x.switch_id or x.controleur_id})
     eq_prev = (await s.execute(
-        select(Journal.equipement_id, Journal.action).distinct(Journal.equipement_id)
+        select(Journal.equipement_id, Journal.action).ext(distinct_on(Journal.equipement_id))
         .where(Journal.equipement_id.in_(eq_ids), Journal.ts < a,
                Journal.action.in_(["equipement_injoignable", "equipement_joignable"]))
         .order_by(Journal.equipement_id, Journal.ts.desc()))).all()

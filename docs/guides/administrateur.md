@@ -1,0 +1,74 @@
+# Guide de l'administrateur de la collectivité
+
+L'administrateur gère tout ce qui concerne sa collectivité : établissements, salles, horaires, matériel,
+comptes, authentification et réglages. Il peut y avoir plusieurs administrateurs ; le compte **admin de
+secours** créé avec la collectivité ne peut être ni supprimé ni désactivé.
+
+## 1. Les établissements et leurs horaires
+
+**Parc → Établissements et salles** → **Nouvel établissement**, puis sur sa fiche :
+
+- **Profil** : *primaire* (le directeur attribue les salles) ou *secondaire* (tous les enseignants de
+  l'établissement allument toutes ses salles).
+- **Plages autorisées** : les jours et heures où le Wi-Fi peut émettre. En dehors, rien ne s'allume.
+- **Vacances et fermetures** : périodes où rien ne s'allume. Une fermeture peut valoir pour toute la
+  collectivité.
+
+![Un établissement : salles, plages et fermetures](../assets/captures/admin-etablissement.webp)
+
+## 2. Les switchs et contrôleurs
+
+**Parc → Switchs et contrôleurs** → **Déclarer un équipement** :
+
+- **SNMP** (RFC 3621) : SNMPv3 authPriv recommandé.
+- **SSH** : avec un profil constructeur (Cisco IOS, HP ProCurve fournis). **Détecter le type** interroge le
+  switch ; confirmez le profil proposé.
+- **Contrôleur** : coupe la radio des bornes par l'API du contrôleur.
+
+Les secrets saisis partent dans le coffre et ne sont plus jamais affichés. **Tester la connexion** vérifie
+l'accès. Seul le processus de pilotage joint le switch : le réseau des écoles doit lui être routé (voir
+[Exploitation](../technique/exploitation.md#raccorder-de-vrais-equipements)).
+
+![Switchs et contrôleurs](../assets/captures/admin-equipements.webp)
+
+## 3. Les salles et leurs bornes
+
+Sur la fiche d'une salle, **Ajouter une borne** : choisissez le switch et le port (**Lire les ports réels**
+affiche l'état et la puissance de chaque port), ou la borne du contrôleur. Puis **Tester** : la borne est
+coupée 30 s, pour vérifier sur place que c'est la bonne.
+
+QuietHive ne devine rien : chaque association salle–borne est déclarée par vous.
+
+![Une salle et ses bornes](../assets/captures/admin-salle.webp)
+
+## 4. Un modèle de switch non couvert
+
+**Parc → Profils constructeurs** : dupliquez un profil proche, adaptez les commandes (formulaire ou YAML), et
+vérifiez-le sur un vrai port avec le panneau de test avant de l'utiliser.
+
+![Éditeur de profil](../assets/captures/admin-profil.webp)
+
+## 5. Les comptes et l'authentification
+
+- **Réglages → Authentification** : ajoutez un annuaire LDAP / Active Directory ou un fournisseur OIDC (ENT,
+  Entra ID, Keycloak, Google), et faites correspondre groupes et rôles (enseignant, directeur, admin).
+- **Utilisateurs** : comptes locaux, rattachement aux établissements, rôles.
+- **Réglages → Paramètres** : double authentification recommandée ou imposée, durées d'allumage proposées et
+  maximum, pré-allumage des créneaux, conservation des données, adresses des alertes.
+
+## 6. Tout importer d'un coup
+
+**Réglages → Import / export** : établissements, salles et bornes, switchs, comptes, droits, en CSV ou Excel.
+Exportez d'abord pour obtenir le bon format ; **Simuler l'import** montre les erreurs ligne par ligne sans rien
+écrire.
+
+![Import et export](../assets/captures/admin-fichiers.webp)
+
+## 7. Surveiller
+
+- **Alertes** : switch injoignable, écart non corrigé, émission hors plage. Envoyées par courriel aux admins et
+  aux adresses configurées ; fermées d'elles-mêmes au retour à la normale.
+- **Journal** et **Statistiques**, comme pour le directeur, sur toute la collectivité.
+- **Jetons d'API** : pour relier QuietHive à d'autres outils (supervision, ENT) ; voir [API](../technique/api.md).
+
+![Alertes](../assets/captures/admin-alertes.webp)

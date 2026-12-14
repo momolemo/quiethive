@@ -1,5 +1,4 @@
 """Journal lisible : phrases en clair, noms à la place des identifiants, qui et comment compréhensibles."""
-import datetime as dt
 import re
 
 from sqlalchemy import select

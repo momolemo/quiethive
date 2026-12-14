@@ -18,7 +18,6 @@ from sqlalchemy.orm.attributes import flag_modified
 
 from .. import db as dbm
 from ..auth.base import COOKIE, lire_session
-from ..config import settings
 from ..models import PlatformUser, Tenant, Utilisateur, WebSession
 from ..services.ctx import ROLE_LABEL, Ctx
 from ..services.temps import JOURS, JOURS_COURTS, fmt_h, fmt_plage, fmt_quand, local

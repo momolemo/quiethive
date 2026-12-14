@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="22 25 156 156" role="img" aria-label="QuietHive">
+<polygon points="62.0,33.0 94.0,51.5 94.0,88.5 62.0,107.0 30.0,88.5 30.0,51.5" fill="none" stroke="#14213D" stroke-width="8" stroke-linejoin="round"></polygon>
+<path d="M47.9 63.9 A20 20 0 0 1 76.1 63.9 M54.2 70.2 A11 11 0 0 1 69.8 70.2" fill="none" stroke="#14213D" stroke-width="7" stroke-linecap="round"></path>
+<circle cx="62" cy="78" r="5" fill="#14213D"></circle>
+<line x1="53" y1="53" x2="76" y2="76" stroke="#FFFFFF" stroke-width="11" stroke-linecap="round"></line>
+<line x1="53" y1="53" x2="76" y2="76" stroke="#14213D" stroke-width="5" stroke-linecap="round"></line>
+<polygon points="138.2,33.0 170.2,51.5 170.2,88.5 138.2,107.0 106.2,88.5 106.2,51.5" fill="#E3E6EC" stroke="#E3E6EC" stroke-width="8" stroke-linejoin="round"></polygon>
+<polygon points="100.1,99.0 132.1,117.5 132.1,154.5 100.1,173.0 68.1,154.5 68.1,117.5" fill="#F2A900" stroke="#F2A900" stroke-width="8" stroke-linejoin="round"></polygon>
+<path d="M86.0 129.9 A20 20 0 0 1 114.2 129.9 M92.3 136.2 A11 11 0 0 1 107.9 136.2" fill="none" stroke="#14213D" stroke-width="7" stroke-linecap="round"></path>
+<circle cx="100.1" cy="144" r="5" fill="#14213D"></circle>
+</svg>
