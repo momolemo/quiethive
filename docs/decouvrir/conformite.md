@@ -19,7 +19,7 @@ attitrées.
 | L'enseignant décide | Allumage en un clic pour une durée, ou créneau planifié ; extinction automatique à la fin. |
 | Pas d'émission hors temps scolaire | Plages autorisées par établissement (jours, heures) et fermetures (vacances, jours fériés) : en dehors, rien ne s'allume, même planifié. |
 | La règle tient dans la durée | Chaque minute, l'état réel de chaque borne est relu et corrigé (redémarrage de switch, manipulation manuelle…). Chaque correction est journalisée. |
-| On peut le prouver | Journal horodaté et lisible, statistiques d'émission, heures hors plage, export CSV, API. |
+| On peut le prouver | Journal horodaté et lisible, statistiques d'émission, heures hors plage, rapport mensuel en PDF, export CSV, API. |
 
 ## Les indicateurs à suivre
 
@@ -30,6 +30,14 @@ Le tableau de bord et la page Statistiques donnent, par collectivité, par étab
 - **les corrections automatiques**, c'est-à-dire les fois où une borne émettait sans raison et a été coupée ;
 - **la disponibilité des équipements**, puisqu'un switch injoignable ne peut pas être piloté ;
 - **l'énergie estimée non consommée** par les bornes éteintes.
+
+## Le rapport mensuel
+
+Chaque mois, un PDF par école ou pour toute la collectivité, à présenter en conseil d'école ou aux élus :
+verdict (« Conforme : aucune émission hors des horaires autorisés », ou les heures à examiner), chiffres clés,
+heures d'émission jour par jour (week-ends et vacances grisés), détail par salle, horaires autorisés, vacances
+et fermetures du mois, incidents. Il se télécharge depuis la page Statistiques ou par l'API, et peut être
+envoyé automatiquement le 1er du mois.
 
 ## Le journal, une preuve lisible
 

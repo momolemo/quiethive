@@ -22,7 +22,8 @@
       <div class="list-group-item">
         <div class="row align-items-center">
           <div class="col-auto"><span class="status-dot status-dot-animated bg-red d-block"></span></div>
-          <div class="col text-truncate"><span class="badge bg-red-lt me-1">{{ a.type|replace('_', ' ') }}</span>{{ a.message }}</div>
+          {% set t = textes[a.id] %}
+          <div class="col"><div class="text-truncate fw-medium">{{ t.titre }}</div>{% if t.lieu %}<div class="text-truncate small text-secondary">{{ t.lieu }}</div>{% endif %}</div>
           <div class="col-auto text-secondary small">{{ a.created_at|dt('%d/%m %H:%M') }}</div>
         </div>
       </div>

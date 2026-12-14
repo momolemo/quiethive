@@ -32,16 +32,16 @@ async def test_dans_la_plage_la_carte_est_allumable(ctx_de):
 async def test_samedi_grisee_jusqu_a_lundi(ctx_de):
     c = await _carte(ctx_de, _t(9, 10))                     # samedi 10 h
     assert not c.autorise
-    assert local(c.ouverture) == dt.datetime(2027, 1, 11, 8, 0, tzinfo=local(c.ouverture).tzinfo)
-    assert c.motif == "Wi-Fi non autorisé à cette heure. Possible lundi à 8 h."
-    assert c.as_dict()["autorise_a_partir_de"].startswith("2027-01-11T07:00")
+    assert local(c.ouverture) == dt.datetime(2027, 1, 11, 8, 20, tzinfo=local(c.ouverture).tzinfo)
+    assert c.motif == "Wi-Fi non autorisé à cette heure. Possible lundi à 8 h 20."
+    assert c.as_dict()["autorise_a_partir_de"].startswith("2027-01-11T07:20")
 
 
 async def test_le_soir_ouverture_le_lendemain(ctx_de):
     c = await _carte(ctx_de, _t(5, 18))                     # mardi 18 h
-    assert not c.autorise and c.motif.endswith("Possible demain à 8 h.")
+    assert not c.autorise and c.motif.endswith("Possible jeudi à 8 h 20.")    # pas d'école le mercredi
     c = await _carte(ctx_de, _t(5, 7, 30))                  # mardi 7 h 30
-    assert c.motif.endswith("Possible à 8 h.")
+    assert c.motif.endswith("Possible à 8 h 20.")
 
 
 async def test_fermeture_donne_son_libelle(ctx_de):
@@ -52,7 +52,7 @@ async def test_fermeture_donne_son_libelle(ctx_de):
                                                     debut=dt.date(2027, 5, 6), fin=dt.date(2027, 5, 7)))
     c = await _carte(ctx_de, to_utc(dt.date(2027, 5, 6), dt.time(10, 0)))   # jeudi de l'Ascension, 10 h
     assert not c.autorise
-    assert c.motif == "Pont de l'Ascension : le Wi-Fi pourra s'allumer lundi à 8 h."
+    assert c.motif == "Pont de l'Ascension : le Wi-Fi pourra s'allumer lundi à 8 h 20."
 
 
 def test_fmt_quand():

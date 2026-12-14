@@ -19,6 +19,44 @@ class EtablissementIn(_M):
     calendrier_officiel: bool = Field(True, description="suivre les vacances et jours fériés officiels de la collectivité")
 
 
+class Horaire(_M):
+    """Une plage horaire autorisée (sans établissement : pour une création ou un modèle)."""
+    jours: list[int] = Field(min_length=1, description="0 = lundi … 6 = dimanche")
+    debut: dt.time
+    fin: dt.time
+
+    @field_validator("jours")
+    @classmethod
+    def _jours(cls, v):
+        if any(j < 0 or j > 6 for j in v):
+            raise ValueError("jours de 0 (lundi) à 6 (dimanche)")
+        return sorted(set(v))
+
+
+# Modèles d'horaires autorisés proposés à la création d'un établissement
+MODELES_HORAIRES: dict[str, tuple[str, str, list[tuple[list[int], str, str]]]] = {
+    "ecole": ("École, semaine de 4 jours", "Lundi, mardi, jeudi, vendredi, 8 h – 17 h",
+              [([0, 1, 3, 4], "08:00", "17:00")]),
+    "ecole_mercredi": ("École avec mercredi matin", "Lundi, mardi, jeudi, vendredi 8 h – 17 h ; mercredi 8 h – 12 h",
+                       [([0, 1, 3, 4], "08:00", "17:00"), ([2], "08:00", "12:00")]),
+    "college": ("Collège ou lycée", "Lundi au vendredi 7 h 45 – 18 h, mercredi jusqu'à 12 h 30",
+                [([0, 1, 3, 4], "07:45", "18:00"), ([2], "07:45", "12:30")]),
+}
+
+
+def horaires_du_modele(nom: str) -> list[Horaire]:
+    if nom not in MODELES_HORAIRES:
+        raise ValueError(f"modèle inconnu : {nom}")
+    return [Horaire(jours=j, debut=dt.time.fromisoformat(a), fin=dt.time.fromisoformat(b))
+            for j, a, b in MODELES_HORAIRES[nom][2]]
+
+
+class EtablissementCreation(EtablissementIn):
+    horaires: list[Horaire] | None = Field(
+        None, description="plages autorisées ; absent : modèle selon le profil (école 4 jours, collège) ; [] : aucune")
+    modele_horaires: str | None = Field(None, description="ecole | ecole_mercredi | college (à la place de horaires)")
+
+
 class SalleIn(_M):
     etablissement_id: uuid.UUID
     nom: str = Field(min_length=1, max_length=200)
@@ -152,6 +190,7 @@ class TenantParams(_M):
     academie: str | None = Field(None, max_length=60, description="académie dont suivre les vacances ; vide : aucune")
     feries_zone: str | None = Field(None, max_length=40, description="zone des jours fériés (metropole, alsace-moselle…) ; vide : aucune")
     session_appareil_j: int | None = Field(None, ge=0, le=90, description="« rester connecté sur cet appareil » : jours (0 : désactivé)")
+    rapport_mensuel: bool | None = Field(None, description="le 1er du mois, envoyer le rapport de conformité par courriel")
 
 
 class AllumageIn(_M):

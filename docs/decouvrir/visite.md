@@ -90,7 +90,8 @@ nom de la salle et de l'école en gros, couleur ou noir et blanc. Téléchargeme
 
 ### Statistiques
 
-Heures d'émission par jour, par semaine et par salle, disponibilité des équipements, export.
+Heures d'émission par jour, par semaine et par salle, disponibilité des équipements, export CSV, et le
+**rapport de conformité mensuel** en PDF pour le conseil d'école ou les élus.
 
 ![Statistiques](../assets/captures/directeur-stats.webp)
 
@@ -105,8 +106,9 @@ signalées. Le détail technique n'est montré qu'aux administrateurs ; l'export
 
 ### Alertes
 
-Switch injoignable, écart non corrigé, émission hors plage : dans l'interface et par courriel. Elles se
-ferment d'elles-mêmes au retour à la normale.
+Switch injoignable, écart non corrigé, émission hors plage : dans l'interface et par courriel, rédigées en
+phrases (ce qui se passe, les salles touchées, la cause probable, quoi faire). Elles se ferment d'elles-mêmes au
+retour à la normale.
 
 ![Alertes](../assets/captures/admin-alertes.webp)
 

@@ -48,7 +48,8 @@ PARAMETRES = {"nom": "nom de la collectivité", "totp_politique": "double authen
               "duree_max_min": "durée maximale d'allumage", "durees_min": "durées proposées",
               "retention_mesures_j": "conservation des mesures", "retention_journal_j": "conservation du journal",
               "alertes_emails": "destinataires des alertes", "academie": "académie (vacances scolaires)",
-              "feries_zone": "jours fériés", "session_appareil_j": "durée « rester connecté »"}
+              "feries_zone": "jours fériés", "session_appareil_j": "durée « rester connecté »",
+              "rapport_mensuel": "envoi du rapport mensuel"}
 IMPORTS = {"salles-bornes": "salles et bornes", "utilisateurs-droits": "comptes et droits", "switchs": "switchs"}
 TESTS_PROFIL = {"etat": "lecture de l'état d'un port", "couper": "coupure d'un port", "rallumer": "rallumage d'un port"}
 
@@ -352,6 +353,11 @@ def _phrase(j: Journal, n: _Noms) -> tuple[str, str, str]:
         quoi = TESTS_PROFIL.get(a.removeprefix("test_profil_"), "test")
         ok = {"ok": "réussi", "erreur": "en échec"}.get(str(d.get("statut")), str(d.get("statut", "")))
         return f"Test d'un profil de switch ({quoi}) : {ok}.", "", f"port {d['port']}" if d.get("port") else ""
+    if a == "modele_horaires_applique":
+        from .schemas import MODELES_HORAIRES
+        m = MODELES_HORAIRES.get(str(d.get("modele")), (d.get("modele", ""), "", []))
+        return (f"Horaires autorisés de {d.get('etablissement', '')} remplacés par le modèle « {m[0]} ».",
+                f"{m[1]}." if m[1] else "", "")
     if a in ("plage_creee", "plage_supprimee"):
         verbe = "ajoutés" if a == "plage_creee" else "retirés"
         etab = f" pour {d['etablissement']}" if d.get("etablissement") else ""
@@ -374,6 +380,15 @@ def _phrase(j: Journal, n: _Noms) -> tuple[str, str, str]:
     if a in ("groupe_utilisateurs_enregistre", "groupe_salles_enregistre"):
         quoi, mot = ("d'utilisateurs", "membre") if "utilisateurs" in a else ("de salles", "salle")
         return f"Groupe {quoi} enregistré : {nom}.", f"{_pluriel(int(d.get('membres', 0)), mot)}.", ""
+    if a == "rapport_mensuel_envoye":
+        mois = str(d.get("mois", ""))
+        try:
+            a_, m_ = mois.split("-")
+            mois = f"{MOIS[int(m_) - 1]} {a_}"
+        except ValueError:
+            pass
+        return (f"Rapport de conformité de {mois} envoyé par courriel.",
+                f"{_pluriel(int(d.get('envois', 0)), 'courriel')}.", "")
     if a == "droit_expire":
         return (f"Droit arrivé à son terme : {d.get('qui', '')} sur {d.get('sur', '')}.",
                 f"Valable jusqu'au {_date(d.get('fin'))}" + (f" ({d['motif']})." if d.get("motif") else "."), "")
@@ -447,7 +462,10 @@ def _phrase(j: Journal, n: _Noms) -> tuple[str, str, str]:
                 "alerte_ecart": "une borne n'a pas pu être remise dans l'état voulu",
                 "alerte_hors_plage": "une borne émet en dehors des horaires autorisés"}.get(a, "anomalie")
         court, _, reste = msg.partition(" : ")
-        return f"Alerte : {quoi}.", court + ".", msg if reste else ""
+        from .alertes_texte import cause
+        pourquoi = cause(msg)
+        return (f"Alerte : {quoi}.", court + "." + (f" Cause probable : {pourquoi}." if pourquoi else ""),
+                msg if reste else "")
 
     # --- Imports ------------------------------------------------------------
     if a.startswith("import_"):

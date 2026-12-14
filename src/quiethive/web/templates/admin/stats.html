@@ -10,6 +10,7 @@
   <button class="btn">Afficher</button>
 </form>
 <a class="btn" href="?du={{ du }}&au={{ au }}&etablissement={{ etab_choisi or '' }}&format=csv"><i class="ti ti-file-spreadsheet me-2" aria-hidden="true"></i>CSV</a>
+{{ ui.bouton_modale("m-rapport", "Rapport mensuel (PDF)", "file-certificate", cls="btn") }}
 {% endblock %}
 {% block contenu %}
 {% set d = ind.as_dict() %}
@@ -59,4 +60,19 @@
 </div>
 </div>
 <p class="text-secondary small mt-3">Les durées viennent des changements d'état du journal ; les appareils et la puissance sont échantillonnés toutes les 5 minutes quand la borne émet. Les tableaux s'arrêtent au niveau de la salle : un affichage par personne serait une donnée personnelle (RGPD, à valider avec le DPO).</p>
+<div class="modal modal-blur fade" id="m-rapport" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered" role="document"><form class="modal-content" method="get" action="/admin/rapport" target="_blank">
+    {{ ui.modale_entete("Rapport de conformité mensuel") }}
+    <div class="modal-body">
+      <p class="text-secondary">Un PDF pour le conseil d'école ou les élus : verdict, heures d'émission par jour et par salle, horaires autorisés, vacances et fermetures, incidents.</p>
+      <div class="mb-3"><label class="form-label" for="r-mois">Mois</label>
+        <select class="form-select" id="r-mois" name="mois">{% for m in mois_rapport %}<option value="{{ m[0] }}" {{ 'selected' if loop.index == 2 }}>{{ m[1] }}</option>{% endfor %}</select></div>
+      {% if ctx.au_moins('admin') %}
+      <label class="form-label" for="r-etab">Périmètre</label>
+      <select class="form-select" id="r-etab" name="etablissement"><option value="">Toute la collectivité</option>{% for e in etabs %}<option value="{{ e.id }}" {{ 'selected' if etab_choisi == e.id }}>{{ e.nom }}</option>{% endfor %}</select>
+      {% endif %}
+    </div>
+    <div class="modal-footer"><button type="button" class="btn" data-bs-dismiss="modal">Annuler</button><button class="btn btn-primary"><i class="ti ti-download me-2" aria-hidden="true"></i>Ouvrir le PDF</button></div>
+  </form></div>
+</div>
 {% endblock %}

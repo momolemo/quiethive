@@ -21,7 +21,7 @@ from .. import db as dbm
 from ..config import settings
 from ..drivers import ssh as ssh_driver
 from ..models import Alerte, Journal, Tenant, Utilisateur
-from ..services import admin, calendrier, stats
+from ..services import admin, alertes_texte, calendrier, rapport, stats
 from ..services.ctx import Ctx
 from ..services.salles import CANAL_RECONCILE
 from ..services.temps import local
@@ -146,6 +146,10 @@ class Worker:
                 await conn.commit()
                 for t in await self.tenants():
                     await self.agregats_tenant(t, aujourd_hui)
+                if aujourd_hui.day == 1:
+                    for t in await self.tenants():
+                        if t.rapport_mensuel:
+                            await self.rapports_mensuels(t, aujourd_hui)
                 keep = max([t.retention_mesures_j for t in await self.tenants()] + [31])
                 await conn.execute(text("SELECT qh_drop_old_mesure_partitions(:m)"), {"m": keep // 30 + 1})
                 await conn.commit()
@@ -168,6 +172,51 @@ class Worker:
             n = await admin.expirer_droits(Ctx(db=s, tenant=t, canal="worker"))
             if n:
                 log.info("%s : %d droit(s) temporaire(s) expiré(s)", t.slug, n)
+
+    # -- rapport de conformité mensuel ---------------------------------------------
+    async def rapports_mensuels(self, t: Tenant, aujourd_hui: dt.date) -> int:
+        """Le 1er du mois : rapport du mois écoulé, toute la collectivité aux admins et aux adresses d'alerte,
+        et à chaque directeur celui de son établissement. Renvoie le nombre de courriels envoyés."""
+        if not self.cfg.smtp_host:
+            log.info("%s : rapport mensuel non envoyé (pas de serveur SMTP configuré)", t.slug)
+            return 0
+        mois = (aujourd_hui.replace(day=1) - dt.timedelta(days=1)).replace(day=1)
+        envois: list[tuple[set[str], uuid.UUID | None]] = []
+        async with dbm.session(t.id) as s:
+            users = (await s.scalars(select(Utilisateur).where(Utilisateur.actif.is_(True),
+                                                               Utilisateur.email != ""))).all()
+            tous = set(t.alertes_emails or []) | {u.email for u in users if u.role == "admin"}
+            if tous:
+                envois.append((tous, None))
+            par_etab: dict[uuid.UUID, set[str]] = {}
+            for u in users:
+                if u.role == "directeur" and u.etablissement_id:
+                    par_etab.setdefault(u.etablissement_id, set()).add(u.email)
+            envois += [(d, e) for e, d in par_etab.items()]
+            n = 0
+            ctx = Ctx(db=s, tenant=t, canal="worker")
+            for dests, etab in envois:
+                r = await rapport.construire(ctx, mois, etab, systeme=True)
+                msg = EmailMessage()
+                msg["Subject"] = f"[QuietHive] Rapport de conformité Wi-Fi — {r.titre_mois} — {r.perimetre}"
+                msg["From"] = self.cfg.smtp_from
+                msg["To"] = ", ".join(sorted(dests))
+                verdict = ("conforme : aucune émission hors des horaires autorisés" if r.conforme else
+                           f"à examiner : {round(r.ind.hors_plage_s / 3600, 1)} h hors des horaires autorisés")
+                msg.set_content(f"Bonjour,\n\nVoici le rapport de conformité Wi-Fi de {r.titre_mois} "
+                                f"({r.collectivite}, {r.perimetre}) : {verdict}.\n\n"
+                                f"{url_tenant(t.slug)}/admin/stats\n")
+                msg.add_attachment(rapport.pdf(r), maintype="application", subtype="pdf",
+                                   filename=rapport.nom_fichier(r))
+                try:
+                    await asyncio.to_thread(self._smtp, msg)
+                    n += 1
+                except Exception as e:
+                    log.warning("rapport mensuel non envoyé à %s : %s", msg["To"], e)
+            s.add(Journal(tenant_id=t.id, categorie="config", action="rapport_mensuel_envoye", origine="worker",
+                          acteur="worker", details={"mois": f"{mois:%Y-%m}", "envois": n}))
+            await s.commit()
+        return n
 
     # -- calendrier officiel ------------------------------------------------------
     async def calendrier_officiel(self) -> None:
@@ -228,7 +277,12 @@ class Worker:
             dests |= {u.email for u in (await s.scalars(select(Utilisateur).where(
                 Utilisateur.role == "admin", Utilisateur.actif.is_(True), Utilisateur.email != ""))).all()}
             if self.cfg.smtp_host and dests:
-                corps = "\n".join(f"- [{a.type}] {a.message} ({local(a.created_at):%d/%m %H:%M})" for a in nouvelles)
+                tx = await alertes_texte.rediger_toutes(s, list(nouvelles))
+                corps = "\n\n".join(
+                    f"• {tx[a.id].titre} (depuis le {local(a.created_at):%d/%m à %H:%M})\n"
+                    + (f"  Où : {tx[a.id].lieu}\n" if tx[a.id].lieu else "")
+                    + f"  {tx[a.id].explication}\n  Que faire ? {tx[a.id].conseil}\n  Détail technique : {a.message}"
+                    for a in nouvelles)
                 msg = EmailMessage()
                 msg["Subject"] = f"[QuietHive] {len(nouvelles)} alerte(s) — {t.nom}"
                 msg["From"] = self.cfg.smtp_from

@@ -59,6 +59,7 @@ class Tenant(Base):
     retention_mesures_j: Mapped[int] = mapped_column(Integer, default=90)
     retention_journal_j: Mapped[int] = mapped_column(Integer, default=1825)
     alertes_emails: Mapped[list[str]] = mapped_column(ARRAY(Text), default=list)
+    rapport_mensuel: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     stats_par_personne: Mapped[bool] = mapped_column(Boolean, default=False)
     # Calendrier officiel : vacances de l'académie, jours fériés de la zone ("" = non suivi)
     academie: Mapped[str] = mapped_column(String(60), default="", server_default="")

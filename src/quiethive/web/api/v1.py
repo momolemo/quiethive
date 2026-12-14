@@ -24,7 +24,7 @@ from ...config import settings
 from ...drivers import profil as profilm
 from ...models import AuthProvider, JetonApi, JetonIndex, Tenant, Utilisateur
 from ...services import admin as svc
-from ...services import affiches, calendrier, fichiers, salles, stats
+from ...services import affiches, alertes_texte, calendrier, fichiers, rapport, salles, stats
 from ...services import schemas as sc
 from ...services.ctx import Ctx, Introuvable, Invalide
 from ...services.temps import local
@@ -236,7 +236,9 @@ async def etablissements(ctx: Ctx = C):
 
 
 @router.post("/etablissements", tags=["référentiel"], status_code=201)
-async def creer_etablissement(d: sc.EtablissementIn, ctx: Ctx = C):
+async def creer_etablissement(d: sc.EtablissementCreation, ctx: Ctx = C):
+    """Crée un établissement et ses horaires autorisés : `modele_horaires` (ecole, ecole_mercredi, college),
+    ou `horaires` explicites ; sans l'un ni l'autre, le modèle du profil."""
     return ser(await svc.creer_etablissement(ctx, d), "id", "nom", "code", "profil", "calendrier_officiel")
 
 
@@ -283,6 +285,14 @@ async def plages(etablissement: uuid.UUID, ctx: Ctx = C):
 @router.post("/plages", tags=["référentiel"], status_code=201)
 async def creer_plage(d: sc.PlageIn, ctx: Ctx = C):
     return ser(await svc.creer_plage(ctx, d), "id", "etablissement_id", "jours", "debut", "fin")
+
+
+@router.post("/etablissements/{etablissement_id}/plages/modele", tags=["référentiel"])
+async def appliquer_modele(etablissement_id: uuid.UUID, modele: str = Query(..., pattern="^(ecole|ecole_mercredi|college)$"),
+                           ctx: Ctx = C):
+    """Remplace toutes les plages autorisées de l'établissement par celles du modèle."""
+    return [ser(p, "id", "etablissement_id", "jours", "debut", "fin")
+            for p in await svc.appliquer_modele(ctx, etablissement_id, modele)]
 
 
 @router.delete("/plages/{plage_id}", tags=["référentiel"], status_code=204)
@@ -607,7 +617,8 @@ async def revoquer_jeton(jeton_id: uuid.UUID, ctx: Ctx = C):
 # Paramètres, journal, alertes, statistiques, fichiers
 # ---------------------------------------------------------------------------
 TP = ("slug", "nom", "totp_politique", "prealumage_min", "demarrage_s", "duree_max_min", "durees_min",
-      "retention_mesures_j", "retention_journal_j", "alertes_emails", "academie", "feries_zone", "session_appareil_j")
+      "retention_mesures_j", "retention_journal_j", "alertes_emails", "academie", "feries_zone", "session_appareil_j",
+      "rapport_mensuel")
 
 
 @router.get("/parametres", tags=["administration"])
@@ -635,10 +646,23 @@ async def journal(ctx: Ctx = C, du: dt.date | None = None, au: dt.date | None = 
                        "comment": x.comment}} for x in await lignes(ctx, entries)]
 
 
+@router.get("/rapport-conformite", tags=["statistiques"], response_class=Response)
+async def rapport_conformite(mois: str | None = Query(None, pattern=r"^\d{4}-\d{2}$", description="AAAA-MM ; "
+                             "vide : le mois précédent"), etablissement_id: uuid.UUID | None = None, ctx: Ctx = C):
+    """Rapport de conformité mensuel en PDF (synthèse, heures par jour, par salle, horaires, fermetures, incidents)."""
+    r = await rapport.construire(ctx, rapport.mois_de(mois, local(ctx.now).date()), etablissement_id)
+    return Response(rapport.pdf(r), media_type="application/pdf",
+                    headers={"Content-Disposition": f'attachment; filename="{rapport.nom_fichier(r)}"'})
+
+
 @router.get("/alertes", tags=["administration"])
 async def alertes(ctx: Ctx = C, toutes: bool = False):
-    return [ser(a, "id", "type", "message", "ouverte", "equipement_id", "borne_id", "created_at", "resolue_at")
-            for a in await svc.alertes(ctx, not toutes)]
+    """Alertes, avec leur texte lisible (titre, explication, conseil, salles concernées) et le message technique."""
+    al = await svc.alertes(ctx, not toutes)
+    tx = await alertes_texte.rediger_toutes(ctx.db, al)
+    return [{**ser(a, "id", "type", "message", "ouverte", "equipement_id", "borne_id", "created_at", "resolue_at"),
+             "titre": tx[a.id].titre, "explication": tx[a.id].explication, "conseil": tx[a.id].conseil,
+             "lieu": tx[a.id].lieu} for a in al]
 
 
 @router.post("/alertes/{alerte_id}/cloture", tags=["administration"], status_code=204)

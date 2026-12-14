@@ -40,6 +40,10 @@ curl -X POST -H "Authorization: Bearer $QH_JETON" -H "Content-Type: application/
      -d '{"remplacant_id": "<id>", "remplace_id": "<id>", "fin": "2026-12-19"}' \
      https://ma-commune.quiethive.fr/api/v1/droits/remplacement
 
+# Rapport de conformité de novembre 2026 en PDF (vide : le mois précédent)
+curl -H "Authorization: Bearer $QH_JETON" -o rapport.pdf \
+     "https://ma-commune.quiethive.fr/api/v1/rapport-conformite?mois=2026-11"
+
 # Journal, avec le texte lisible de chaque événement
 curl -H "Authorization: Bearer $QH_JETON" "https://ma-commune.quiethive.fr/api/v1/journal?categorie=etat"
 ```

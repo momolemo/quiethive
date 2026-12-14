@@ -20,6 +20,7 @@ from .. import db as dbm
 from ..auth.base import COOKIE, lire_session
 from ..models import PlatformUser, Tenant, Utilisateur, WebSession
 from ..services.ctx import ROLE_LABEL, Ctx
+from ..services.schemas import MODELES_HORAIRES
 from ..services.temps import JOURS, JOURS_COURTS, fmt_h, fmt_plage, fmt_quand, local
 from .site import Site, base_domain, resoudre, url_admin, url_tenant
 
@@ -49,6 +50,7 @@ def _duree(s: float | int | None) -> str:
 
 TEMPLATES.env.filters.update(dt=_fmt_dt, h=fmt_h, plage=fmt_plage, duree=_duree, urlq=lambda s: quote(str(s)))
 TEMPLATES.env.globals.update(JOURS=JOURS, JOURS_COURTS=JOURS_COURTS, ROLE_LABEL=ROLE_LABEL, local=local, fmt_quand=fmt_quand,
+                             modeles_horaires=MODELES_HORAIRES,
                              url_tenant=url_tenant, url_admin=url_admin, base_domain=base_domain)
 
 

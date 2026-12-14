@@ -59,6 +59,12 @@ cette salle ne mènent plus nulle part, imprimez la nouvelle.
 - **Suivi → Journal** : tout ce qui s'est passé dans vos salles, en phrases, avec qui l'a fait et comment.
   Filtrez par type d'événement et par dates, exportez en CSV.
 - **Suivi → Statistiques** : heures d'émission par jour, par semaine et par salle.
+- **Rapport mensuel (PDF)**, sur la page Statistiques : pour le conseil d'école ou la mairie. Une première page
+  lisible par tous (conforme ou non, chiffres clés, heures d'émission jour par jour), puis le détail par salle,
+  les horaires autorisés, les vacances et fermetures du mois et les incidents. La collectivité peut aussi vous
+  l'envoyer par courriel le 1er de chaque mois.
+
+![Rapport de conformité mensuel](../assets/captures/rapport-conformite.webp)
 
 ![Tableau de bord du directeur](../assets/captures/directeur-tableau.webp)
 

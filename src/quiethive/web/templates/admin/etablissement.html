@@ -42,7 +42,7 @@
 </div>
 <div class="col-lg-6">
   <div class="card mb-3">
-    <div class="card-header"><h3 class="card-title">Plages autorisées</h3><div class="card-actions">{{ ui.bouton_modale("m-plage", "Ajouter une plage", cls="btn-sm") }}</div></div>
+    <div class="card-header"><h3 class="card-title">Plages autorisées</h3><div class="card-actions btn-list">{{ ui.bouton_modale("m-modele", "Appliquer un modèle", "template", cls="btn-sm") }}{{ ui.bouton_modale("m-plage", "Ajouter une plage", cls="btn-sm") }}</div></div>
     <div class="card-body pb-0"><p class="text-secondary">Le Wi-Fi ne peut émettre que dans ces plages. Hors plage, la boucle l'éteint, même s'il a été demandé.</p></div>
     <div class="table-responsive">
     <table class="table table-vcenter card-table">
@@ -106,6 +106,15 @@
   <div class="row g-3">
     <div class="col"><label class="form-label" for="f-debut">Du</label><input type="date" class="form-control" id="f-debut" name="debut" required></div>
     <div class="col"><label class="form-label" for="f-fin">Au</label><input type="date" class="form-control" id="f-fin" name="fin" required></div>
+  </div>
+{% endcall %}
+{% call ui.modale("m-modele", "Appliquer un modèle d'horaires", "/admin/etablissements/" ~ e.id ~ "/plages/modele", csrf, bouton="Remplacer les plages", icone="template") %}
+  <p class="text-secondary">Les plages actuelles de {{ e.nom }} sont remplacées par celles du modèle.</p>
+  <div class="form-selectgroup form-selectgroup-boxes d-flex flex-column">
+    {% for cle, (nom, texte, _) in modeles_horaires.items() %}
+    <label class="form-selectgroup-item flex-fill"><input type="radio" name="modele" value="{{ cle }}" class="form-selectgroup-input" {{ 'checked' if loop.first }}>
+      <div class="form-selectgroup-label d-flex align-items-center p-2"><span class="form-selectgroup-check me-3"></span><span class="text-start"><strong>{{ nom }}</strong><span class="d-block text-secondary small">{{ texte }}</span></span></div></label>
+    {% endfor %}
   </div>
 {% endcall %}
 {% endblock %}

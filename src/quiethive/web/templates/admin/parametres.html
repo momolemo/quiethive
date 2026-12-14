@@ -56,6 +56,11 @@
     <h3 class="card-title">Alertes</h3>
     <label class="form-label">Courriels d'alerte supplémentaires <span class="form-label-description">séparés par des virgules ; les admins sont toujours prévenus</span></label>
     <input type="text" class="form-control" name="alertes_emails" value="{{ tenant.alertes_emails|join(', ') }}">
+    <label class="form-check form-switch mt-3 mb-0">
+      <input class="form-check-input" type="checkbox" name="rapport_mensuel" value="1" {{ 'checked' if tenant.rapport_mensuel }}>
+      <span class="form-check-label">Envoyer le rapport de conformité chaque mois</span>
+      <span class="form-check-description">Le 1er du mois : le rapport de toute la collectivité aux admins et aux adresses ci-dessus, et à chaque directeur (s'il a une adresse) celui de son école. Nécessite l'envoi de courriels (SMTP) côté serveur.</span>
+    </label>
   </div>
   <div class="card-footer text-end"><button class="btn btn-primary">Enregistrer</button></div>
 </form>

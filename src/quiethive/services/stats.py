@@ -216,8 +216,9 @@ async def indicateurs(s: AsyncSession, tenant: Tenant, du: dt.date, au: dt.date,
         for sa in b.salles:
             d = salles.setdefault(str(sa.id), {"salle_id": str(sa.id), "salle": sa.nom,
                                                "etablissement": sa.etablissement.nom, "heures_emission": 0.0,
-                                               "sessions": 0, "allumages": 0})
+                                               "heures_hors_plage": 0.0, "sessions": 0, "allumages": 0})
             d["heures_emission"] += r.emission_s / 3600 / len(b.salles)
+            d["heures_hors_plage"] += r.hors_plage_s / 3600 / len(b.salles)
             d["sessions"] += r.sessions
             d["allumages"] += r.allumages_clic + r.allumages_creneau + r.allumages_autres
     ind.clients_moy = round(cl_sum / cl_n, 1) if cl_n else None
@@ -228,6 +229,7 @@ async def indicateurs(s: AsyncSession, tenant: Tenant, du: dt.date, au: dt.date,
         d += dt.timedelta(days=1)
     for v in salles.values():
         v["heures_emission"] = round(v["heures_emission"], 2)
+        v["heures_hors_plage"] = round(v["heures_hors_plage"], 2)
     ind.par_salle = sorted(salles.values(), key=lambda x: -x["heures_emission"])
     return ind
 

@@ -91,10 +91,10 @@ async def beaulieu() -> None:
     cisco = await _profil("Cisco IOS (Catalyst)")
     async with _Demo(t) as ctx:
         # Plage large pour pouvoir essayer la démo à toute heure ; en production : temps scolaire.
-        jau = await adm.creer_etablissement(ctx, sc.EtablissementIn(nom="École élémentaire Jean-Jaurès",
-                                                                    code="0450001A"))
-        fer = await adm.creer_etablissement(ctx, sc.EtablissementIn(nom="Groupe scolaire Jules-Ferry",
-                                                                    code="0450002B"))
+        jau = await adm.creer_etablissement(ctx, sc.EtablissementCreation(
+            nom="École élémentaire Jean-Jaurès", code="0450001A", horaires=[]))
+        fer = await adm.creer_etablissement(ctx, sc.EtablissementCreation(
+            nom="Groupe scolaire Jules-Ferry", code="0450002B", horaires=[]))
         for e in (jau, fer):
             await adm.creer_plage(ctx, sc.PlageIn(etablissement_id=e.id, jours=list(range(7)),
                                                   debut=dt.time(7, 0), fin=dt.time(23, 30)))
@@ -137,9 +137,10 @@ async def valdeloire() -> None:
     snmp_port, ssh_port, _ = _ports()
     cisco = await _profil("Cisco IOS (Catalyst)")
     async with _Demo(t) as ctx:
-        mou = await adm.creer_etablissement(ctx, sc.EtablissementIn(nom="École du Moulin", code="0450010C"))
-        col = await adm.creer_etablissement(ctx, sc.EtablissementIn(nom="Collège des Tilleuls", code="0450020D",
-                                                                    profil="secondaire"))
+        mou = await adm.creer_etablissement(ctx, sc.EtablissementCreation(nom="École du Moulin", code="0450010C",
+                                                                          horaires=[]))
+        col = await adm.creer_etablissement(ctx, sc.EtablissementCreation(nom="Collège des Tilleuls", code="0450020D",
+                                                                          profil="secondaire", horaires=[]))
         # Temps scolaire réel : hors de ces plages la boucle éteint tout (démonstration du refus hors plage).
         await adm.creer_plage(ctx, sc.PlageIn(etablissement_id=mou.id, jours=[0, 1, 3, 4],
                                               debut=dt.time(8, 20), fin=dt.time(16, 40)))

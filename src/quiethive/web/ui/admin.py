@@ -16,10 +16,10 @@ from ...drivers import profil as profilm
 from ...drivers import registry
 from ...models import Borne, Equipement, Etablissement, Salle, Utilisateur
 from ...services import admin as svc
-from ...services import affiches, calendrier, fichiers, journal_texte, stats
+from ...services import affiches, alertes_texte, calendrier, fichiers, journal_texte, rapport, stats
 from ...services import schemas as sc
 from ...services.ctx import Refus, ServiceError
-from ...services.temps import local
+from ...services.temps import MOIS, local
 from ..common import CtxDep, action, echec, en_modale, flash, secret_modale, form_dict, parse_uuid, redirect, render, toast
 
 router = APIRouter(prefix="/admin")
@@ -60,7 +60,8 @@ async def tableau(request: Request, ctx=CtxDep):
     etab = None if ctx.au_moins("admin") else (ctx.user.etablissement_id if ctx.user else None)
     ind = await stats.indicateurs(ctx.db, ctx.tenant, today - dt.timedelta(days=6), today, etablissement_id=etab)
     journal = await journal_texte.lignes(ctx, await svc.journal(ctx, limite=12, exclure=("auth", "api")))
-    return await render(request, "admin/tableau.html", n=n, alertes=al, ind=ind, journal=journal)
+    return await render(request, "admin/tableau.html", n=n, alertes=al, ind=ind, journal=journal,
+                        textes=await alertes_texte.rediger_toutes(ctx.db, al[:10]))
 
 
 # ---------------------------------------------------------------------------
@@ -78,12 +79,39 @@ async def etablissements(request: Request, ctx=CtxDep):
 @action("POST /api/v1/etablissements")
 async def creer_etablissement(request: Request, ctx=CtxDep):
     f = await form_dict(request)
+    choix = f.pop("modele_horaires", "") or ""
+    jours = f.pop("jours", [])
+    debut, fin = f.pop("debut", ""), f.pop("fin", "")
+    data = {**f}
+    if choix == "perso":
+        data["horaires"] = [{"jours": [int(j) for j in (jours if isinstance(jours, list) else [jours])],
+                             "debut": debut, "fin": fin}]
+    elif choix == "aucune":
+        data["horaires"] = []
+    elif choix:
+        data["modele_horaires"] = choix
     try:
-        e = await svc.creer_etablissement(ctx, sc.EtablissementIn(**f))
-    except (ServiceError, ValidationError) as ex:
+        e = await svc.creer_etablissement(ctx, sc.EtablissementCreation(**data))
+    except (ServiceError, ValidationError, ValueError) as ex:
         return await _err(request, ex, "/admin/etablissements")
-    await flash(request, f"Établissement « {e.nom} » créé, avec une plage autorisée par défaut (lun-ven 8 h-17 h).")
+    if choix == "aucune":
+        await flash(request, f"Établissement « {e.nom} » créé. Ajoutez ses horaires autorisés : sans eux, "
+                             "le Wi-Fi ne peut pas s'allumer.")
+    else:
+        await flash(request, f"Établissement « {e.nom} » créé avec ses horaires autorisés : vérifiez-les ci-dessous.")
     return redirect(f"/admin/etablissements/{e.id}", request)
+
+
+@router.post("/etablissements/{eid}/plages/modele")
+@action("POST /api/v1/etablissements/{etablissement_id}/plages/modele")
+async def appliquer_modele(request: Request, eid: uuid.UUID, ctx=CtxDep):
+    f = await form_dict(request)
+    try:
+        await svc.appliquer_modele(ctx, eid, f.get("modele", ""))
+        await flash(request, "Horaires autorisés remplacés par le modèle.")
+    except ServiceError as ex:
+        return await _err(request, ex, f"/admin/etablissements/{eid}")
+    return redirect(f"/admin/etablissements/{eid}", request)
 
 
 @router.get("/etablissements/{eid}")
@@ -998,7 +1026,9 @@ async def journal(request: Request, ctx=CtxDep, categorie: str = "", du: str = "
 
 @router.get("/alertes")
 async def alertes(request: Request, ctx=CtxDep, toutes: bool = False):
-    return await render(request, "admin/alertes.html", alertes=await svc.alertes(ctx, not toutes), toutes=toutes)
+    al = await svc.alertes(ctx, not toutes)
+    return await render(request, "admin/alertes.html", alertes=al, toutes=toutes,
+                        textes=await alertes_texte.rediger_toutes(ctx.db, al))
 
 
 @router.post("/alertes/{aid}/clore")
@@ -1021,8 +1051,26 @@ async def page_stats(request: Request, ctx=CtxDep, du: str = "", au: str = "", e
     if format == "csv":
         return Response(("﻿" + stats.csv_indicateurs(ind)).encode(), media_type="text/csv; charset=utf-8",
                         headers={"Content-Disposition": f'attachment; filename="stats-{d1}-{d2}.csv"'})
+    m = local(ctx.now).date().replace(day=1)
+    mois_rapport = []
+    for k in range(12):
+        mois_rapport.append((f"{m:%Y-%m}", f"{MOIS[m.month - 1]} {m.year}" + (" (en cours)" if k == 0 else "")))
+        m = (m - dt.timedelta(days=1)).replace(day=1)
     return await render(request, "admin/stats.html", ind=ind, semaines=stats.par_semaine(ind.as_dict()["par_jour"]),
-                        etabs=await svc.etablissements(ctx), etab_choisi=etab, du=d1, au=d2)
+                        etabs=await svc.etablissements(ctx), etab_choisi=etab, du=d1, au=d2, mois_rapport=mois_rapport)
+
+
+@router.get("/rapport")
+@action("GET /api/v1/rapport-conformite")
+async def rapport_pdf(request: Request, ctx=CtxDep, mois: str = "", etablissement: str = ""):
+    """Rapport de conformité du mois (PDF), pour le conseil d'école ou les élus."""
+    ctx.exiger("directeur")
+    try:
+        r = await rapport.construire(ctx, rapport.mois_de(mois, local(ctx.now).date()), parse_uuid(etablissement))
+    except ServiceError as ex:
+        return await _err(request, ex, "/admin/stats")
+    return Response(rapport.pdf(r), media_type="application/pdf",
+                    headers={"Content-Disposition": f'inline; filename="{rapport.nom_fichier(r)}"'})
 
 
 @router.get("/parametres")
@@ -1046,7 +1094,8 @@ async def enregistrer_parametres(request: Request, ctx=CtxDep):
             retention_mesures_j=int(f["retention_mesures_j"]), retention_journal_j=int(f["retention_journal_j"]),
             alertes_emails=[x.strip() for x in f.get("alertes_emails", "").split(",") if x.strip()],
             academie=f.get("academie", ""), feries_zone=f.get("feries_zone", ""),
-            session_appareil_j=int(f.get("session_appareil_j") or 0)))
+            session_appareil_j=int(f.get("session_appareil_j") or 0),
+            rapport_mensuel=f.get("rapport_mensuel") == "1"))
         await flash(request, "Paramètres enregistrés.")
     except (ServiceError, ValidationError, ValueError, KeyError) as ex:
         return await _err(request, ex, "/admin/parametres")

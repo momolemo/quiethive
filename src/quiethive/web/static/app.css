@@ -218,3 +218,7 @@ textarea.mono{font-family:var(--tblr-font-monospace);font-size:.85rem}
 }
 .qr-apercu{width:160px}
 .qr-apercu svg{width:100%;height:auto;display:block}
+
+/* Création d'un établissement : jours et heures seulement pour « Personnalisé » */
+.horaires-perso{display:none}
+form:has(input[name="modele_horaires"][value="perso"]:checked) .horaires-perso{display:block}

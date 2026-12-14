@@ -11,12 +11,19 @@
   {% else %}
   <div class="table-responsive">
   <table class="table table-vcenter card-table">
-    <thead><tr><th>Depuis</th><th>Type</th><th>Message</th><th>État</th><th></th></tr></thead>
+    <thead><tr><th>Depuis</th><th>Alerte</th><th>État</th><th></th></tr></thead>
     <tbody>
     {% for a in alertes %}
     <tr>
       <td class="text-nowrap text-secondary">{{ a.created_at|dt }}</td>
-      <td><span class="badge bg-red-lt">{{ a.type|replace('_', ' ') }}</span></td><td>{{ a.message }}</td>
+      {% set t = textes[a.id] %}
+      <td>
+        <div class="fw-medium">{{ t.titre }}</div>
+        {% if t.lieu %}<div class="small text-secondary"><i class="ti ti-map-pin me-1" aria-hidden="true"></i>{{ t.lieu }}</div>{% endif %}
+        <div class="small mt-1">{{ t.explication }}</div>
+        {% if a.ouverte %}<div class="small mt-1"><strong>Que faire ?</strong> {{ t.conseil }}</div>{% endif %}
+        <details class="small text-secondary mt-1"><summary>Détail technique</summary><code class="text-break">{{ t.technique }}</code></details>
+      </td>
       <td>{% if a.ouverte %}<span class="status status-red"><span class="status-dot status-dot-animated"></span>ouverte</span>{% else %}<span class="text-secondary">close le {{ a.resolue_at|dt }}</span>{% endif %}</td>
       <td class="text-end">{% if a.ouverte and ctx.au_moins('admin') %}<form method="post" action="/admin/alertes/{{ a.id }}/clore">{{ ui.csrf_input(csrf) }}<button class="btn btn-sm">Clore</button></form>{% endif %}</td>
     </tr>

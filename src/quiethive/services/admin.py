@@ -57,17 +57,54 @@ async def etablissements(ctx: Ctx) -> list[Etablissement]:
     return list((await ctx.db.scalars(q)).all())
 
 
-async def creer_etablissement(ctx: Ctx, d: sc.EtablissementIn) -> Etablissement:
+def _horaires(d: sc.EtablissementCreation | sc.EtablissementIn) -> list[sc.Horaire]:
+    modele = getattr(d, "modele_horaires", None)
+    horaires = getattr(d, "horaires", None)
+    if modele:
+        try:
+            return sc.horaires_du_modele(modele)
+        except ValueError as ex:
+            raise Invalide(str(ex), "modele_horaires") from None
+    if horaires is None:
+        return sc.horaires_du_modele("college" if d.profil == "secondaire" else "ecole")
+    for h in horaires:
+        if h.fin <= h.debut:
+            raise Invalide("pour chaque plage, la fin doit suivre le début", "horaires")
+    return horaires
+
+
+async def creer_etablissement(ctx: Ctx, d: sc.EtablissementCreation | sc.EtablissementIn) -> Etablissement:
     ctx.exiger("admin", "admin")
-    e = Etablissement(tenant_id=ctx.tenant.id, **d.model_dump())
+    horaires = _horaires(d)
+    e = Etablissement(tenant_id=ctx.tenant.id, **sc.EtablissementIn(**d.model_dump(include=set(
+        sc.EtablissementIn.model_fields))).model_dump())
     ctx.db.add(e)
     await ctx.db.flush()
-    # plages par défaut : lundi-vendredi 8 h-17 h (à ajuster)
-    ctx.db.add(PlageAutorisee(tenant_id=ctx.tenant.id, etablissement_id=e.id, jours=[0, 1, 2, 3, 4],
-                              debut=dt.time(8, 0), fin=dt.time(17, 0)))
-    ctx.journal("config", "etablissement_cree", details={"nom": e.nom})
+    for h in horaires:
+        ctx.db.add(PlageAutorisee(tenant_id=ctx.tenant.id, etablissement_id=e.id, jours=h.jours,
+                                  debut=h.debut, fin=h.fin))
+    ctx.journal("config", "etablissement_cree", details={"nom": e.nom, "plages": len(horaires)})
     await _commit(ctx, "un établissement porte déjà ce nom")
     return e
+
+
+async def appliquer_modele(ctx: Ctx, etablissement_id: uuid.UUID, modele: str) -> list[PlageAutorisee]:
+    """Remplace toutes les plages autorisées d'un établissement par celles d'un modèle."""
+    ctx.exiger("admin", "admin")
+    e = await _get(ctx, Etablissement, etablissement_id)
+    try:
+        horaires = sc.horaires_du_modele(modele)
+    except ValueError as ex:
+        raise Invalide(str(ex), "modele") from None
+    for p in (await ctx.db.scalars(select(PlageAutorisee).where(PlageAutorisee.etablissement_id == e.id))).all():
+        await ctx.db.delete(p)
+    out = [PlageAutorisee(tenant_id=ctx.tenant.id, etablissement_id=e.id, jours=h.jours, debut=h.debut, fin=h.fin)
+           for h in horaires]
+    ctx.db.add_all(out)
+    ctx.journal("config", "modele_horaires_applique", details={"etablissement": e.nom, "modele": modele})
+    await notify(ctx.db, CANAL_RECONCILE, str(ctx.tenant.id))
+    await ctx.db.commit()
+    return out
 
 
 async def modifier_etablissement(ctx: Ctx, id_: uuid.UUID, d: sc.EtablissementIn) -> Etablissement:

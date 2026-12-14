@@ -40,5 +40,21 @@
     <label class="form-selectgroup-item flex-fill"><input type="radio" name="profil" value="secondaire" class="form-selectgroup-input">
       <div class="form-selectgroup-label d-flex align-items-center p-3"><span class="form-selectgroup-check me-3"></span><span class="text-start"><strong>Secondaire</strong><span class="d-block text-secondary small">Tous les enseignants ont droit à toutes les salles, réservation par créneau.</span></span></div></label>
   </div>
+  <label class="form-label mt-3">Horaires autorisés <span class="form-label-description">modifiables ensuite</span></label>
+  <div class="form-selectgroup form-selectgroup-boxes d-flex flex-column choix-horaires">
+    {% for cle, (nom, texte, _) in modeles_horaires.items() %}
+    <label class="form-selectgroup-item flex-fill"><input type="radio" name="modele_horaires" value="{{ cle }}" class="form-selectgroup-input" {{ 'checked' if loop.first }}>
+      <div class="form-selectgroup-label d-flex align-items-center p-2"><span class="form-selectgroup-check me-3"></span><span class="text-start"><strong>{{ nom }}</strong><span class="d-block text-secondary small">{{ texte }}</span></span></div></label>
+    {% endfor %}
+    <label class="form-selectgroup-item flex-fill"><input type="radio" name="modele_horaires" value="perso" class="form-selectgroup-input">
+      <div class="form-selectgroup-label d-flex align-items-center p-2"><span class="form-selectgroup-check me-3"></span><span class="text-start"><strong>Personnalisé</strong><span class="d-block text-secondary small">Vos jours et vos heures (d'autres plages s'ajoutent ensuite).</span></span></div></label>
+  <div class="horaires-perso px-2 pb-2">
+    <div class="mb-2">{% for j in range(7) %}<label class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="jours" value="{{ j }}" {{ 'checked' if j in (0, 1, 3, 4) }}><span class="form-check-label">{{ JOURS_COURTS[j] }}</span></label>{% endfor %}</div>
+    <div class="row g-2"><div class="col-6"><label class="form-label" for="e-debut">De</label><input type="time" class="form-control" id="e-debut" name="debut" value="08:00"></div>
+      <div class="col-6"><label class="form-label" for="e-fin">À</label><input type="time" class="form-control" id="e-fin" name="fin" value="17:00"></div></div>
+  </div>
+    <label class="form-selectgroup-item flex-fill"><input type="radio" name="modele_horaires" value="aucune" class="form-selectgroup-input">
+      <div class="form-selectgroup-label d-flex align-items-center p-2"><span class="form-selectgroup-check me-3"></span><span class="text-start"><strong>Aucun pour l'instant</strong><span class="d-block text-secondary small">Le Wi-Fi ne pourra pas s'allumer tant qu'aucune plage n'est ajoutée.</span></span></div></label>
+  </div>
 {% endcall %}
 {% endblock %}

@@ -6,11 +6,23 @@ secours** créé avec la collectivité ne peut être ni supprimé ni désactivé
 
 ## 1. Les établissements et leurs horaires
 
-**Parc → Établissements et salles** → **Nouvel établissement**, puis sur sa fiche :
+**Parc → Établissements et salles** → **Nouvel établissement** : nom, profil et horaires autorisés, choisis
+parmi des modèles :
+
+| Modèle | Horaires autorisés |
+|---|---|
+| École, semaine de 4 jours | lundi, mardi, jeudi, vendredi, 8 h – 17 h |
+| École avec mercredi matin | les mêmes, plus le mercredi 8 h – 12 h |
+| Collège ou lycée | lundi au vendredi 7 h 45 – 18 h, mercredi jusqu'à 12 h 30 |
+| Personnalisé | vos jours et vos heures |
+| Aucun pour l'instant | le Wi-Fi ne s'allume pas tant qu'aucune plage n'est ajoutée |
+
+Puis, sur sa fiche :
 
 - **Profil** : *primaire* (le directeur attribue les salles) ou *secondaire* (tous les enseignants de
   l'établissement allument toutes ses salles).
-- **Plages autorisées** : les jours et heures où le Wi-Fi peut émettre. En dehors, rien ne s'allume.
+- **Plages autorisées** : les jours et heures où le Wi-Fi peut émettre. En dehors, rien ne s'allume. Ajoutez
+  ou retirez des plages une à une, ou **Appliquer un modèle** pour toutes les remplacer.
 - **Vacances et fermetures** : périodes où rien ne s'allume. Une fermeture peut valoir pour toute la
   collectivité. Les vacances scolaires et les jours fériés s'ajoutent tout seuls une fois l'académie choisie
   (voir ci-dessous) ; la fiche liste ceux des douze prochains mois.
@@ -86,9 +98,14 @@ Exportez d'abord pour obtenir le bon format ; **Simuler l'import** montre les er
 
 ## 7. Surveiller
 
-- **Alertes** : switch injoignable, écart non corrigé, émission hors plage. Envoyées par courriel aux admins et
-  aux adresses configurées ; fermées d'elles-mêmes au retour à la normale.
+- **Alertes** : switch injoignable, écart non corrigé, émission hors plage. Chacune dit, en phrases, ce qui se
+  passe, quelles salles sont touchées, la cause probable (identifiants refusés, délai dépassé, port
+  inexistant…) et quoi faire ; le message technique reste dans « Détail technique ». Envoyées par courriel aux
+  admins et aux adresses configurées ; fermées d'elles-mêmes au retour à la normale.
 - **Journal** et **Statistiques**, comme pour le directeur, sur toute la collectivité.
+- **Rapport de conformité mensuel** (PDF) : pour toute la collectivité ou une école. Dans **Réglages →
+  Paramètres**, « Envoyer le rapport de conformité chaque mois » l'envoie le 1er du mois aux admins et aux
+  adresses d'alerte (toute la collectivité) et à chaque directeur (son école) ; il faut un serveur SMTP.
 - **Jetons d'API** : pour relier QuietHive à d'autres outils (supervision, ENT) ; voir [API](../technique/api.md).
 
 ![Alertes](../assets/captures/admin-alertes.webp)
