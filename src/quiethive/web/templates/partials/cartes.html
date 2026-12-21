@@ -1,3 +1,10 @@
+{% if pilotage_arret %}
+<div class="col-12"><div class="alert alert-warning mb-0" role="alert">
+  <div class="alert-icon"><i class="ti ti-alert-triangle" aria-hidden="true"></i></div>
+  <div><strong>Le pilotage du Wi-Fi est interrompu depuis {{ pilotage_arret|dt('%d/%m à %H:%M') }}.</strong>
+    Vos demandes sont enregistrées, mais les bornes ne changent plus d'état. Prévenez votre référent numérique.</div>
+</div></div>
+{% endif %}
 {% set fermees = cartes|rejectattr('autorise')|list %}
 {% if cartes and fermees|length == cartes|length %}
 {% set ouv = fermees|map(attribute='ouverture')|select|sort|first %}

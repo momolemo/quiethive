@@ -27,7 +27,7 @@ def test_mois_de():
 async def test_rapport_directeur_limite_a_son_ecole(ctx_de):
     d = await ctx_de("beaulieu", "dir.jaures", horloge=T)
     r = await rapport.construire(d, dt.date(2027, 1, 1))
-    assert r.perimetre == "École élémentaire Jean-Jaurès" and r.arrete_au == dt.date(2027, 1, 11)
+    assert r.perimetre == "École élémentaire Jean-Jaurès" and r.arrete_au == dt.date(2027, 1, 12)
     assert len(r.ind.par_jour) == 31 and r.etabs[0].plages
     doc = rapport.pdf(r)
     assert doc[:5] == b"%PDF-" and len(doc) > 5000

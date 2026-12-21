@@ -39,6 +39,8 @@ class Fenetre:
         self.ev.pop(key, None)
 
 
-ECHECS_CONNEXION = Fenetre(8, 300)
+ECHECS_CONNEXION = Fenetre(8, 300)          # par compte et par adresse
+# Par adresse, tous comptes confondus : large, car une école entière sort souvent par une seule adresse IP.
+ECHECS_ADRESSE = Fenetre(60, 300)
 # Codes de double authentification faux, par compte (et non par session : une reconnexion ne remet pas à zéro).
 ECHECS_TOTP = Fenetre(5, 900)

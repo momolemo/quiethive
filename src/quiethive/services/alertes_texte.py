@@ -77,10 +77,15 @@ def rediger(a: Alerte, eq: Equipement | None, borne: Borne | None, salles: list[
     elif a.type == "hors_plage":
         nom = f"La borne « {borne.libelle} »" if borne else "Une borne"
         titre = f"{nom} émet en dehors des horaires autorisés"
-        expl = ("Elle a peut-être été rallumée directement sur le switch, ou son extinction a échoué. "
-                "QuietHive essaie de l'éteindre à chaque passage.")
+        expl = ("Elle était allumée au dernier relevé, et son extinction a échoué ou son équipement ne répond plus. "
+                "QuietHive essaie de l'éteindre à chaque passage." + (f" Cause probable : {pourquoi}." if pourquoi else ""))
         conseil = ("Si l'alerte reste ouverte, vérifiez le port de la borne sur le switch, et utilisez « Tester » sur "
                    "la fiche de la salle.")
+    elif a.cle.startswith("retiree:"):
+        titre = "Une borne retirée de QuietHive n'a pas pu être éteinte"
+        expl = ("Elle émet peut-être encore, sans que rien ne la pilote."
+                + (f" Cause probable : {pourquoi}." if pourquoi else ""))
+        conseil = f"Coupez son port PoE directement sur {nom_eq}, ou débranchez la borne."
     elif a.cle.startswith("erreur:"):
         titre = f"Le pilotage de {nom_eq} a échoué"
         expl = ("QuietHive n'a pas pu lire ou changer l'état de ses bornes."

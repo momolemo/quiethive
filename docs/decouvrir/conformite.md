@@ -28,7 +28,7 @@ Le tableau de bord et la page Statistiques donnent, par collectivité, par étab
 - **les heures d'émission** sur la période, par jour, par semaine et par salle ;
 - **les heures hors des plages autorisées**, dont l'objectif est zéro ;
 - **les corrections automatiques**, c'est-à-dire les fois où une borne émettait sans raison et a été coupée ;
-- **la disponibilité des équipements**, puisqu'un switch injoignable ne peut pas être piloté ;
+- **la part du temps contrôlé**, puisqu'un switch injoignable ou un service arrêté ne permet plus de rien affirmer ;
 - **l'énergie estimée non consommée** par les bornes éteintes.
 
 ## Le rapport mensuel
@@ -38,6 +38,10 @@ verdict (« Conforme : aucune émission hors des horaires autorisés », ou les 
 heures d'émission jour par jour (week-ends et vacances grisés), détail par salle, horaires autorisés, vacances
 et fermetures du mois, incidents. Il se télécharge depuis la page Statistiques ou par l'API, et peut être
 envoyé automatiquement le 1er du mois.
+
+Le verdict ne dit « conforme » que si l'état des bornes a été contrôlé au moins 99 % du temps ; en dessous, il dit
+que les relevés sont incomplets et donne la part de temps contrôlée. En fin de plage, une extinction dans les deux
+minutes n'est pas comptée comme une émission hors horaires : c'est le délai normal de la boucle.
 
 ## Le journal, une preuve lisible
 

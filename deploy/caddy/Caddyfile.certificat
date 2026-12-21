@@ -7,9 +7,8 @@
 {
 	admin off
 	default_sni {$QH_DOMAIN:quiethive.localhost}
-	servers {
-		trusted_proxies static private_ranges
-	}
+	# Pas de trusted_proxies : Caddy reçoit les navigateurs en direct et remplace tout X-Forwarded-For fourni par le
+	# client, sinon n'importe quel poste du réseau choisirait son adresse et contournerait la limite de connexion.
 }
 
 (quiethive) {

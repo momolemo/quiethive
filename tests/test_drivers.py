@@ -55,6 +55,18 @@ async def test_lecture_ecriture_poe(driver, ip, params, nt, profil, secret, port
         assert (await d.read_ports([port]))[port].poe is initial
 
 
+async def test_port_inexistant_n_empeche_pas_de_lire_les_autres():
+    from quiethive.drivers.base import DriverError
+    for driver, ip, params, nt, profil, secret, _ in CAS:
+        d = registry.get(driver)(EquipementInfo(nom="t", ip=ip, params=params, netmiko_type=nt, profil=profil), secret)
+        prefixe = "Gi1/0/" if nt == "cisco_ios" else ""
+        async with d:
+            lus, erreurs = await d.lire_ports([f"{prefixe}{n}" for n in (21, 22, 23, 99)])
+            assert set(lus) == {f"{prefixe}{n}" for n in (21, 22, 23)} and set(erreurs) == {f"{prefixe}99"}, driver
+            with pytest.raises(DriverError):
+                await d.lire_ports([f"{prefixe}99"])
+
+
 async def test_controleur_rest():
     d = registry.get("labsim_wlc")(EquipementInfo(nom="wlc", ip="10.99.12.50", params={"url": "https://10.99.12.50"}),
                                    {"jeton": "labsim-wlc-token-beaulieu"})

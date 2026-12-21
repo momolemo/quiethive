@@ -18,7 +18,7 @@ from .. import db as dbm
 from ..drivers.base import DriverError, Unreachable
 from ..drivers.profil import ProfilModel
 from ..drivers.ssh import SshParams, SshSecret, detect_type, run_sync
-from ..models import Borne, Equipement, Journal, Tache
+from ..models import TACHE_RETIREE, Borne, Equipement, Journal, Tache
 from ..secrets import SecretError
 from . import metrics
 from .reconcile import build_driver, secret_for, semaphore
@@ -92,7 +92,7 @@ async def traiter(tenant_id: uuid.UUID) -> int:
     n = 0
     while True:
         async with dbm.session(tenant_id) as s:
-            t = await s.scalar(select(Tache).where(Tache.statut == "attente").order_by(Tache.created_at)
+            t = await s.scalar(select(Tache).where(Tache.statut == "attente", Tache.type != TACHE_RETIREE).order_by(Tache.created_at)
                                .with_for_update(skip_locked=True).limit(1))
             if t is None:
                 return n

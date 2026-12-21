@@ -173,6 +173,18 @@ class SshProfileDriver(Driver):
                               statut=None if pw is None else ("delivering" if pw > 0 else "searching"))
         return out
 
+    async def lire_ports(self, ports: list[str]) -> tuple[dict[str, PortInfo], dict[str, str]]:
+        """Une seule commande de liste suffit en général ; seuls les ports qui n'y sont pas sont lus à part."""
+        lus: dict[str, PortInfo] = {}
+        if self.profil.liste_ports and len(ports) > 2:
+            try:
+                lus = {p.port: p for p in await self.list_ports() if p.port in ports and p.poe is not None}
+            except Unreachable:
+                raise
+            except DriverError:
+                pass            # liste inexploitable : lecture port par port
+        return await self._un_par_un([p for p in ports if p not in lus], lus)
+
     async def set_poe(self, port: str, on: bool) -> None:
         if self.conn is None:
             await self.open()

@@ -3,7 +3,7 @@
 name: quiethive
 
 x-app: &app
-  image: quiethive:${QH_VERSION:-1.0.0}
+  image: quiethive:${QH_VERSION:-1.1.1}
   build: .
   restart: unless-stopped
   networks: [interne]
@@ -75,7 +75,7 @@ services:
       retries: 60
 
   migrate:
-    image: quiethive:${QH_VERSION:-1.0.0}
+    image: quiethive:${QH_VERSION:-1.1.1}
     build: .
     command: ["migrate"]
     environment:
@@ -103,8 +103,11 @@ services:
     volumes:
       - bao-worker:/run/bao:ro
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:9100/metrics',timeout=4)"]
-      interval: 30s
+      # échoue si la boucle n'a réussi aucun passage depuis 10 min (pas seulement si le processus est mort)
+      test: ["CMD", "quiethive", "sante-worker"]
+      interval: 60s
+      timeout: 15s
+      start_period: 90s
     # Seul le worker rejoint les équipements (VPN des collectivités) : ajouter ici le réseau de sortie.
 
   caddy:

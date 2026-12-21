@@ -109,7 +109,7 @@ async def etats_salles(db: AsyncSession, tenant: Tenant, salles: list[Salle], no
 class Voulu:
     on: bool
     cause: str                  # clic | api | creneau | test | plage | fin | aucun
-    hors_plage: bool = False    # activité demandée mais hors plage
+    hors_horaires: bool = False # aucune de ses salles n'est dans ses horaires autorisés en ce moment
 
 
 async def etat_voulu_bornes(db: AsyncSession, tenant: Tenant, now: dt.datetime) -> dict[uuid.UUID, Voulu]:
@@ -118,6 +118,9 @@ async def etat_voulu_bornes(db: AsyncSession, tenant: Tenant, now: dt.datetime) 
     etats = await etats_salles(db, tenant, list(salles.values()), now)
     out = {}
     for b in bornes:
+        if not tenant.actif:            # collectivité suspendue : on éteint, puis on ne touche plus à rien
+            out[b.id] = Voulu(False, "aucun")
+            continue
         if b.test_jusqu_a and b.test_jusqu_a > now:
             out[b.id] = Voulu(False, "test")
             continue
@@ -132,5 +135,6 @@ async def etat_voulu_bornes(db: AsyncSession, tenant: Tenant, now: dt.datetime) 
             cause = "creneau" if "creneau" in causes else causes[0]
             out[b.id] = Voulu(True, cause)
         else:
-            out[b.id] = Voulu(False, "plage" if bloque else "aucun", hors_plage=bloque)
+            hors = bool(b.salles) and not any(etats[s.id].autorise for s in b.salles)
+            out[b.id] = Voulu(False, "plage" if bloque else "aucun", hors_horaires=hors)
     return out

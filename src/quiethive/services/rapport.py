@@ -21,6 +21,7 @@ from .temps import JOURS, MOIS, local
 POLICES = Path(__file__).parent / "polices"
 BLEU_NUIT, MIEL, GRIS, GRIS_CLAIR = (20, 33, 61), (242, 169, 0), (91, 102, 125), (227, 230, 236)
 VERT, ORANGE = (47, 133, 90), (196, 92, 0)
+COUVERTURE_MIN = 99         # % du temps contrôlé en dessous duquel le rapport ne conclut pas « conforme »
 LOI = ("Loi n° 2015-136 du 9 février 2015, article 7 : dans les classes des écoles primaires, l'accès sans fil "
        "à internet est désactivé lorsqu'il n'est pas utilisé pour des activités numériques pédagogiques.")
 
@@ -51,7 +52,29 @@ class Rapport:
 
     @property
     def conforme(self) -> bool:
-        return self.ind.hors_plage_s < 60
+        return self.ind.hors_plage_s < 60 and self.complet
+
+    @property
+    def complet(self) -> bool:
+        """Le Wi-Fi a-t-il été assez surveillé pour affirmer quelque chose ?"""
+        d = self.ind.disponibilite
+        return d is not None and d >= COUVERTURE_MIN
+
+    @property
+    def verdict(self) -> tuple[str, str]:
+        """(titre, explication) : une émission hors horaires d'abord, puis ce qu'on n'a pas pu contrôler."""
+        d = self.ind.disponibilite
+        if self.ind.hors_plage_s >= 60:
+            return (f"À examiner : {_h(self.ind.hors_plage_s / 3600)} d'émission hors des horaires autorisés",
+                    "Voir le détail par salle et les incidents : une borne a émis alors que le Wi-Fi n'était pas autorisé.")
+        if d is None:
+            return ("Aucun relevé sur la période", "Aucune borne n'était suivie : ce rapport ne permet pas de conclure.")
+        if not self.complet:
+            return ("Relevés incomplets : aucune émission constatée hors des horaires",
+                    f"L'état des bornes n'a été contrôlé que {_n(d)} % du temps (matériel injoignable ou pilotage arrêté).")
+        return ("Conforme : aucune émission hors des horaires autorisés",
+                "Le Wi-Fi ne s'est allumé que sur demande d'un enseignant ou pour un créneau planifié, "
+                "dans les horaires fixés.")
 
 
 def mois_de(texte: str | None, aujourd_hui: dt.date) -> dt.date:
@@ -99,7 +122,7 @@ async def construire(ctx: Ctx, mois: dt.date, etablissement_id: uuid.UUID | None
     aujourd_hui = local(ctx.now).date()
     du = mois.replace(day=1)
     au = du.replace(day=calendar.monthrange(du.year, du.month)[1])
-    arrete = aujourd_hui - dt.timedelta(days=1) if au >= aujourd_hui else None
+    arrete = aujourd_hui if au >= aujourd_hui else None
     ind = await stats.indicateurs(ctx.db, ctx.tenant, du, au, etablissement_id=etablissement_id)
 
     q = select(Etablissement).order_by(Etablissement.nom)
@@ -222,7 +245,6 @@ def pdf(r: Rapport) -> bytes:
 
     # --- verdict -----------------------------------------------------------------------------
     i = r.ind
-    hors = i.hors_plage_s / 3600
     couleur = VERT if r.conforme else ORANGE
     y = doc.get_y()
     doc.set_fill_color(*couleur)
@@ -232,15 +254,11 @@ def pdf(r: Rapport) -> bytes:
     doc.set_xy(doc.l_margin + 6, y + 2.6)
     doc.set_font("inter", "B", 12)
     doc.set_text_color(*couleur)
-    doc.cell(0, 6, "Conforme : aucune émission hors des horaires autorisés" if r.conforme
-             else f"À examiner : {_h(hors)} d'émission hors des horaires autorisés", **nl)
+    doc.cell(0, 6, r.verdict[0], **nl)
     doc.set_x(doc.l_margin + 6)
     doc.set_font("inter", "", 9)
     doc.set_text_color(*BLEU_NUIT)
-    doc.cell(0, 5, "Le Wi-Fi ne s'est allumé que sur demande d'un enseignant ou pour un créneau planifié, "
-             "dans les horaires fixés." if r.conforme else
-             "Voir le détail par salle et les incidents : une borne a émis alors que le Wi-Fi n'était pas autorisé.",
-             **nl)
+    doc.cell(0, 5, r.verdict[1], **nl)
     doc.set_y(y + 22)
 
     # --- chiffres clés -------------------------------------------------------------------------
@@ -251,7 +269,7 @@ def pdf(r: Rapport) -> bytes:
          f"{clic} à la demande, {cren} planifié{'s' if cren > 1 else ''}"),
         (f"{_n(i.duree_moyenne_min)} min" if i.duree_moyenne_min else "—", "par allumage en moyenne",
          f"{i.sessions_vides} sans appareil connecté" if i.sessions else ""),
-        (f"{_n(i.disponibilite)} %" if i.disponibilite is not None else "—", "disponibilité du matériel",
+        (f"{_n(i.disponibilite)} %" if i.disponibilite is not None else "—", "du temps contrôlé",
          f"{_n(i.energie_evitee_kwh)} kWh non consommés" if i.energie_evitee_kwh else ""),
     ]
     larg = (W - 3 * 4) / 4
@@ -293,6 +311,10 @@ def pdf(r: Rapport) -> bytes:
 
     # --- horaires et fermetures ------------------------------------------------------------------
     _titre(doc, "Horaires autorisés")
+    doc.set_font("inter", "", 7.5)
+    doc.set_text_color(*GRIS)
+    doc.cell(0, 4, f"En fin de plage, une extinction dans les {stats.TOLERANCE_S // 60} minutes n'est pas comptée "
+             "comme une émission hors horaires (délai normal).", **nl)
     for e in r.etabs:
         doc.set_font("inter", "B", 8.5)
         doc.set_text_color(*BLEU_NUIT)
@@ -307,7 +329,7 @@ def pdf(r: Rapport) -> bytes:
         _texte(doc, "Aucune.")
     else:
         _tableau(doc, [("Période", W * 0.28), ("Motif", W * 0.44), ("Concerne", W * 0.28)],
-                 [[_date(d) if d == f else f"{_date(d)} → {_date(f)}", lib, qui] for lib, d, f, qui in r.fermetures])
+                 [[_date(d) if d == f else f"{_date(d)} au {_date(f)}", lib, qui] for lib, d, f, qui in r.fermetures])
 
     # --- incidents ---------------------------------------------------------------------------------
     _titre(doc, "Incidents")

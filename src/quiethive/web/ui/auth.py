@@ -25,7 +25,7 @@ from ..common import (
     CtxDep, check_csrf, echec, en_modale, flash, secret_modale, form_dict, redirect, render, save_session, web_session,
 )
 from ..site import site, url_tenant
-from ..ratelimit import ECHECS_CONNEXION, ECHECS_TOTP
+from ..ratelimit import ECHECS_ADRESSE, ECHECS_CONNEXION, ECHECS_TOTP
 
 router = APIRouter()
 log = logging.getLogger("quiethive.web.auth")
@@ -152,7 +152,7 @@ async def post_connexion(request: Request):
     login, pw = str(form.get("login", "")).strip(), str(form.get("mot_de_passe", ""))
     ip = request.client.host if request.client else ""
     cle = f"{ip}|{slug}|{login.lower()}"
-    if ECHECS_CONNEXION.depasse(cle) or ECHECS_CONNEXION.depasse(ip + "|*"):
+    if ECHECS_CONNEXION.depasse(cle) or ECHECS_ADRESSE.depasse(ip):
         return await _page_connexion(request, "trop de tentatives : patientez quelques minutes", 429)
     if st.kind == "plateforme":
         async with dbm.session() as s:
@@ -163,7 +163,7 @@ async def post_connexion(request: Request):
                 await s.commit()
         if not ok:
             ECHECS_CONNEXION.ajouter(cle)
-            ECHECS_CONNEXION.ajouter(ip + "|*")
+            ECHECS_ADRESSE.ajouter(ip)
             return await _retour_erreur(request, "identifiants")
         ECHECS_CONNEXION.reset(cle)
         etape = "totp" if pu.totp_actif else "totp_setup"   # obligatoire pour les admins plateforme
@@ -177,7 +177,7 @@ async def post_connexion(request: Request):
         except LoginError as e:
             await s.rollback()
             ECHECS_CONNEXION.ajouter(cle)
-            ECHECS_CONNEXION.ajouter(ip + "|*")
+            ECHECS_ADRESSE.ajouter(ip)
             s.add(Journal(tenant_id=tenant.id, categorie="auth", action="echec_connexion", origine="auth",
                           acteur=login[:100], details={"ip": ip}))
             await s.commit()

@@ -8,19 +8,21 @@ import os
 import signal
 import smtplib
 import socket
+import threading
 import time
 import uuid
 from email.message import EmailMessage
 
 import psycopg
 from prometheus_client import start_http_server
-from sqlalchemy import delete, select, text
+from sqlalchemy import delete, func, select, text
+from sqlalchemy.exc import OperationalError
 
 from .. import certificat
 from .. import db as dbm
 from ..config import settings
 from ..drivers import ssh as ssh_driver
-from ..models import Alerte, Journal, Tenant, Utilisateur
+from ..models import AgregatJour, Alerte, Journal, Tenant, Utilisateur
 from ..services import admin, alertes_texte, calendrier, rapport, stats
 from ..services.ctx import Ctx
 from ..services.salles import CANAL_RECONCILE
@@ -32,6 +34,9 @@ from .reconcile import passage_tenant
 log = logging.getLogger("quiethive.worker")
 CANAL_TACHE = "qh_tache"
 LOCK_NUIT = 7_331_001
+BLOCAGE_MAX_S = 900         # boucle figée : le processus s'arrête, Docker le relance
+RATTRAPAGE_J = 62           # agrégats recalculés après une longue panne
+RAPPORT_JUSQU_AU = 5        # le rapport mensuel part le 1er ; s'il a échoué, nouvel essai chaque nuit jusqu'au 5
 
 
 class Worker:
@@ -44,20 +49,26 @@ class Worker:
         self._cert_averti: dt.date | None = None
         self.stop = asyncio.Event()
         self.postgres_ok = True
+        self.tour = time.monotonic()        # dernier tour de boucle, réussi ou non
 
-    async def tenants(self) -> list[Tenant]:
+    async def tenants(self, suspendus: bool = False) -> list[Tenant]:
+        """Collectivités actives ; avec `suspendus`, toutes (leurs bornes encore allumées sont à éteindre)."""
         async with dbm.session() as s:
-            return list((await s.scalars(select(Tenant).where(Tenant.actif.is_(True)))).all())
+            q = select(Tenant).order_by(Tenant.slug)
+            return list((await s.scalars(q if suspendus else q.where(Tenant.actif.is_(True)))).all())
 
     # -- boucle principale -------------------------------------------------------
     async def boucle(self) -> None:
         while not self.stop.is_set():
             t0 = time.perf_counter()
+            self.tour = time.monotonic()
             try:
-                ts = await self.tenants()
+                ts = await self.tenants(suspendus=True)
                 self.postgres_ok = True
-                await asyncio.gather(*(self.passage(t) for t in ts))
-            except (OSError, psycopg.OperationalError) as e:
+                reussis = await asyncio.gather(*(self.passage(t) for t in ts))
+                if any(reussis) or not ts:
+                    metrics.DERNIER_PASSAGE.set_to_current_time()
+            except (OSError, psycopg.OperationalError, OperationalError) as e:
                 # Mode dégradé : sans base, on ne touche à rien.
                 if self.postgres_ok:
                     log.error("Postgres injoignable, aucune action sur les bornes : %s", e)
@@ -73,11 +84,22 @@ class Worker:
         except asyncio.TimeoutError:
             pass
 
-    async def passage(self, t: Tenant) -> None:
+    async def passage(self, t: Tenant) -> bool:
         try:
             await passage_tenant(t, self.id, self.cfg.qh_lease_seconds, self.cfg.qh_measure_minutes)
+            return True
         except Exception:
             log.exception("passage tenant %s", t.slug)
+            return False
+
+    def surveiller_boucle(self) -> None:
+        """Fil à part : si la boucle est figée (appel bloquant), rien d'autre dans le processus ne s'en rendrait
+        compte. On s'arrête net pour être relancé ; les baux expirent et les états sont relus."""
+        while not self.stop.is_set():
+            if time.monotonic() - self.tour > BLOCAGE_MAX_S:
+                log.critical("boucle figée depuis plus de %d min : arrêt du processus", BLOCAGE_MAX_S // 60)
+                os._exit(1)
+            time.sleep(15)
 
     # -- passage immédiat sur clic (LISTEN/NOTIFY) ----------------------------
     async def ecoute(self) -> None:
@@ -103,7 +125,7 @@ class Worker:
     async def immediat(self, tenant_id: uuid.UUID) -> None:
         async with dbm.session() as s:
             t = await s.get(Tenant, tenant_id)
-        if t is not None and t.actif:
+        if t is not None:
             await self.passage(t)
 
     async def taches(self, tenant_id: uuid.UUID) -> None:
@@ -145,11 +167,12 @@ class Worker:
                 await conn.execute(text("SELECT qh_ensure_mesure_partition((now() + interval '1 month')::date)"))
                 await conn.commit()
                 for t in await self.tenants():
-                    await self.agregats_tenant(t, aujourd_hui)
-                if aujourd_hui.day == 1:
-                    for t in await self.tenants():
-                        if t.rapport_mensuel:
+                    try:        # une collectivité en erreur ne prive pas les suivantes, ni ne fait tout recommencer
+                        await self.agregats_tenant(t, aujourd_hui)
+                        if t.rapport_mensuel and aujourd_hui.day <= RAPPORT_JUSQU_AU:
                             await self.rapports_mensuels(t, aujourd_hui)
+                    except Exception:
+                        log.exception("travaux de nuit de %s", t.slug)
                 keep = max([t.retention_mesures_j for t in await self.tenants()] + [31])
                 await conn.execute(text("SELECT qh_drop_old_mesure_partitions(:m)"), {"m": keep // 30 + 1})
                 await conn.commit()
@@ -161,8 +184,10 @@ class Worker:
 
     async def agregats_tenant(self, t: Tenant, aujourd_hui: dt.date) -> None:
         async with dbm.session(t.id) as s:
-            # recalcule les 3 derniers jours (rattrape une nuit manquée)
-            for k in (3, 2, 1):
+            # recalcule les 3 derniers jours, ou tout ce qui manque depuis le dernier agrégat (worker arrêté)
+            dernier = await s.scalar(select(func.max(AgregatJour.jour)))
+            manque = (aujourd_hui - dernier).days - 1 if dernier else 0
+            for k in range(min(max(3, manque), RATTRAPAGE_J), 0, -1):
                 await stats.enregistrer_jour(s, t, aujourd_hui - dt.timedelta(days=k))
             limite = dt.datetime.now(dt.UTC) - dt.timedelta(days=t.retention_journal_j)
             await s.execute(delete(Journal).where(Journal.ts < limite))
@@ -175,8 +200,9 @@ class Worker:
 
     # -- rapport de conformité mensuel ---------------------------------------------
     async def rapports_mensuels(self, t: Tenant, aujourd_hui: dt.date) -> int:
-        """Le 1er du mois : rapport du mois écoulé, toute la collectivité aux admins et aux adresses d'alerte,
-        et à chaque directeur celui de son établissement. Renvoie le nombre de courriels envoyés."""
+        """Rapport du mois écoulé : toute la collectivité aux admins et aux adresses d'alerte, et à chaque
+        directeur celui de son établissement. Chaque envoi réussi est noté au journal et n'est jamais refait
+        (redémarrage, second worker). Renvoie le nombre de courriels envoyés."""
         if not self.cfg.smtp_host:
             log.info("%s : rapport mensuel non envoyé (pas de serveur SMTP configuré)", t.slug)
             return 0
@@ -193,30 +219,37 @@ class Worker:
                 if u.role == "directeur" and u.etablissement_id:
                     par_etab.setdefault(u.etablissement_id, set()).add(u.email)
             envois += [(d, e) for e, d in par_etab.items()]
-            n = 0
+            deja: set[str] = set()
+            for d in (await s.scalars(select(Journal.details).where(
+                    Journal.action == "rapport_mensuel_envoye", Journal.details["mois"].astext == f"{mois:%Y-%m}"))).all():
+                deja |= set(d.get("perimetres") or [])
+            faits: list[str] = []
             ctx = Ctx(db=s, tenant=t, canal="worker")
             for dests, etab in envois:
+                cle = str(etab or "tous")
+                if cle in deja:
+                    continue
                 r = await rapport.construire(ctx, mois, etab, systeme=True)
                 msg = EmailMessage()
                 msg["Subject"] = f"[QuietHive] Rapport de conformité Wi-Fi — {r.titre_mois} — {r.perimetre}"
                 msg["From"] = self.cfg.smtp_from
                 msg["To"] = ", ".join(sorted(dests))
-                verdict = ("conforme : aucune émission hors des horaires autorisés" if r.conforme else
-                           f"à examiner : {round(r.ind.hors_plage_s / 3600, 1)} h hors des horaires autorisés")
                 msg.set_content(f"Bonjour,\n\nVoici le rapport de conformité Wi-Fi de {r.titre_mois} "
-                                f"({r.collectivite}, {r.perimetre}) : {verdict}.\n\n"
+                                f"({r.collectivite}, {r.perimetre}).\n\n{r.verdict[0]}. {r.verdict[1]}\n\n"
                                 f"{url_tenant(t.slug)}/admin/stats\n")
                 msg.add_attachment(rapport.pdf(r), maintype="application", subtype="pdf",
                                    filename=rapport.nom_fichier(r))
                 try:
                     await asyncio.to_thread(self._smtp, msg)
-                    n += 1
+                    faits.append(cle)
                 except Exception as e:
                     log.warning("rapport mensuel non envoyé à %s : %s", msg["To"], e)
-            s.add(Journal(tenant_id=t.id, categorie="config", action="rapport_mensuel_envoye", origine="worker",
-                          acteur="worker", details={"mois": f"{mois:%Y-%m}", "envois": n}))
-            await s.commit()
-        return n
+            if faits:
+                s.add(Journal(tenant_id=t.id, categorie="config", action="rapport_mensuel_envoye", origine="worker",
+                              acteur="worker", details={"mois": f"{mois:%Y-%m}", "envois": len(faits),
+                                                        "perimetres": faits}))
+                await s.commit()
+        return len(faits)
 
     # -- calendrier officiel ------------------------------------------------------
     async def calendrier_officiel(self) -> None:
@@ -314,6 +347,7 @@ class Worker:
         tasks = [asyncio.create_task(c) for c in
                  (self.boucle(), self.ecoute(), self.balayage_taches(), self.nuit(), self.alertes(),
                   self.calendrier_officiel())]
+        threading.Thread(target=self.surveiller_boucle, name="surveillance", daemon=True).start()
         await self.stop.wait()
         for t in tasks:
             t.cancel()
@@ -324,9 +358,9 @@ class Worker:
     async def liberer_baux(self) -> None:
         """Arrêt propre : rend les switchs tout de suite, sans attendre l'expiration des baux."""
         try:
-            for t in await self.tenants():
+            for t in await self.tenants(suspendus=True):
                 async with dbm.session(t.id) as s:
-                    await s.execute(text("UPDATE bail SET worker_id = NULL, expire = 'epoch' WHERE worker_id = :w"),
+                    await s.execute(text("UPDATE bail SET worker_id = NULL, expire = now() WHERE worker_id = :w"),
                                     {"w": self.id})
                     await s.commit()
         except Exception as e:

@@ -329,6 +329,13 @@ def _phrase(j: Journal, n: _Noms) -> tuple[str, str, str]:
             return f"Identifiants de connexion du {mot} {nom} remplacés.", "", ""
         verbe = "modifié" if a == "equipement_modifie" else "retiré"
         return f"{mot.capitalize()} {verbe} : {nom}.", "", f"adresse {d['ip']}" if d.get("ip") else ""
+    if a == "pilotage_interrompu":
+        return (f"Le pilotage a repris après une interruption, depuis le {_date(d.get('debut'))} à {_heure(d.get('debut'))}.",
+                "Pendant ce temps, l'état du Wi-Fi n'a pas été contrôlé.", "")
+    if a == "borne_retiree_eteinte":
+        return (f"La borne retirée {d.get('borne', '')} a été éteinte.",
+                "Elle n'est plus pilotée : son port est coupé une dernière fois.",
+                f"port {d.get('port', '')} de {d.get('equipement', '')}")
     if a == "equipement_cree":
         return f"{_mot_eq(j, n).capitalize()} ajouté : {nom}.", "", " ; ".join(x for x in (
             f"adresse {d['ip']}" if d.get("ip") else "", f"méthode {d['methode']}" if d.get("methode") else "",

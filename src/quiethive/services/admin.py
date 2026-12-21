@@ -16,7 +16,7 @@ from ..db import notify
 from ..drivers import profil as profilm
 from ..drivers import registry
 from ..models import (
-    Alerte, AuthProvider, Borne, Creneau, Droit, Equipement, Etablissement, Fermeture, GroupeSalles,
+    TACHE_RETIREE, Alerte, AuthProvider, Borne, Creneau, Droit, Equipement, Etablissement, Fermeture, GroupeSalles,
     GroupeSallesMembre, GroupeUtilisateurs, GroupeUtilisateursMembre, JetonApi, JetonIndex, Journal, PlageAutorisee, ProfilConstructeur, Salle,
     SalleBorne, Tache, Utilisateur, code_salle,
 )
@@ -341,6 +341,7 @@ async def supprimer_equipement(ctx: Ctx, id_: uuid.UUID) -> None:
     if await ctx.db.scalar(select(func.count()).select_from(Borne).where(
             or_(Borne.switch_id == id_, Borne.controleur_id == id_))):
         raise Conflit("des bornes utilisent encore cet équipement")
+    await verifier_ports_eteints(ctx, e)
     if e.secret_ref:
         await vault().delete(e.secret_ref)
     ctx.journal("config", "equipement_supprime", equipement_id=e.id, details={"nom": e.nom, "ip": e.ip})
@@ -399,6 +400,35 @@ async def _valider_borne(ctx: Ctx, d: sc.BorneIn) -> None:
             raise Invalide("l'équipement choisi n'est pas un contrôleur", "controleur_id")
 
 
+async def quitter_port(ctx: Ctx, b: Borne) -> None:
+    """La borne va cesser d'être pilotée à cet endroit (suppression, autre port) : la boucle éteint l'ancien port
+    une dernière fois. Sans effet si le worker ne l'a jamais pilotée."""
+    for a in (await ctx.db.scalars(select(Alerte).where(Alerte.borne_id == b.id, Alerte.ouverte.is_(True)))).all():
+        a.ouverte, a.resolue_at = False, ctx.now
+    if b.etat_reel is None and b.etat_voulu is None:
+        return
+    if b.pilotage == "poe" and b.switch_id and b.port:
+        params = {"equipement_id": str(b.switch_id), "port": b.port, "borne": b.libelle}
+    elif b.pilotage == "radio" and b.controleur_id and b.ap_ref:
+        params = {"equipement_id": str(b.controleur_id), "ap_ref": b.ap_ref, "borne": b.libelle}
+    else:
+        return
+    ctx.db.add(Tache(tenant_id=ctx.tenant.id, type=TACHE_RETIREE, params=params,
+                     auteur_id=ctx.user.id if ctx.user else None))
+    await notify(ctx.db, CANAL_RECONCILE, str(ctx.tenant.id))
+
+
+async def verifier_ports_eteints(ctx: Ctx, e: Equipement) -> None:
+    """Un équipement joignable attend l'extinction des bornes qu'on vient d'en retirer avant d'être supprimé."""
+    attente = (await ctx.db.scalars(select(Tache).where(
+        Tache.type == TACHE_RETIREE, Tache.statut == "attente",
+        Tache.params["equipement_id"].astext == str(e.id)))).all()
+    if attente and e.etat != "injoignable":
+        raise Conflit("des bornes retirées de cet équipement sont en cours d'extinction : réessayez dans une minute")
+    for t in attente:
+        t.statut, t.erreur, t.finished_at = "erreur", "équipement supprimé", ctx.now
+
+
 async def creer_borne(ctx: Ctx, d: sc.BorneIn) -> Borne:
     ctx.exiger("admin", "admin")
     await _valider_borne(ctx, d)
@@ -420,6 +450,11 @@ async def modifier_borne(ctx: Ctx, id_: uuid.UUID, d: sc.BorneIn) -> Borne:
     b = await _get(ctx, Borne, id_, options=[selectinload(Borne.salles)])
     if (d.switch_id, d.port) != (b.switch_id, b.port):
         await _valider_borne(ctx, d)
+    place = ("pilotage", "switch_id", "port") if b.pilotage == "poe" else ("pilotage", "controleur_id", "ap_ref")
+    if any(getattr(b, k) != getattr(d, k) for k in place):
+        await quitter_port(ctx, b)
+        b.etat_reel = b.etat_voulu = None       # rien n'est encore connu du nouvel emplacement
+        b.etat = "inconnu"
     for k, v in d.model_dump(exclude={"salle_ids"}).items():
         setattr(b, k, v)
     ctx.journal("config", "borne_modifiee", borne_id=b.id, details={"libelle": b.libelle, "port": b.port})
@@ -431,6 +466,7 @@ async def modifier_borne(ctx: Ctx, id_: uuid.UUID, d: sc.BorneIn) -> Borne:
 async def supprimer_borne(ctx: Ctx, id_: uuid.UUID) -> None:
     ctx.exiger("admin", "admin")
     b = await _get(ctx, Borne, id_)
+    await quitter_port(ctx, b)
     ctx.journal("config", "borne_supprimee", borne_id=b.id, details={"libelle": b.libelle, "port": b.port})
     await ctx.db.delete(b)
     await ctx.db.commit()
@@ -659,6 +695,13 @@ async def groupes_salles(ctx: Ctx) -> list[GroupeSalles]:
     return list((await ctx.db.scalars(q)).all())
 
 
+async def _salles_du_groupe(ctx: Ctx, kind: str, d: sc.GroupeIn, etablissement_id: uuid.UUID) -> None:
+    """Sans ce contrôle, un directeur donnerait des droits sur les salles d'une autre école par un groupe."""
+    if kind == "salles" and d.membres and await ctx.db.scalar(select(func.count()).select_from(Salle).where(
+            Salle.id.in_(d.membres), Salle.etablissement_id != etablissement_id)):
+        raise Refus("un groupe de salles ne contient que des salles de son établissement")
+
+
 async def enregistrer_groupe(ctx: Ctx, kind: str, d: sc.GroupeIn, id_: uuid.UUID | None = None):
     ctx.exiger("directeur", "admin")
     exiger_etablissement(ctx, d.etablissement_id)
@@ -667,8 +710,10 @@ async def enregistrer_groupe(ctx: Ctx, kind: str, d: sc.GroupeIn, id_: uuid.UUID
     if id_:
         g = await _get(ctx, model, id_, options=[selectinload(getattr(model, attr))])
         exiger_etablissement(ctx, g.etablissement_id)
+        await _salles_du_groupe(ctx, kind, d, g.etablissement_id)
         g.nom = d.nom
     else:
+        await _salles_du_groupe(ctx, kind, d, d.etablissement_id)
         g = model(tenant_id=ctx.tenant.id, etablissement_id=d.etablissement_id, nom=d.nom)
         ctx.db.add(g)
         await ctx.db.flush()

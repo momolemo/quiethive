@@ -5,8 +5,10 @@ pas la main sur les switchs, et pour qu'une collectivité ne voie jamais les don
 
 ## Deux processus, des droits séparés
 
-- **web** sert l'interface et l'API. Il n'a **aucune route** vers le réseau des écoles et **ne peut pas relire**
-  les secrets des switchs : il les écrit dans le coffre, c'est tout.
+- **web** sert l'interface et l'API. Il ne contacte jamais un switch et **ne peut pas relire** leurs secrets : il
+  les écrit dans le coffre, c'est tout. Pour qu'il ne puisse pas non plus les joindre par le réseau, l'exploitant
+  réserve la route vers les écoles au worker, ou la ferme par un pare-feu
+  ([comment faire](../technique/exploitation.md#raccorder-de-vrais-equipements)).
 - **worker** pilote les équipements. Lui seul joint les switchs, lui seul lit leurs secrets, et il n'exécute
   qu'un jeu fermé d'opérations (lire l'état d'un port, l'allumer, l'éteindre).
 

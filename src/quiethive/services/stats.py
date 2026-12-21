@@ -12,17 +12,20 @@ import uuid
 from collections import defaultdict
 from dataclasses import dataclass, field
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from ..models import AgregatJour, Borne, Journal, Salle, Tenant, mesure
+from . import releves
 from .etat import calendrier_de, calendriers
 from .temps import local, to_utc
 
 CHAMPS = ["emission_s", "hors_plage_s", "allumages_clic", "allumages_creneau", "allumages_autres", "sessions",
           "sessions_vides", "energie_evitee_wh", "indisponible_s", "ecarts_corriges"]
+TOLERANCE_S = 120           # extinction en fin de plage : délai normal de la boucle (un passage par minute)
+RATTRAPAGE_J = 62           # jours sans agrégat calculés à la volée (travaux de nuit pas encore passés)
 
 
 def bornes_jour(jour: dt.date) -> tuple[dt.datetime, dt.datetime]:
@@ -78,11 +81,12 @@ async def calcul_jour(s: AsyncSession, tenant: Tenant, jour: dt.date, now: dt.da
         select(Journal.equipement_id, Journal.ts, Journal.action)
         .where(Journal.equipement_id.in_(eq_ids), Journal.ts >= a, Journal.ts < b,
                Journal.action.in_(["equipement_injoignable", "equipement_joignable"])).order_by(Journal.ts))).all()
-    indispo: dict[uuid.UUID, int] = {}
+    # sans relevé : équipement injoignable, ou worker arrêté
+    sans_releve = await releves.interruptions(s, a, now)
     for eid in eq_ids:
         ev = [(r.ts, r.action == "equipement_injoignable") for r in eq_evs if r.equipement_id == eid]
         e0 = next((r.action == "equipement_injoignable" for r in eq_prev if r.equipement_id == eid), False)
-        indispo[eid] = int(sum((y - x).total_seconds() for x, y in _intervalles(ev, e0, a, b)))
+        sans_releve.setdefault(eid, []).extend(_intervalles(ev, e0, a, b))
     mes = (await s.execute(select(mesure.c.borne_id, mesure.c.ts, mesure.c.clients, mesure.c.puissance_w)
                            .where(mesure.c.borne_id.in_(ids), mesure.c.ts >= a, mesure.c.ts < b))).all()
     mes_b: dict[uuid.UUID, list] = defaultdict(list)
@@ -95,7 +99,7 @@ async def calcul_jour(s: AsyncSession, tenant: Tenant, jour: dt.date, now: dt.da
         iv = _intervalles([(r.ts, r.action == "allumage") for r in evb], etat0.get(br.id, False), a, b)
         emission = sum((y - x).total_seconds() for x, y in iv)
         cal = calendrier_de(cals, br.salles[0].etablissement_id) if br.salles else None
-        hors = sum(cal.secondes_hors_plage(x, y) for x, y in iv) if cal else 0
+        hors = sum(cal.secondes_hors_plage(x, y, TOLERANCE_S) for x, y in iv) if cal else 0
         ms = mes_b.get(br.id, [])
         cl = [m.clients for m in ms if m.clients is not None]
         pw = [m.puissance_w for m in ms if m.puissance_w]
@@ -113,7 +117,8 @@ async def calcul_jour(s: AsyncSession, tenant: Tenant, jour: dt.date, now: dt.da
             sessions=len(iv), sessions_vides=vides,
             clients_moy=round(sum(cl) / len(cl), 1) if cl else None, clients_pic=max(cl) if cl else None,
             energie_evitee_wh=round(((b - a).total_seconds() - emission) / 3600 * puissance, 1) if puissance else 0.0,
-            indisponible_s=indispo.get(br.switch_id or br.controleur_id, 0),
+            indisponible_s=releves.duree_union(sans_releve.get(br.switch_id or br.controleur_id, []),
+                                               max(a, br.created_at), b),
             ecarts_corriges=sum(1 for r in evb if r.origine == "boucle"),
         )
         out.append(ag)
@@ -142,6 +147,7 @@ class Indicateurs:
     clients_pic: int | None = None
     energie_evitee_kwh: float = 0.0
     indisponible_s: int = 0
+    a_relever_s: int = 0            # temps écoulé × bornes, depuis leur ajout : ce qui aurait dû être relevé
     ecarts_corriges: int = 0
     nb_bornes: int = 0
     par_jour: list[dict] = field(default_factory=list)
@@ -153,8 +159,10 @@ class Indicateurs:
 
     @property
     def disponibilite(self) -> float | None:
-        total = ((self.au - self.du).days + 1) * 86400 * max(1, self.nb_bornes)
-        return round(100 * (1 - self.indisponible_s / total), 2) if total else None
+        """Part du temps où l'état des bornes a vraiment été relevé ; None si rien ne pouvait l'être."""
+        if self.a_relever_s <= 0:
+            return None
+        return round(100 * max(0.0, 1 - self.indisponible_s / self.a_relever_s), 2)
 
     def as_dict(self) -> dict:
         return {
@@ -188,9 +196,20 @@ async def indicateurs(s: AsyncSession, tenant: Tenant, du: dt.date, au: dt.date,
     ind = Indicateurs(du=du, au=au, nb_bornes=len(sel))
     if not sel:
         return ind
-    today = local(dt.datetime.now(dt.UTC)).date()
+    now = dt.datetime.now(dt.UTC)
+    today = local(now).date()
+    debut, fin = bornes_jour(du)[0], min(bornes_jour(au)[1], now)
+    ind.a_relever_s = int(sum(max(0.0, (fin - max(debut, b.created_at)).total_seconds()) for b in sel.values()))
     rows = list((await s.scalars(select(AgregatJour).where(
         AgregatJour.borne_id.in_(sel), AgregatJour.jour >= du, AgregatJour.jour <= min(au, today - dt.timedelta(days=1))))).all())
+    # jours passés que les travaux de nuit n'ont pas encore agrégés (worker arrêté)
+    dernier = await s.scalar(select(func.max(AgregatJour.jour)))
+    hier = min(au, today - dt.timedelta(days=1))
+    j = max(du, dernier + dt.timedelta(days=1) if dernier else local(tenant.created_at).date(),
+            hier - dt.timedelta(days=RATTRAPAGE_J))
+    while j <= hier:
+        rows += [r for r in await calcul_jour(s, tenant, j) if r.borne_id in sel]
+        j += dt.timedelta(days=1)
     if du <= today <= au:
         rows += [r for r in await calcul_jour(s, tenant, today) if r.borne_id in sel]
     jours: dict[dt.date, int] = defaultdict(int)

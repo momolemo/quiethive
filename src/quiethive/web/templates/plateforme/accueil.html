@@ -48,7 +48,7 @@
     {% for t in tenants %}{% set r = resumes[t.id] %}
     <tr>
       <td>
-        <div class="fw-medium">{{ t.nom }}{% if not t.actif %} <span class="badge bg-red-lt">suspendue</span>{% endif %}</div>
+        <div class="fw-medium">{{ t.nom }}{% if not t.actif %} <span class="badge bg-red-lt">suspendue</span>{% endif %}{% if r.arret %} <span class="badge bg-red-lt">pilotage interrompu depuis {{ r.arret|dt('%d/%m à %H:%M') }}</span>{% endif %}</div>
         <div class="small"><a href="{{ url_tenant(t.slug) }}" class="text-secondary mono" target="_blank" rel="noopener">{{ t.slug }}.{{ base_domain() }}</a></div>
       </td>
       <td class="num">{{ r.etablissements }}</td><td class="num">{{ r.salles }}</td><td class="num">{{ r.bornes }}</td><td class="num">{{ r.emettent }}</td>

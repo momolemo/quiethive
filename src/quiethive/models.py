@@ -377,6 +377,9 @@ class Bail(Base):
     expire: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=text("'epoch'"))
 
 
+TACHE_RETIREE = "eteindre_retiree"       # port d'une borne supprimée ou déplacée, éteint par la boucle
+
+
 class Tache(Base):
     """Opération ponctuelle demandée par le web, exécutée par le worker (jeu fermé)."""
     __tablename__ = "tache"

@@ -9,8 +9,9 @@ navigateur ──HTTPS──> Caddy ──> web (FastAPI + Jinja/HTMX, API /api/
 
 ## Deux processus, une image
 
-`quiethive web` et `quiethive worker` viennent de la même image. Seul le worker a une route vers les
-équipements ; le web n'en a aucune.
+`quiethive web` et `quiethive worker` viennent de la même image. Seul le worker parle aux équipements. Le code du
+web ne les contacte jamais, mais Docker ne lui interdit pas le réseau : c'est à l'exploitant de réserver la route
+vers les écoles au worker ([exploitation](exploitation.md#raccorder-de-vrais-equipements)).
 
 ## État voulu, puis réconciliation
 
@@ -18,6 +19,11 @@ Chaque minute, le worker calcule l'état voulu de chaque borne (demandes, créne
 fermetures, tests) et corrige l'écart. Un clic déclenche un passage immédiat (`LISTEN`/`NOTIFY`). Après un
 redémarrage de switch, les ports reviennent à leur configuration sauvegardée et la boucle les remet dans l'état
 voulu ; c'est journalisé comme une correction automatique et compté dans les écarts corrigés.
+
+Un seul passage à la fois par équipement, et il relit l'état voulu une fois son tour venu : un clic pendant un
+passage n'est jamais annulé par lui. Une borne en échec (port faux, commande refusée) ouvre une alerte sans
+empêcher les autres d'être pilotées. Une borne supprimée ou changée de port est éteinte une dernière fois à son
+ancien emplacement.
 
 ## Plusieurs workers
 

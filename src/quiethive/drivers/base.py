@@ -97,6 +97,31 @@ class Driver:
         etats = await self.get_poe_many(ports)
         return {p: PortInfo(port=p, poe=etats[p]) for p in ports}
 
+    async def lire_ports(self, ports: list[str]) -> tuple[dict[str, PortInfo], dict[str, str]]:
+        """(ports lus, erreurs par port). La lecture groupée échoue-t-elle ? On lit port par port : un numéro de
+        port faux ne prive pas les autres. Lève l'erreur si aucun port n'est lisible (droits, profil)."""
+        try:
+            return await self.read_ports(ports), {}
+        except Unreachable:
+            raise
+        except DriverError as ex:
+            premiere = ex
+        return await self._un_par_un(ports if len(ports) > 1 else [], {}, premiere)
+
+    async def _un_par_un(self, ports: list[str], lus: dict[str, PortInfo],
+                         premiere: DriverError | None = None) -> tuple[dict[str, PortInfo], dict[str, str]]:
+        erreurs: dict[str, str] = {}
+        for p in ports:
+            try:
+                lus.update(await self.read_ports([p]))
+            except Unreachable:
+                raise
+            except DriverError as ex:
+                erreurs[p], premiere = str(ex), premiere or ex
+        if not lus and premiere is not None:
+            raise premiere
+        return lus, erreurs
+
     async def list_ports(self) -> list[PortInfo]:
         raise Unsupported("ports")
 

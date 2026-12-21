@@ -16,7 +16,7 @@ from ...drivers import profil as profilm
 from ...drivers import registry
 from ...models import Borne, Equipement, Etablissement, Salle, Utilisateur
 from ...services import admin as svc
-from ...services import affiches, alertes_texte, calendrier, fichiers, journal_texte, rapport, stats
+from ...services import affiches, alertes_texte, calendrier, fichiers, journal_texte, rapport, releves, stats
 from ...services import schemas as sc
 from ...services.ctx import Refus, ServiceError
 from ...services.temps import MOIS, local
@@ -60,7 +60,7 @@ async def tableau(request: Request, ctx=CtxDep):
     etab = None if ctx.au_moins("admin") else (ctx.user.etablissement_id if ctx.user else None)
     ind = await stats.indicateurs(ctx.db, ctx.tenant, today - dt.timedelta(days=6), today, etablissement_id=etab)
     journal = await journal_texte.lignes(ctx, await svc.journal(ctx, limite=12, exclure=("auth", "api")))
-    return await render(request, "admin/tableau.html", n=n, alertes=al, ind=ind, journal=journal,
+    return await render(request, "admin/tableau.html", pilotage_arret=await releves.arret_du_pilotage(db), n=n, alertes=al, ind=ind, journal=journal,
                         textes=await alertes_texte.rediger_toutes(ctx.db, al[:10]))
 
 

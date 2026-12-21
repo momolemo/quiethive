@@ -14,8 +14,10 @@ from ..models import (
     AuthProvider, Borne, Equipement, Etablissement, Journal, PlatformUser, ProfilConstructeur, Salle, Tenant,
     Utilisateur,
 )
+from . import releves
 from . import schemas as sc
 from .ctx import Conflit, Invalide
+from .salles import CANAL_RECONCILE
 
 
 async def tenants() -> list[Tenant]:
@@ -62,6 +64,7 @@ async def modifier_tenant(tenant_id: uuid.UUID, nom: str | None, actif: bool | N
     async with dbm.session(tenant_id) as s:
         s.add(Journal(tenant_id=tenant_id, categorie="plateforme", action="tenant_modifie", origine="plateforme",
                       acteur=auteur, details={"nom": nom, "actif": actif}))
+        await dbm.notify(s, CANAL_RECONCILE, str(tenant_id))      # suspendue : ses bornes allumées sont éteintes
         await s.commit()
     return t
 
@@ -86,6 +89,7 @@ async def resume_tenant(t: Tenant) -> dict:
             "equipements": await s.scalar(c(Equipement)),
             "injoignables": await s.scalar(c(Equipement).where(Equipement.etat == "injoignable")),
             "utilisateurs": await s.scalar(c(Utilisateur)),
+            "arret": await releves.arret_du_pilotage(s) if t.actif else None,
         }
 
 

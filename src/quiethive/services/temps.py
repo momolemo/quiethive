@@ -71,18 +71,21 @@ class Calendrier:
         w = self.fenetre(debut)
         return w is not None and fin <= w[1]
 
-    def secondes_hors_plage(self, a: dt.datetime, b: dt.datetime) -> int:
-        """Durée de [a, b] hors des fenêtres autorisées."""
-        total = (b - a).total_seconds()
-        dedans = 0.0
+    def secondes_hors_plage(self, a: dt.datetime, b: dt.datetime, tolerance_s: int = 0) -> int:
+        """Durée de [a, b] hors des fenêtres autorisées. Un dépassement d'au plus `tolerance_s` ne compte pas :
+        en fin de plage, la boucle éteint la borne à son passage suivant."""
+        total, t = 0.0, a
         d = local(a).date()
         while d <= local(b).date():
             for wa, wb in self.fenetres(d):
-                lo, hi = max(a, wa), min(b, wb)
-                if hi > lo:
-                    dedans += (hi - lo).total_seconds()
+                if wb <= t or wa >= b:
+                    continue
+                trou = (wa - t).total_seconds()
+                total += trou if trou > tolerance_s else 0
+                t = max(t, wb)
             d += dt.timedelta(days=1)
-        return int(max(0.0, total - dedans))
+        reste = (b - t).total_seconds()
+        return int(total + (reste if reste > tolerance_s else 0))
 
 
 def occurrences(c: Creneau, start: dt.datetime, end: dt.datetime) -> list[tuple[dt.datetime, dt.datetime]]:

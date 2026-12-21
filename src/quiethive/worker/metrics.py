@@ -5,6 +5,8 @@ from prometheus_client import Counter, Gauge, Histogram
 
 LOOP = Histogram("quiethive_boucle_duree_secondes", "Durée d'un passage complet de la boucle",
                  buckets=(0.1, 0.5, 1, 2, 5, 10, 20, 30, 60, 120))
+DERNIER_PASSAGE = Gauge("quiethive_dernier_passage_timestamp_secondes",
+                        "Dernier passage réussi de la boucle, en secondes depuis 1970 (0 : aucun depuis le démarrage)")
 LOOP_EQUIP = Histogram("quiethive_equipement_duree_secondes", "Durée du passage sur un équipement",
                        buckets=(0.05, 0.1, 0.5, 1, 2, 5, 10, 30))
 INJOIGNABLES = Gauge("quiethive_equipements_injoignables", "Équipements injoignables", ["tenant"])

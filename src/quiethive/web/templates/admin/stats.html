@@ -22,7 +22,7 @@
   {{ ui.kpi((d.duree_moyenne_session_min if d.duree_moyenne_session_min is not none else '—') ~ ' min', "durée moyenne d'une session", 'hourglass', 'indigo', cls=c3) }}
   {{ ui.kpi((d.appareils_moyenne if d.appareils_moyenne is not none else '—') ~ ' / ' ~ (d.appareils_pic if d.appareils_pic is not none else '—'), 'appareils connectés (moyenne / pic)', 'devices', 'cyan', cls=c3) }}
   {{ ui.kpi(d.sessions_vides, 'sessions sans aucun appareil', 'mood-empty', 'secondary', cls=c3) }}
-  {{ ui.kpi((d.disponibilite_pct if d.disponibilite_pct is not none else '—') ~ ' %', 'disponibilité des équipements', 'heartbeat', 'green', cls=c3) }}
+  {{ ui.kpi((d.disponibilite_pct if d.disponibilite_pct is not none else '—') ~ ' %', 'du temps contrôlé', 'heartbeat', 'green', cls=c3) }}
   {{ ui.kpi(d.ecarts_corriges, 'écarts corrigés par la boucle', 'refresh', 'orange', cls=c3) }}
   {{ ui.kpi(d.energie_evitee_kwh ~ ' kWh', 'énergie estimée non consommée', 'leaf', 'lime', cls=c3) }}
 </div>

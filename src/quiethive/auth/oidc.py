@@ -13,8 +13,11 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from .. import reseau
 
-_discovery: dict[str, tuple[float, dict]] = {}
-_jwks: dict[str, tuple[float, Any]] = {}
+# Caches par configuration, et non par émetteur seul : deux collectivités peuvent déclarer le même émetteur, et
+# l'une ne doit jamais recevoir le document ou les clés lus à l'adresse interne choisie par l'autre.
+_Cle = tuple[str, str, bool]
+_discovery: dict[_Cle, tuple[float, dict]] = {}
+_jwks: dict[_Cle, tuple[float, Any]] = {}
 
 
 class OidcConfig(BaseModel):
@@ -46,6 +49,10 @@ class OidcError(Exception):
     pass
 
 
+def _cle(cfg: OidcConfig) -> _Cle:
+    return cfg.issuer, cfg.url_interne, cfg.verifier_tls
+
+
 def _rewrite(cfg: OidcConfig, url: str) -> str:
     """Remplace l'origine publique de l'émetteur par l'URL interne (appels serveur à serveur)."""
     if not cfg.url_interne:
@@ -68,7 +75,7 @@ async def _get(cfg: OidcConfig, url: str) -> httpx.Response:
 
 
 async def discovery(cfg: OidcConfig) -> dict:
-    hit = _discovery.get(cfg.issuer)
+    hit = _discovery.get(_cle(cfg))
     if hit and time.time() - hit[0] < 3600:
         return hit[1]
     url = _rewrite(cfg, cfg.issuer.rstrip("/") + "/.well-known/openid-configuration")
@@ -82,12 +89,12 @@ async def discovery(cfg: OidcConfig) -> dict:
                 raise KeyError(k)
     except (ValueError, KeyError) as e:
         raise OidcError(f"document de découverte OIDC invalide ({e})") from e
-    _discovery[cfg.issuer] = (time.time(), d)
+    _discovery[_cle(cfg)] = (time.time(), d)
     return d
 
 
 async def jwks(cfg: OidcConfig, force: bool = False):
-    hit = _jwks.get(cfg.issuer)
+    hit = _jwks.get(_cle(cfg))
     if hit and not force and time.time() - hit[0] < 3600:
         return hit[1]
     d = await discovery(cfg)
@@ -96,7 +103,7 @@ async def jwks(cfg: OidcConfig, force: bool = False):
         keys = JsonWebKey.import_key_set(r.json())
     except (ValueError, JoseError) as e:
         raise OidcError(f"clés du fournisseur illisibles ({e})") from e
-    _jwks[cfg.issuer] = (time.time(), keys)
+    _jwks[_cle(cfg)] = (time.time(), keys)
     return keys
 
 

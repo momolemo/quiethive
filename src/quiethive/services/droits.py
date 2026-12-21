@@ -8,7 +8,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import selectinload
 
 from ..models import (
-    Droit, Etablissement, GroupeSallesMembre, GroupeUtilisateursMembre, Salle,
+    Droit, Etablissement, GroupeSalles, GroupeSallesMembre, GroupeUtilisateursMembre, Salle,
 )
 from .ctx import Ctx, Introuvable, Refus
 from .temps import local
@@ -49,11 +49,19 @@ async def droits_par_salle(db, utilisateur_id: uuid.UUID, action: str, jour: dt.
     for d in droits:
         if d.salle_id:
             out.setdefault(d.salle_id, []).append(d)
-    gs = {d.groupe_salles_id: d for d in droits if d.groupe_salles_id}
+    gs: dict[uuid.UUID, list[Droit]] = {}
+    for d in droits:
+        if d.groupe_salles_id:
+            gs.setdefault(d.groupe_salles_id, []).append(d)
     if gs:
-        for gid, sid in (await db.execute(select(GroupeSallesMembre.groupe_id, GroupeSallesMembre.salle_id).where(
-                GroupeSallesMembre.groupe_id.in_(list(gs))))).all():
-            out.setdefault(sid, []).append(gs[gid])
+        # une salle passée dans un autre établissement ne suit plus les droits donnés par le groupe de l'ancien
+        for gid, sid in (await db.execute(
+                select(GroupeSallesMembre.groupe_id, GroupeSallesMembre.salle_id)
+                .join(GroupeSalles, GroupeSalles.id == GroupeSallesMembre.groupe_id)
+                .join(Salle, Salle.id == GroupeSallesMembre.salle_id)
+                .where(GroupeSallesMembre.groupe_id.in_(list(gs)),
+                       Salle.etablissement_id == GroupeSalles.etablissement_id))).all():
+            out.setdefault(sid, []).extend(gs[gid])
     return out
 
 

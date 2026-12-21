@@ -20,7 +20,7 @@ x-env: &env
 
 services:
   web:
-    image: ${QH_IMAGE:-quiethive:1.0.0}
+    image: ${QH_IMAGE:-quiethive:1.1.1}
     restart: unless-stopped
     command: ["web"]
     environment: *env
@@ -28,9 +28,14 @@ services:
     ports: ["${QH_WEB_BIND:?adresse:port d'écoute du web pour le répartiteur}:8000"]
     volumes: ["${BAO_WEB_DIR:-/etc/quiethive/bao-web}:/run/bao:ro"]
   worker:
-    image: ${QH_IMAGE:-quiethive:1.0.0}
+    image: ${QH_IMAGE:-quiethive:1.1.1}
     restart: unless-stopped
     command: ["worker"]
+    healthcheck:
+      test: ["CMD", "quiethive", "sante-worker"]
+      interval: 60s
+      timeout: 15s
+      start_period: 90s
     environment: *env
     # métriques : leurs étiquettes nomment les collectivités, à réserver au réseau de supervision
     ports: ["${QH_METRICS_BIND:-127.0.0.1}:9100:9100"]

@@ -4,6 +4,13 @@
 {% block pretitre %}<div class="page-pretitle d-lg-none">{{ tenant.nom }}</div>{% endblock %}
 {% block contenu %}
 {% set i = ind.as_dict() %}
+{% if pilotage_arret %}
+<div class="alert alert-danger" role="alert">
+  <div class="alert-icon"><i class="ti ti-alert-triangle" aria-hidden="true"></i></div>
+  <div><strong>Le pilotage du Wi-Fi est interrompu depuis {{ pilotage_arret|dt('%d/%m à %H:%M') }}.</strong>
+    Les bornes restent dans l'état où elles étaient, et les alertes ne partent plus. L'exploitant doit relancer le service « worker ».</div>
+</div>
+{% endif %}
 <div class="row row-cards mb-3">
   {{ ui.kpi(n.emettent ~ ' / ' ~ n.bornes, 'bornes qui émettent', 'wifi', 'miel') }}
   {{ ui.kpi(n.injoignables, 'équipements injoignables (sur ' ~ n.equipements ~ ')', 'plug-connected-x', 'secondary', alerte=n.injoignables) }}

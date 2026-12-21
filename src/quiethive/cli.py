@@ -19,6 +19,26 @@ def _migrate() -> None:
     print(f"migrations appliquées ; {n} profil(s) constructeur fourni(s) installé(s)")
 
 
+def _sante_worker(max_s: int = 600) -> int:
+    """0 si la boucle a réussi un passage depuis moins de `max_s` secondes (métrique du worker local)."""
+    import time
+    import urllib.request
+    port = os.environ.get("QH_METRICS_PORT", "9100")
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/metrics", timeout=4) as r:
+            lignes = r.read().decode().splitlines()
+    except OSError as e:
+        print(f"worker injoignable : {e}", file=sys.stderr)
+        return 1
+    dernier = next((float(x.split()[1]) for x in lignes
+                    if x.startswith("quiethive_dernier_passage_timestamp_secondes ")), 0.0)
+    if time.time() - dernier > max_s:
+        print("aucun passage réussi de la boucle " + (f"depuis {int(time.time() - dernier)} s" if dernier else
+                                                      "depuis le démarrage"), file=sys.stderr)
+        return 1
+    return 0
+
+
 def main(argv: list[str] | None = None) -> None:
     import warnings
     warnings.filterwarnings("ignore", category=DeprecationWarning, message=r".*(httpx2|joserfc)")  # Authlib
@@ -26,6 +46,7 @@ def main(argv: list[str] | None = None) -> None:
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("web", help="lancer l'interface et l'API")
     sub.add_parser("worker", help="lancer la boucle de réconciliation")
+    sub.add_parser("sante-worker", help="contrôle de santé du worker : échoue si la boucle ne tourne plus")
     sub.add_parser("migrate", help="appliquer les migrations Alembic et installer les profils fournis")
     t = sub.add_parser("create-tenant", help="créer une collectivité et son compte admin de secours")
     t.add_argument("slug")
@@ -46,6 +67,8 @@ def main(argv: list[str] | None = None) -> None:
     elif args.cmd == "worker":
         from .worker.main import main as worker
         worker()
+    elif args.cmd == "sante-worker":
+        sys.exit(_sante_worker())
     elif args.cmd == "migrate":
         _migrate()
     elif args.cmd == "create-tenant":

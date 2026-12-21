@@ -11,6 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
 from ...models import Salle
+from ...services import releves
 from ...services import salles as svc
 from ...services.ctx import Introuvable, Refus, ServiceError
 from ...services.temps import local, to_utc
@@ -42,13 +43,14 @@ async def accueil(request: Request, ctx=CtxDep, etablissement: uuid.UUID | None 
         return redirect("/plateforme")
     cartes = await svc.cartes(ctx, etablissement)
     etabs = sorted({(c.salle.etablissement_id, c.salle.etablissement.nom) for c in cartes}, key=lambda x: x[1])
-    return await render(request, "accueil.html", cartes=cartes, etabs=etabs, etab_choisi=etablissement)
+    return await render(request, "accueil.html", pilotage_arret=await releves.arret_du_pilotage(ctx.db), cartes=cartes, etabs=etabs, etab_choisi=etablissement)
 
 
 @router.get("/cartes")
 async def cartes_partiel(request: Request, ctx=CtxDep, etablissement: uuid.UUID | None = None):
     cartes = await svc.cartes(ctx, etablissement)
-    return await render(request, "partials/cartes.html", cartes=cartes)
+    return await render(request, "partials/cartes.html", cartes=cartes,
+                        pilotage_arret=await releves.arret_du_pilotage(ctx.db))
 
 
 @router.get("/salles/{sid}/carte")

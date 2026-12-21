@@ -23,7 +23,8 @@ from ..drivers import registry
 from ..models import (
     AuthProvider, Borne, Droit, Equipement, Etablissement, ProfilConstructeur, Salle, SalleBorne, Utilisateur,
 )
-from .ctx import Ctx, Invalide
+from .admin import quitter_port, verifier_ports_eteints
+from .ctx import Ctx, Invalide, ServiceError
 from .salles import CANAL_RECONCILE
 
 COLONNES = {
@@ -200,7 +201,7 @@ async def importer(ctx: Ctx, type_: str, contenu: bytes, nom: str, simulation: b
             await ctx.db.flush()
             await sp.commit()
             rapport.lignes.append(Ligne(i, statut, msg))
-        except Invalide as e:
+        except ServiceError as e:
             await sp.rollback()
             rapport.lignes.append(Ligne(i, "erreur", e.message))
         except Exception as e:  # noqa: BLE001 — une ligne en erreur ne bloque pas les autres
@@ -254,6 +255,7 @@ async def _ligne_salle_borne(ctx: Ctx, r: dict) -> tuple[str, str]:
         if sb:
             await ctx.db.delete(sb)
         if len(b.salles) <= 1:
+            await quitter_port(ctx, b)
             await ctx.db.delete(b)
             return "suppression", f"borne {b.libelle} supprimée"
         return "suppression", f"borne {b.libelle} retirée de {nom}"
@@ -374,6 +376,7 @@ async def _ligne_switch(ctx: Ctx, r: dict) -> tuple[str, str]:
         e = await ctx.db.scalar(select(Equipement).where(Equipement.ip == ip))
         if e is None:
             raise Invalide(f"équipement inconnu : {ip}")
+        await verifier_ports_eteints(ctx, e)
         await ctx.db.delete(e)
         return "suppression", f"{e.nom} supprimé"
     try:

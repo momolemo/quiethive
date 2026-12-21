@@ -10,9 +10,8 @@
 	on_demand_tls {
 		ask http://web:8000/_tls/ask
 	}
-	servers {
-		trusted_proxies static private_ranges
-	}
+	# Pas de trusted_proxies : Caddy reçoit les navigateurs en direct et remplace tout X-Forwarded-For fourni par le
+	# client, sinon n'importe quel poste du réseau choisirait son adresse et contournerait la limite de connexion.
 }
 
 (quiethive) {
