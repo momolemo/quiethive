@@ -17,7 +17,9 @@ from sqlalchemy.orm import selectinload
 from sqlalchemy.orm.attributes import flag_modified
 
 from .. import db as dbm
-from ..auth.base import COOKIE, lire_session
+from ..auth import confirmation
+from ..auth.base import COOKIE, detruire_session, lire_session
+from ..drivers.base import empreinte
 from ..models import PlatformUser, Tenant, Utilisateur, WebSession
 from ..services.ctx import ROLE_LABEL, Ctx
 from ..services.schemas import MODELES_HORAIRES
@@ -48,14 +50,16 @@ def _duree(s: float | int | None) -> str:
     return f"{h} h {m:02d}" if h else f"{m} min"
 
 
-TEMPLATES.env.filters.update(dt=_fmt_dt, h=fmt_h, plage=fmt_plage, duree=_duree, urlq=lambda s: quote(str(s)))
+TEMPLATES.env.filters.update(empreinte=empreinte, dt=_fmt_dt, h=fmt_h, plage=fmt_plage, duree=_duree, urlq=lambda s: quote(str(s)))
 TEMPLATES.env.globals.update(JOURS=JOURS, JOURS_COURTS=JOURS_COURTS, ROLE_LABEL=ROLE_LABEL, local=local, fmt_quand=fmt_quand,
-                             modeles_horaires=MODELES_HORAIRES,
+                             modeles_horaires=MODELES_HORAIRES, JETON_J=confirmation.JETON_J,
                              url_tenant=url_tenant, url_admin=url_admin, base_domain=base_domain)
 
 
 class NonConnecte(Exception):
-    pass
+    def __init__(self, code: str = ""):
+        super().__init__(code)
+        self.code = code            # message de la page de connexion (web/ui/auth.py, ERREURS)
 
 
 class Redirect(Exception):
@@ -140,6 +144,9 @@ async def ui_ctx(request: Request) -> AsyncIterator[Ctx]:
                                                                          selectinload(Utilisateur.provider)])
             if user is None or not user.actif:
                 raise NonConnecte()
+            if (motif := await confirmation.motif_refus(s, tenant, user, confirmation.SESSION_J)):
+                await detruire_session(s, request.cookies.get(COOKIE))
+                raise NonConnecte(motif)
         elif pu is None:
             raise NonConnecte()
         ctx = Ctx(db=s, tenant=tenant, user=user, platform_user=pu, canal="ui",

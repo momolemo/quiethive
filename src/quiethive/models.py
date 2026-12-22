@@ -164,6 +164,11 @@ class Etablissement(Base):
     __table_args__ = (UniqueConstraint("tenant_id", "nom"),)
 
 
+# Compte d'annuaire (LDAP, OIDC) : ancienneté maximale de la dernière confirmation, en jours
+CONFIRMATION_SESSION_J = 7
+CONFIRMATION_JETON_J = 30
+
+
 class Utilisateur(Base):
     __tablename__ = "utilisateur"
     id: Mapped[uuid.UUID] = pk()
@@ -183,9 +188,20 @@ class Utilisateur(Base):
     actif: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[dt.datetime] = created()
     last_login: Mapped[dt.datetime | None]
+    annuaire_ok_at: Mapped[dt.datetime | None]         # dernière fois que l'annuaire a reconnu ce compte
+    annuaire_refus_at: Mapped[dt.datetime | None]      # l'annuaire ne le reconnaît plus : accès suspendu
     etablissement: Mapped[Etablissement | None] = relationship()
     provider: Mapped[AuthProvider] = relationship()
     __table_args__ = (UniqueConstraint("tenant_id", "provider_id", "external_id"),)
+
+    @property
+    def suit_annuaire(self) -> bool:
+        """Compte d'une personne tenu par un annuaire (ni compte local, ni client OIDC d'un compte de service)."""
+        return self.provider.type != "local" and not self.external_id.startswith("client:")
+
+    def confirme(self, jours: int) -> bool:
+        return not self.suit_annuaire or (self.annuaire_refus_at is None and self.annuaire_ok_at is not None
+                                          and now_utc() - self.annuaire_ok_at < dt.timedelta(days=jours))
 
 
 class GroupeUtilisateurs(Base):
@@ -325,6 +341,9 @@ class Equipement(Base):
     params: Mapped[dict] = mapped_column(JSONB, default=dict)
     secret_ref: Mapped[str | None] = mapped_column(Text)
     secret_maj_at: Mapped[dt.datetime | None]
+    # Identité SSH (« type base64 ») : retenue à la première connexion, exigée ensuite avant tout mot de passe
+    cle_ssh: Mapped[str] = mapped_column(Text, default="", server_default="")
+    cle_ssh_refusee: Mapped[str] = mapped_column(Text, default="", server_default="")   # autre identité, à accepter ou non
     etat: Mapped[str] = mapped_column(String(12), default="inconnu")   # inconnu | ok | injoignable
     derniere_vue: Mapped[dt.datetime | None]
     derniere_erreur: Mapped[str | None] = mapped_column(Text)

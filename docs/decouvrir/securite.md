@@ -39,6 +39,15 @@ l'interface ni par l'API.
   d'inactivité, 12 h au plus. « Rester connecté sur cet appareil » est une case **décochée par défaut** ; cochée,
   la session dure le nombre de jours réglé par la collectivité (30 par défaut, 90 au plus, 0 retire l'option).
   **Se déconnecter partout** (page Mon compte) ferme toutes les sessions du compte.
+- **Personne partie, compte d'annuaire** : l'accès doit rester confirmé, même sur un appareil mémorisé.
+    - LDAP / Active Directory : le compte est revérifié dans l'annuaire à l'usage, au plus une fois par heure. S'il
+      est supprimé, désactivé ou sorti des groupes, ses sessions se ferment et ses jetons d'API sont suspendus ; un
+      changement de rôle s'applique au même moment.
+    - OIDC : le fournisseur ne peut pas être interrogé sans la personne. Elle doit donc s'être connectée depuis moins
+      de **7 jours** pour garder une session, et moins de **30 jours** pour que ses jetons personnels fonctionnent.
+      Pour couper tout de suite, désactivez aussi le compte dans QuietHive.
+    - Annuaire en panne : personne n'est coupé tant que la dernière confirmation respecte ces mêmes délais.
+    - Les comptes locaux et les comptes de service ne dépendent d'aucun annuaire : désactivez-les à la main.
 - Les affiches QR ne donnent aucun droit : elles mènent à une adresse courte (`/s/K7P2QX`, code aléatoire de
   6 caractères), qui demande la connexion puis vérifie les droits sur la salle. Après la connexion, le retour
   vers la page demandée n'accepte que les adresses de l'application. Une affiche perdue se remplace par une
@@ -58,6 +67,10 @@ l'interface ni par l'API.
   lues comme des formules par un tableur.
 - Le port d'une borne n'accepte qu'un identifiant d'interface (`1`, `1/0/12`, `Gi1/0/3`…) : rien ne peut s'ajouter
   aux commandes envoyées au switch.
+- **Identité SSH des switchs** : elle est retenue à la première connexion, puis vérifiée avant chaque envoi du mot de
+  passe. Si une autre machine répond à l'adresse du switch, elle ne reçoit rien : une alerte s'ouvre et un admin
+  accepte ou non la nouvelle identité. La première connexion, elle, fait confiance à ce qui répond : comparez
+  l'empreinte affichée sur la fiche avec celle du switch.
 - Un directeur ne voit que les bornes et les alertes qui concernent son établissement.
 
 ## Données personnelles

@@ -401,6 +401,8 @@ async def _ligne_switch(ctx: Ctx, r: dict) -> tuple[str, str]:
         ctx.db.add(Equipement(tenant_id=ctx.tenant.id, ip=ip, **vals))
         return "ajout", "secrets à saisir dans l'interface"
     changes = [k for k, v in vals.items() if getattr(e, k) != v]
+    if (e.params or {}).get("port_tcp") != params.get("port_tcp"):
+        e.cle_ssh = e.cle_ssh_refusee = ""      # une autre machine derrière la même adresse
     for k in changes:
         setattr(e, k, vals[k])
     return ("modification" if changes else "inchange"), ", ".join(changes)

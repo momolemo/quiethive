@@ -66,7 +66,7 @@
   <div class="card">
     <div class="card-header"><h3 class="card-title">Mes jetons d'API</h3><div class="card-actions">{{ ui.bouton_modale("m-jeton", "Créer un jeton", "key", cls="btn-sm") }}</div></div>
     <div class="card-body">
-      <p class="text-secondary">Un jeton n'a jamais plus de droits que vous. Documentation : <a href="/api/docs">/api/docs</a>.</p>
+      <p class="text-secondary">Un jeton n'a jamais plus de droits que vous.{% if user.suit_annuaire %} Il est suspendu si votre annuaire ne confirme plus votre compte{% if user.provider.type == 'oidc' %} ou si vous ne vous connectez pas pendant {{ JETON_J }} jours{% endif %}.{% endif %} Documentation : <a href="/api/docs">/api/docs</a>.</p>
       {% if nouveau %}
       <div class="alert alert-warning" role="alert">
         <div>Copiez ce jeton maintenant, il ne sera plus affiché :

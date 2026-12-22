@@ -27,7 +27,24 @@ AUTH = {"SHA": usmHMACSHAAuthProtocol, "MD5": usmHMACMD5AuthProtocol,
         "SHA256": usmHMAC192SHA256AuthProtocol, "NONE": usmNoAuthProtocol}
 PRIV = {"AES": usmAesCfb128Protocol, "DES": usmDESPrivProtocol, "NONE": usmNoPrivProtocol}
 
-_engines: dict[str, SnmpEngine] = {}
+
+class Moteur:
+    """Moteur SNMP gardé d'un passage à l'autre : il retient l'identité et l'horloge SNMPv3 du switch. Un switch
+    remplacé ou réinitialisé ne correspond plus à ce souvenir et ses réponses seraient ignorées sans fin : après un
+    échec, le moteur est écarté et la connexion suivante repart de zéro."""
+
+    def __init__(self) -> None:
+        self.engine = SnmpEngine()
+        self.usages = 0         # drivers ouverts : on ne ferme pas la prise réseau sous les pieds d'un autre
+        self.ecarte = False
+
+    def rendre(self) -> None:
+        self.usages -= 1
+        if self.ecarte and self.usages <= 0:
+            self.engine.close_dispatcher()
+
+
+_moteurs: dict[str, Moteur] = {}
 
 
 class SnmpParams(BaseModel):
@@ -57,6 +74,7 @@ class SnmpRfc3621Driver(Driver):
     capabilities = {"poe", "ports"}
     Params = SnmpParams
     Secret = SnmpSecret
+    moteur: Moteur | None = None
 
     async def open(self) -> None:
         s, p = self.secret, self.params
@@ -69,15 +87,30 @@ class SnmpRfc3621Driver(Driver):
             if not s.communaute:
                 raise DriverError("communauté SNMP manquante")
             self.auth = CommunityData(s.communaute, mpModel=1)
-        # Un moteur par jeu d'identifiants : deux switchs peuvent avoir le même
-        # utilisateur SNMPv3 avec des clés différentes.
-        k = hashlib.sha256(f"{self.equip.ip}|{s.model_dump_json()}".encode()).hexdigest()
-        self.engine = _engines.setdefault(k, SnmpEngine())
         try:
             self.target = await UdpTransportTarget.create((self.equip.ip, p.port_udp), timeout=p.timeout_s,
                                                           retries=p.retries)
         except Exception as e:  # résolution DNS, etc.
             raise Unreachable(str(e)) from e
+        # Un moteur par jeu d'identifiants : deux switchs peuvent avoir le même
+        # utilisateur SNMPv3 avec des clés différentes.
+        self.cle_moteur = hashlib.sha256(f"{self.equip.ip}|{s.model_dump_json()}".encode()).hexdigest()
+        if self.cle_moteur not in _moteurs:
+            _moteurs[self.cle_moteur] = Moteur()
+        self.moteur = _moteurs[self.cle_moteur]
+        self.moteur.usages += 1
+        self.engine = self.moteur.engine
+
+    async def close(self) -> None:
+        if self.moteur is not None:
+            m, self.moteur = self.moteur, None
+            m.rendre()
+
+    def _ecarter_moteur(self) -> None:
+        if self.moteur is not None:
+            self.moteur.ecarte = True
+            if _moteurs.get(self.cle_moteur) is self.moteur:
+                del _moteurs[self.cle_moteur]
 
     def _oid(self, base: str, port: str) -> str:
         port = str(port).strip()
@@ -91,6 +124,7 @@ class SnmpRfc3621Driver(Driver):
 
     def _check(self, err_ind, err_status, err_idx, what: str) -> None:
         if err_ind:
+            self._ecarter_moteur()
             msg = str(err_ind)
             if "timeout" in msg.lower() or "no snmp response" in msg.lower():
                 raise Unreachable(f"pas de réponse SNMP de {self.equip.ip}")

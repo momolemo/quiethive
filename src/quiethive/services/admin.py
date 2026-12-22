@@ -15,6 +15,7 @@ from ..auth.base import fermer_sessions, hash_password, mot_de_passe_aleatoire, 
 from ..db import notify
 from ..drivers import profil as profilm
 from ..drivers import registry
+from ..drivers.base import empreinte
 from ..models import (
     TACHE_RETIREE, Alerte, AuthProvider, Borne, Creneau, Droit, Equipement, Etablissement, Fermeture, GroupeSalles,
     GroupeSallesMembre, GroupeUtilisateurs, GroupeUtilisateursMembre, JetonApi, JetonIndex, Journal, PlageAutorisee, ProfilConstructeur, Salle,
@@ -308,6 +309,8 @@ async def modifier_equipement(ctx: Ctx, id_: uuid.UUID, d: sc.EquipementIn) -> E
     driver, type_ = _valider_equipement(d)
     if d.profil_id:
         await _get(ctx, ProfilConstructeur, d.profil_id)
+    if e.ip != d.ip or (e.params or {}).get("port_tcp") != d.params.get("port_tcp"):
+        e.cle_ssh = e.cle_ssh_refusee = ""      # une autre machine : son identité sera retenue à la prochaine connexion
     e.nom, e.ip, e.methode, e.driver, e.type = d.nom, d.ip, d.methode, driver, type_
     e.netmiko_type, e.profil_id, e.params, e.max_ops = d.netmiko_type, d.profil_id, d.params, d.max_ops
     ctx.journal("config", "equipement_modifie", equipement_id=e.id, details={"nom": e.nom, "ip": e.ip})
@@ -333,6 +336,20 @@ async def remplacer_secret(ctx: Ctx, id_: uuid.UUID, secret: dict) -> None:
     await _ecrire_secret(ctx, e, secret)
     ctx.journal("config", "secret_remplace", equipement_id=e.id, details={"nom": e.nom})
     await ctx.db.commit()
+
+
+async def accepter_identite(ctx: Ctx, id_: uuid.UUID, empreinte_vue: str) -> Equipement:
+    """Switch remplacé ou réinitialisé : l'admin accepte la nouvelle identité SSH, dont il confirme l'empreinte."""
+    ctx.exiger("admin", "admin")
+    e = await _get(ctx, Equipement, id_)
+    if not e.cle_ssh_refusee or empreinte(e.cle_ssh_refusee) != empreinte_vue.strip():
+        raise Conflit("cette identité n'est plus celle que l'équipement présente : rechargez la page")
+    ctx.journal("config", "identite_acceptee", equipement_id=e.id,
+                details={"nom": e.nom, "avant": empreinte(e.cle_ssh), "empreinte": empreinte(e.cle_ssh_refusee)})
+    e.cle_ssh, e.cle_ssh_refusee = e.cle_ssh_refusee, ""
+    await notify(ctx.db, CANAL_RECONCILE, str(ctx.tenant.id))
+    await ctx.db.commit()
+    return e
 
 
 async def supprimer_equipement(ctx: Ctx, id_: uuid.UUID) -> None:
@@ -996,7 +1013,7 @@ async def tester_provider(ctx: Ctx, id_: uuid.UUID) -> str:
 # Jetons d'API
 # ---------------------------------------------------------------------------
 async def jetons(ctx: Ctx) -> list[JetonApi]:
-    q = select(JetonApi).options(selectinload(JetonApi.utilisateur)).order_by(JetonApi.created_at.desc())
+    q = select(JetonApi).options(selectinload(JetonApi.utilisateur).selectinload(Utilisateur.provider)).order_by(JetonApi.created_at.desc())
     if not ctx.au_moins("admin"):
         q = q.where(JetonApi.utilisateur_id == ctx.user.id)
     return list((await ctx.db.scalars(q)).all())

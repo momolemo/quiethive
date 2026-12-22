@@ -3,10 +3,12 @@
 services:
   labsim:
     build: ./labsim
-    image: quiethive-labsim:1.1.1
+    image: quiethive-labsim:1.1.2
     restart: unless-stopped
     cap_add: [NET_ADMIN]
     ports: ["${LABSIM_PANEL_BIND:-0.0.0.0}:8081:8081"]
+    environment:
+      LABSIM_SSH_GRAINE: ${LABSIM_SSH_GRAINE:-labsim}      # la changer simule des switchs SSH remplacés
     networks:
       sim: {ipv4_address: 10.99.0.10}
 

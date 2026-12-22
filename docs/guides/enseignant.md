@@ -16,7 +16,8 @@ directeur de réinitialiser la double authentification.
 ### Rester connecté sur votre téléphone
 
 Cochez **Rester connecté sur cet appareil** pour ne pas retaper votre mot de passe pendant 30 jours (durée
-réglée par la collectivité). Seulement sur votre téléphone ou votre ordinateur personnel, **jamais sur un poste
+réglée par la collectivité ; 7 jours au plus sans repasser par le bouton de l'ENT, si c'est ainsi que vous vous
+connectez). Seulement sur votre téléphone ou votre ordinateur personnel, **jamais sur un poste
 partagé** de la salle des maîtres. Téléphone perdu ? Page **Mon compte**, **Se déconnecter partout** (depuis
 n'importe quel ordinateur), ou demandez-le à votre directeur.
 

@@ -83,6 +83,10 @@ class FermetureIn(_M):
     fin: dt.date
 
 
+class IdentiteIn(_M):
+    empreinte: str = Field(description="Empreinte présentée par l'équipement, à confirmer (SHA256:…)")
+
+
 class EquipementIn(_M):
     nom: str = Field(min_length=1, max_length=200)
     ip: str = Field(min_length=3, max_length=100)

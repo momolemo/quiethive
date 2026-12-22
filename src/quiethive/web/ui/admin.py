@@ -512,6 +512,18 @@ async def secret(request: Request, eid: uuid.UUID, ctx=CtxDep):
     return redirect(f"/admin/equipements/{eid}", request)
 
 
+@router.post("/equipements/{eid}/identite")
+@action("POST /api/v1/equipements/{equipement_id}/identite")
+async def accepter_identite(request: Request, eid: uuid.UUID, ctx=CtxDep):
+    f = await form_dict(request)
+    try:
+        await svc.accepter_identite(ctx, eid, f.get("empreinte", ""))
+        await flash(request, "Nouvelle identité acceptée : le pilotage reprend.")
+    except ServiceError as ex:
+        return await _err(request, ex, f"/admin/equipements/{eid}")
+    return redirect(f"/admin/equipements/{eid}", request)
+
+
 @router.post("/equipements/{eid}/supprimer")
 @action("DELETE /api/v1/equipements/{equipement_id}")
 async def supprimer_equipement(request: Request, eid: uuid.UUID, ctx=CtxDep):

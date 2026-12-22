@@ -8,7 +8,20 @@
 {% if e.methode == 'ssh' %}<button class="btn" hx-post="/admin/equipements/{{ e.id }}/detecter" hx-target="#detection"><i class="ti ti-radar me-2" aria-hidden="true"></i>Détecter le type</button>{% endif %}
 {% endblock %}
 {% block contenu %}
-{% if e.derniere_erreur %}{{ ui.alerte('err', 'Dernière erreur : ' ~ e.derniere_erreur) }}{% endif %}
+{% if e.derniere_erreur and not e.cle_ssh_refusee %}{{ ui.alerte('err', 'Dernière erreur : ' ~ e.derniere_erreur) }}{% endif %}
+{% if e.cle_ssh_refusee %}
+<div class="alert alert-danger" role="alert">
+  <div class="alert-icon"><i class="ti ti-shield-exclamation" aria-hidden="true"></i></div>
+  <div class="flex-fill">
+    <h4 class="alert-title">Cet équipement n'est peut-être plus le même</h4>
+    <p>À l'adresse {{ e.ip }}, l'équipement ne présente plus l'identité SSH connue. QuietHive ne lui a pas envoyé son mot de passe et ne pilote plus ses bornes.</p>
+    <ul class="mb-3"><li>Identité connue : <span class="mono text-break">{{ e.cle_ssh|empreinte }}</span></li>
+      <li>Identité présentée : <span class="mono text-break">{{ e.cle_ssh_refusee|empreinte }}</span></li></ul>
+    <p><strong>Switch remplacé, réinitialisé ou mis à jour ?</strong> C'est normal : acceptez la nouvelle identité. <strong>Personne n'y a touché ?</strong> N'acceptez pas : une autre machine a pu prendre sa place sur le réseau.</p>
+    <form method="post" action="/admin/equipements/{{ e.id }}/identite">{{ ui.csrf_input(csrf) }}<input type="hidden" name="empreinte" value="{{ e.cle_ssh_refusee|empreinte }}"><button class="btn btn-danger">Accepter la nouvelle identité</button></form>
+  </div>
+</div>
+{% endif %}
 <div id="detection">{% if detect and detect.statut in ('attente','encours') %}{% with t=detect, cible='detect', equipement_id=e.id %}{% include "partials/tache.html" %}{% endwith %}{% endif %}</div>
 <div class="card mb-3">
   <div class="card-header"><h3 class="card-title">Dernier test</h3></div>
@@ -32,6 +45,7 @@
     <div class="card-header"><h3 class="card-title">Remplacer le secret</h3>
       <div class="card-actions">{% if e.secret_ref %}<span class="text-secondary small">enregistré le {{ e.secret_maj_at|dt }}</span>{% else %}<span class="badge bg-red-lt">aucun secret</span>{% endif %}</div></div>
     <div class="card-body">{% set m = e.methode %}{% include "admin/_secret_champs.html" %}</div>
+    {% if e.cle_ssh %}<div class="card-body border-top small text-secondary">Identité SSH vérifiée avant chaque envoi du mot de passe :<br><span class="mono text-break">{{ e.cle_ssh|empreinte }}</span></div>{% endif %}
     <div class="card-footer text-end"><button class="btn btn-primary">Remplacer</button></div>
   </form>
   <div class="card">

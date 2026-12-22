@@ -2,14 +2,17 @@
 from __future__ import annotations
 
 import asyncio
+import os
 import re
 import socket
+import tempfile
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from .base import Driver, DriverError, PortInfo, Unreachable
+from .base import Driver, DriverError, IdentiteChangee, PortInfo, Unreachable, empreinte
 from .profil import ProfilModel
 
 _pool = ThreadPoolExecutor(max_workers=16, thread_name_prefix="ssh")
@@ -66,12 +69,58 @@ def connect_params(ip: str, params: SshParams, secret: SshSecret, device_type: s
     return d
 
 
-def detect_type(ip: str, params: SshParams, secret: SshSecret) -> str | None:
+def lire_cle(ip: str, params: SshParams) -> str:
+    """Identité SSH présentée par l'équipement (« type base64 »), lue sans s'authentifier."""
+    import paramiko
+    try:
+        sock = socket.create_connection((ip, params.port_tcp), timeout=params.timeout_s)
+    except OSError as e:
+        raise Unreachable(f"SSH injoignable : {e}") from e
+    t = None
+    try:
+        t = paramiko.Transport(sock)
+        t.banner_timeout = params.timeout_s
+        t.start_client(timeout=params.timeout_s)
+        k = t.get_remote_server_key()
+        return f"{k.get_name()} {k.get_base64()}"
+    except (paramiko.SSHException, EOFError, OSError) as e:
+        raise Unreachable(f"SSH injoignable : {e}") from e
+    finally:
+        if t is not None:
+            t.close()
+        sock.close()
+
+
+@contextmanager
+def _identite_exigee(ip: str, params: SshParams, cle: str):
+    """Paramètres Netmiko qui n'acceptent que cette identité, vérifiée avant l'envoi du mot de passe."""
+    from paramiko import BadHostKeyException
+    hote = ip if params.port_tcp == 22 else f"[{ip}]:{params.port_tcp}"
+    fd, chemin = tempfile.mkstemp(prefix="qh-hote-")
+    try:
+        with os.fdopen(fd, "w") as f:
+            f.write(f"{hote} {cle}\n")
+        yield dict(ssh_strict=True, alt_host_keys=True, alt_key_file=chemin)
+    except Exception as e:
+        cause: BaseException | None = e
+        while cause is not None and not isinstance(cause, BadHostKeyException):     # Netmiko l'emballe
+            cause = cause.__cause__ or cause.__context__
+        if cause is None:
+            raise
+        vue = f"{cause.key.get_name()} {cause.key.get_base64()}"
+        raise IdentiteChangee(f"identité SSH inattendue ({empreinte(vue)} au lieu de {empreinte(cle)}) : "
+                              "mot de passe non envoyé", vue) from e
+    finally:
+        os.unlink(chemin)
+
+
+def detect_type(ip: str, params: SshParams, secret: SshSecret, cle: str) -> str | None:
     """SSHDetect : propose un type Netmiko (lent, ~7 s par commande essayée)."""
     from netmiko.ssh_autodetect import SSHDetect
     TO, AUTHE = _netmiko_errors()
     try:
-        return SSHDetect(**connect_params(ip, params, secret, "autodetect")).autodetect()
+        with _identite_exigee(ip, params, cle) as strict:
+            return SSHDetect(**connect_params(ip, params, secret, "autodetect"), **strict).autodetect()
     except AUTHE as e:
         raise DriverError("authentification SSH refusée") from e
     except (TO, socket.error, EOFError) as e:
@@ -100,8 +149,12 @@ class SshProfileDriver(Driver):
     def _open_sync(self):
         from netmiko import ConnectHandler
         TO, AUTHE = _netmiko_errors()
+        cle = self.equip.cle_ssh or self.cle_apprise
+        if not cle:         # première connexion : l'identité est relevée, puis exigée comme les suivantes
+            cle = self.cle_apprise = lire_cle(self.equip.ip, self.params)
         try:
-            c = ConnectHandler(**connect_params(self.equip.ip, self.params, self.secret, self.device_type))
+            with _identite_exigee(self.equip.ip, self.params, cle) as strict:
+                c = ConnectHandler(**connect_params(self.equip.ip, self.params, self.secret, self.device_type), **strict)
             if self.device_type == "generic":
                 if self.profil.pagination:
                     c.send_command_timing(self.profil.pagination)

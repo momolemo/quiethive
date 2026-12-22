@@ -3,7 +3,7 @@
 name: quiethive
 
 x-app: &app
-  image: quiethive:${QH_VERSION:-1.1.1}
+  image: quiethive:${QH_VERSION:-1.1.2}
   build: .
   restart: unless-stopped
   networks: [interne]
@@ -75,7 +75,7 @@ services:
       retries: 60
 
   migrate:
-    image: quiethive:${QH_VERSION:-1.1.1}
+    image: quiethive:${QH_VERSION:-1.1.2}
     build: .
     command: ["migrate"]
     environment:

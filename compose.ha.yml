@@ -20,7 +20,7 @@ x-env: &env
 
 services:
   web:
-    image: ${QH_IMAGE:-quiethive:1.1.1}
+    image: ${QH_IMAGE:-quiethive:1.1.2}
     restart: unless-stopped
     command: ["web"]
     environment: *env
@@ -28,7 +28,7 @@ services:
     ports: ["${QH_WEB_BIND:?adresse:port d'écoute du web pour le répartiteur}:8000"]
     volumes: ["${BAO_WEB_DIR:-/etc/quiethive/bao-web}:/run/bao:ro"]
   worker:
-    image: ${QH_IMAGE:-quiethive:1.1.1}
+    image: ${QH_IMAGE:-quiethive:1.1.2}
     restart: unless-stopped
     command: ["worker"]
     healthcheck:

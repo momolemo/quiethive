@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import datetime as dt
+import hashlib
 import ipaddress
 import logging
 import os
@@ -69,6 +70,16 @@ def add_ip_aliases(lab: Lab, dev: str) -> None:
             log.info("alias IP %s sur %s", ip, dev)
 
 
+def cle_hote(nom: str):
+    """Clé d'hôte SSH propre à chaque switch et stable d'un démarrage à l'autre, comme sur un vrai équipement.
+    Changer LABSIM_SSH_GRAINE simule des switchs remplacés. Clé prévisible : pour le labo seulement."""
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    graine = hashlib.sha256(f"{os.environ.get('LABSIM_SSH_GRAINE', 'labsim')}:{nom}".encode()).digest()
+    return asyncssh.import_private_key(Ed25519PrivateKey.from_private_bytes(graine).private_bytes(
+        serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()))
+
+
 def self_signed(ips: list[str]) -> tuple[str, str]:
     from cryptography import x509
     from cryptography.hazmat.primitives import hashes, serialization
@@ -99,7 +110,6 @@ async def amain(args) -> None:
     if os.environ.get("LABSIM_MANAGE_IPS") == "1":
         add_ip_aliases(lab, os.environ.get("LABSIM_DEV", "eth0"))
 
-    host_key = asyncssh.generate_private_key("ssh-ed25519")
     snmp_port = int(os.environ.get("LABSIM_SNMP_PORT", 161))
     ssh_port = int(os.environ.get("LABSIM_SSH_PORT", 22))
     https_port = int(os.environ.get("LABSIM_HTTPS_PORT", 443))
@@ -107,7 +117,7 @@ async def amain(args) -> None:
         if sw.kind == "snmp" or sw.snmp_users or sw.snmp_community:
             start_switch_agent(lab, sw, snmp_port)
         if sw.kind in ("cisco_ios", "hp_procurve"):
-            await start_ssh_server(lab, sw, host_key, ssh_port)
+            await start_ssh_server(lab, sw, cle_hote(sw.name), ssh_port)
 
     servers = [uvicorn.Server(uvicorn.Config(panel_app(lab), host="0.0.0.0", port=args.panel_port,
                                              log_level="warning"))]

@@ -10,14 +10,14 @@
 {% endif %}
 <div class="card mb-3">
   <div class="card-header"><h3 class="card-title">Jetons d'API</h3><div class="card-actions">{% if services %}{{ ui.bouton_modale("m-jeton", "Nouveau jeton", "key", cls="btn-sm btn-primary") }}{% else %}<span class="text-secondary small">Créez d'abord un compte de rôle « Compte de service » dans Utilisateurs.</span>{% endif %}</div></div>
-  <div class="card-body pb-0"><p class="text-secondary">Jetons personnels et de comptes de service, avec portées (lecture, pilotage, admin), expiration et révocation ; stockés hachés. Documentation : <a href="/api/docs">/api/docs</a>.</p></div>
+  <div class="card-body pb-0"><p class="text-secondary">Jetons personnels et de comptes de service, avec portées (lecture, pilotage, admin), expiration et révocation ; stockés hachés. Le jeton personnel d'un compte d'annuaire est <strong>suspendu</strong> si l'annuaire ne reconnaît plus son propriétaire, ou si celui-ci ne s'est pas connecté depuis {{ JETON_J }} jours (OIDC) : pour un outil, préférez un compte de service. Documentation : <a href="/api/docs">/api/docs</a>.</p></div>
   <div class="table-responsive">
   <table class="table table-vcenter card-table">
     <thead><tr><th>Nom</th><th>Propriétaire</th><th>Préfixe</th><th>Portées</th><th>Expire</th><th>Dernier usage</th><th></th></tr></thead>
     <tbody>
     {% for j in jetons %}
     <tr>
-      <td>{{ j.nom }}</td><td>{{ j.utilisateur.login }}</td><td class="mono">qh_{{ j.prefixe }}_…</td>
+      <td>{{ j.nom }} {% if not j.revoque_at and not j.utilisateur.confirme(JETON_J) %}<span class="badge bg-orange-lt me-2">suspendu</span>{% endif %}</td><td>{{ j.utilisateur.login }}</td><td class="mono">qh_{{ j.prefixe }}_…</td>
       <td>{% for p in j.portees %}<span class="badge bg-blue-lt me-1">{{ p }}</span>{% endfor %}</td>
       <td class="text-secondary">{{ j.expire_at|dt('%d/%m/%Y') or 'jamais' }}</td><td class="text-secondary">{{ j.derniere_utilisation|dt }}</td>
       <td class="text-end">{% if j.revoque_at %}<span class="badge bg-red-lt">révoqué</span>{% else %}<form method="post" action="/admin/jetons/{{ j.id }}/revoquer">{{ ui.csrf_input(csrf) }}<button class="btn btn-sm btn-ghost-danger">Révoquer</button></form>{% endif %}</td>

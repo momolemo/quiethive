@@ -21,6 +21,17 @@ class LoginError(Exception):
     pass
 
 
+class RoleRetire(LoginError):
+    """Compte connu, mais l'annuaire ne lui donne plus aucun rôle."""
+
+    def __init__(self, utilisateur_id: uuid.UUID):
+        super().__init__(SANS_ROLE)
+        self.utilisateur_id = utilisateur_id
+
+
+SANS_ROLE = "aucun rôle ne vous est attribué dans QuietHive ; contactez votre administrateur"
+
+
 def role_depuis_groupes(p: AuthProvider, groupes: list[str]) -> tuple[str | None, uuid.UUID | None]:
     """Applique la table de correspondance du tenant ; le rôle le plus élevé l'emporte."""
     best, etab = None, None
@@ -34,27 +45,38 @@ def role_depuis_groupes(p: AuthProvider, groupes: list[str]) -> tuple[str | None
     return best, etab
 
 
-async def upsert(s: AsyncSession, tenant: Tenant, p: AuthProvider, ident: dict) -> Utilisateur:
-    u = await s.scalar(select(Utilisateur).where(Utilisateur.provider_id == p.id,
-                                                 Utilisateur.external_id == ident["external_id"]))
-    role, etab = role_depuis_groupes(p, ident.get("groupes", []))
-    if u is None:
+def groupes_utiles(p: AuthProvider) -> list[str]:
+    return [m["valeur"] for m in p.role_map or [] if m.get("valeur")]
+
+
+def appliquer_identite(u: Utilisateur, p: AuthProvider, ident: dict) -> None:
+    """Compte existant reconnu par l'annuaire : rôle, nom et adresse à jour, accès confirmé."""
+    if not u.role_force:
+        role, etab = role_depuis_groupes(p, ident.get("groupes", []))
         if role is None:
-            raise LoginError("aucun rôle ne vous est attribué dans QuietHive ; contactez votre administrateur")
-        u = Utilisateur(tenant_id=tenant.id, provider_id=p.id, external_id=ident["external_id"],
-                        login=ident["login"], role=role, etablissement_id=etab)
-        s.add(u)
-        s.add(Journal(tenant_id=tenant.id, categorie="auth", action="compte_cree", origine="auth",
-                      acteur=ident["login"], details={"fournisseur": p.nom, "role": role}))
-    elif not u.role_force:
-        if role is None:
-            raise LoginError("aucun rôle ne vous est attribué dans QuietHive ; contactez votre administrateur")
+            raise RoleRetire(u.id)
         u.role = role
         if etab:
             u.etablissement_id = etab
     u.login = ident["login"] or u.login
     u.nom = ident.get("nom") or u.nom
     u.email = ident.get("email") or u.email
+    u.annuaire_ok_at, u.annuaire_refus_at = dt.datetime.now(dt.UTC), None
+
+
+async def upsert(s: AsyncSession, tenant: Tenant, p: AuthProvider, ident: dict) -> Utilisateur:
+    u = await s.scalar(select(Utilisateur).where(Utilisateur.provider_id == p.id,
+                                                 Utilisateur.external_id == ident["external_id"]))
+    if u is None:
+        role, etab = role_depuis_groupes(p, ident.get("groupes", []))
+        if role is None:
+            raise LoginError(SANS_ROLE)
+        u = Utilisateur(tenant_id=tenant.id, provider_id=p.id, external_id=ident["external_id"],
+                        login=ident["login"], role=role, etablissement_id=etab)
+        s.add(u)
+        s.add(Journal(tenant_id=tenant.id, categorie="auth", action="compte_cree", origine="auth",
+                      acteur=ident["login"], details={"fournisseur": p.nom, "role": role}))
+    appliquer_identite(u, p, ident)
     await s.flush()
     return u
 
@@ -76,8 +98,7 @@ async def connexion_mot_de_passe(s: AsyncSession, tenant: Tenant, login: str, pa
         else:
             try:
                 bind_pw = (await vault().read(p.secret_ref)).get("mot_de_passe", "") if p.secret_ref else ""
-                groupes_role = [m["valeur"] for m in p.role_map or [] if m.get("valeur")]
-                ident = await ldapm.authentifier(p.config, bind_pw, login, password, groupes_role)
+                ident = await ldapm.authentifier(p.config, bind_pw, login, password, groupes_utiles(p))
             except (ldapm.LdapError, SecretError, ValueError) as e:
                 log.warning("LDAP %s : %s", p.nom, e)
                 erreurs.append(p.nom)

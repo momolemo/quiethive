@@ -15,6 +15,13 @@ est servie par chaque instance sur `/api/docs`.
 
 Un jeton ne vaut que sur l'adresse de sa collectivité.
 
+Le jeton personnel d'un compte d'annuaire répond `401` (« jeton suspendu ») quand l'annuaire LDAP ne reconnaît plus son
+propriétaire, ou quand celui-ci ne s'est pas connecté depuis 30 jours (OIDC). Pour un outil permanent, utilisez un
+jeton de **compte de service**, qui ne dépend de personne.
+
+Un switch SSH remplacé ou réinitialisé expose sa nouvelle identité dans `empreinte_ssh_refusee`
+(`GET /equipements/{id}`) ; `POST /equipements/{id}/identite` avec cette `empreinte` l'accepte.
+
 ## Exemples
 
 ```sh

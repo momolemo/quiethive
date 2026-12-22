@@ -8,6 +8,7 @@
 <form hx-post="/admin/utilisateurs/{{ u.id }}/supprimer" hx-confirm="Supprimer le compte {{ u.login }} ?"><button class="btn btn-outline-danger"><i class="ti ti-trash me-2" aria-hidden="true"></i>Supprimer le compte</button></form>{% endif %}
 {% endblock %}
 {% block contenu %}
+{% if u.annuaire_refus_at %}{{ ui.alerte('err', 'Accès suspendu : ' ~ u.provider.nom ~ ' ne reconnaît plus ce compte (contrôle du ' ~ (u.annuaire_refus_at|dt) ~ '). S\'il est réactivé dans l\'annuaire, il suffit que la personne se reconnecte. Personne partie ? Vous pouvez supprimer le compte.') }}{% endif %}
 <div class="row row-cards">
 <div class="col-lg-6">
   <form method="post" action="/admin/utilisateurs/{{ u.id }}" class="card">

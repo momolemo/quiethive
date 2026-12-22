@@ -86,6 +86,13 @@ def rediger(a: Alerte, eq: Equipement | None, borne: Borne | None, salles: list[
         expl = ("Elle émet peut-être encore, sans que rien ne la pilote."
                 + (f" Cause probable : {pourquoi}." if pourquoi else ""))
         conseil = f"Coupez son port PoE directement sur {nom_eq}, ou débranchez la borne."
+    elif a.cle.startswith("identite:"):
+        titre = f"{nom_eq[0].upper()}{nom_eq[1:]} n'est peut-être plus le même"
+        expl = ("Il ne présente plus l'identité que QuietHive connaît. Par sécurité, son mot de passe ne lui a pas été "
+                "envoyé, et ses bornes ne sont plus pilotées.")
+        conseil = ("S'il vient d'être remplacé, réinitialisé ou mis à jour, acceptez sa nouvelle identité sur sa fiche, "
+                   "dans Parc → Switchs et contrôleurs. Sinon, n'acceptez pas et prévenez votre service informatique : "
+                   "une autre machine a pu prendre sa place.")
     elif a.cle.startswith("erreur:"):
         titre = f"Le pilotage de {nom_eq} a échoué"
         expl = ("QuietHive n'a pas pu lire ou changer l'état de ses bornes."

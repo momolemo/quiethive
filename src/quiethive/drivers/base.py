@@ -6,6 +6,8 @@ le seul à instancier des drivers ; le web n'en charge jamais.
 """
 from __future__ import annotations
 
+import base64
+import hashlib
 from dataclasses import dataclass, field
 from typing import Any, ClassVar
 
@@ -24,6 +26,21 @@ class Unsupported(DriverError):
     pass
 
 
+class IdentiteChangee(DriverError):
+    """L'équipement ne présente plus l'identité (clé d'hôte SSH) connue : aucun mot de passe ne lui est envoyé."""
+
+    def __init__(self, message: str, cle: str):
+        super().__init__(message)
+        self.cle = cle          # identité présentée, « type base64 »
+
+
+def empreinte(cle: str) -> str:
+    """Empreinte d'une clé d'hôte « type base64 », telle que l'affichent ssh et les switchs (SHA256:…)."""
+    if " " not in (cle or ""):
+        return ""
+    return "SHA256:" + base64.b64encode(hashlib.sha256(base64.b64decode(cle.split()[1])).digest()).decode().rstrip("=")
+
+
 @dataclass
 class EquipementInfo:
     nom: str
@@ -31,6 +48,7 @@ class EquipementInfo:
     params: dict[str, Any] = field(default_factory=dict)
     netmiko_type: str | None = None
     profil: Any = None          # ProfilModel pour le driver SSH
+    cle_ssh: str = ""           # identité SSH connue ; vide : première connexion
 
 
 @dataclass
@@ -63,6 +81,7 @@ class Driver:
     capabilities: ClassVar[set[str]] = set()    # poe, ports, radio, clients, locate, aps
     Params: ClassVar[type[BaseModel]] = NoParams
     Secret: ClassVar[type[BaseModel]] = NoParams
+    cle_apprise: str = ""       # identité SSH découverte à la première connexion, à retenir par l'appelant
 
     def __init__(self, equip: EquipementInfo, secret: dict[str, Any]):
         self.equip = equip

@@ -18,10 +18,12 @@ from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
 from ... import db as dbm
+from ...auth import confirmation
 from ...auth import oidc as oidcm
 from ...auth.base import sha256
 from ...config import settings
 from ...drivers import profil as profilm
+from ...drivers.base import empreinte
 from ...models import AuthProvider, JetonApi, JetonIndex, Tenant, Utilisateur
 from ...services import admin as svc
 from ...services import affiches, alertes_texte, calendrier, fichiers, rapport, salles, stats
@@ -61,6 +63,11 @@ async def _jeton_qh(token: str) -> tuple[Tenant, Utilisateur, JetonApi]:
         if (j is None or not hmac.compare_digest(j.hash, sha256(token)) or j.revoque_at
                 or (j.expire_at and j.expire_at < now) or not j.utilisateur.actif):
             raise HTTPException(401, "jeton invalide, expiré ou révoqué")
+        motif = await confirmation.motif_refus(s, tenant, j.utilisateur, confirmation.JETON_J)
+        if motif:
+            raise HTTPException(401, "jeton suspendu : l'annuaire ne reconnaît plus son propriétaire" if motif == "annuaire"
+                                else f"jeton suspendu : son propriétaire ne s'est pas connecté depuis {confirmation.JETON_J}"
+                                     " jours ; il lui suffit de se reconnecter à QuietHive")
         if j.derniere_utilisation is None or (now - j.derniere_utilisation).total_seconds() > 60:
             j.derniere_utilisation = now
             await s.commit()
@@ -337,16 +344,21 @@ EQ = ("id", "nom", "ip", "type", "methode", "driver", "netmiko_type", "profil_id
       "derniere_vue", "derniere_erreur", "max_ops", "secret_maj_at")
 
 
+def _eq(e) -> dict:
+    return ser(e, *EQ, secret_defini=bool(e.secret_ref), empreinte_ssh=empreinte(e.cle_ssh),
+               empreinte_ssh_refusee=empreinte(e.cle_ssh_refusee))
+
+
 @router.get("/equipements", tags=["équipements"])
 async def equipements(ctx: Ctx = C):
-    return [ser(e, *EQ, secret_defini=bool(e.secret_ref)) for e in await svc.equipements(ctx)]
+    return [_eq(e) for e in await svc.equipements(ctx)]
 
 
 @router.post("/equipements", tags=["équipements"], status_code=201)
 async def creer_equipement(d: sc.EquipementIn, ctx: Ctx = C):
     """Les secrets se déposent ensuite par PUT /equipements/{id}/secret (écriture seule)."""
     e = await svc.creer_equipement(ctx, d)
-    return ser(e, *EQ, secret_defini=False)
+    return _eq(e)
 
 
 @router.get("/equipements/{equipement_id}", tags=["équipements"])
@@ -354,18 +366,24 @@ async def un_equipement(equipement_id: uuid.UUID, ctx: Ctx = C):
     e = next((x for x in await svc.equipements(ctx) if x.id == equipement_id), None)
     if e is None:
         raise Introuvable("équipement introuvable")
-    return ser(e, *EQ, secret_defini=bool(e.secret_ref))
+    return _eq(e)
 
 
 @router.put("/equipements/{equipement_id}", tags=["équipements"])
 async def modifier_equipement(equipement_id: uuid.UUID, d: sc.EquipementIn, ctx: Ctx = C):
-    return ser(await svc.modifier_equipement(ctx, equipement_id, d), *EQ)
+    return _eq(await svc.modifier_equipement(ctx, equipement_id, d))
 
 
 @router.put("/equipements/{equipement_id}/secret", tags=["équipements"], status_code=204,
             description="Écriture seule : le secret part dans OpenBao et n'est jamais renvoyé.")
 async def secret(equipement_id: uuid.UUID, d: dict = Body(...), ctx: Ctx = C):
     await svc.remplacer_secret(ctx, equipement_id, d)
+
+
+@router.post("/equipements/{equipement_id}/identite", tags=["équipements"])
+async def accepter_identite(equipement_id: uuid.UUID, d: sc.IdentiteIn, ctx: Ctx = C):
+    """Accepte la nouvelle identité SSH d'un équipement remplacé ou réinitialisé (`empreinte_ssh_refusee`)."""
+    return _eq(await svc.accepter_identite(ctx, equipement_id, d.empreinte))
 
 
 @router.delete("/equipements/{equipement_id}", tags=["équipements"], status_code=204)
@@ -598,7 +616,8 @@ JT = ("id", "nom", "prefixe", "portees", "expire_at", "revoque_at", "derniere_ut
 
 @router.get("/jetons", tags=["authentification"])
 async def jetons(ctx: Ctx = C):
-    return [ser(j, *JT, proprietaire=j.utilisateur.login) for j in await svc.jetons(ctx)]
+    return [ser(j, *JT, proprietaire=j.utilisateur.login, suspendu=not j.utilisateur.confirme(confirmation.JETON_J))
+            for j in await svc.jetons(ctx)]
 
 
 @router.post("/jetons", tags=["authentification"], status_code=201,

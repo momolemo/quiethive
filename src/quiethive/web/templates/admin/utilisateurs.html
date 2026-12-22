@@ -24,7 +24,7 @@
           <span class="avatar avatar-sm me-2 bg-secondary-lt">{{ (u.nom or u.login)[:2]|upper }}</span>
           <div>
             <a href="/admin/utilisateurs/{{ u.id }}" class="fw-medium">{{ u.nom or u.login }}</a>
-            {% if u.secours %}<span class="badge bg-blue-lt ms-1">secours</span>{% endif %}{% if not u.actif %}<span class="badge bg-red-lt ms-1">désactivé</span>{% endif %}
+            {% if u.secours %}<span class="badge bg-blue-lt ms-1">secours</span>{% endif %}{% if not u.actif %}<span class="badge bg-red-lt ms-1">désactivé</span>{% elif u.annuaire_refus_at %}<span class="badge bg-orange-lt ms-1" title="Son annuaire ne le reconnaît plus">suspendu</span>{% endif %}
             <div class="text-secondary small mono">{{ u.login }}</div>
           </div>
         </div>

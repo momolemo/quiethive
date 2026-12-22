@@ -88,6 +88,10 @@ vérifiez-le sur un vrai port avec le panneau de test avant de l'utiliser.
   d'allumage proposées et maximum, pré-allumage des créneaux, conservation des données, adresses des alertes, durée de « rester connecté sur
   cet appareil » (30 jours par défaut ; 0 retire la case, et les appareils déjà mémorisés sont déconnectés).
 
+Un compte d'annuaire que l'annuaire ne reconnaît plus passe en **suspendu** dans la liste des utilisateurs, sans rien
+faire. Avec un fournisseur OIDC, chacun doit se reconnecter au moins tous les 7 jours, même sur un appareil mémorisé :
+c'est ce qui coupe l'accès des personnes parties. Pour un départ immédiat, désactivez le compte dans **Utilisateurs**.
+
 ## 6. Tout importer d'un coup
 
 **Réglages → Import / export** : établissements, salles et bornes, switchs, comptes, droits, en CSV ou Excel.
@@ -102,6 +106,9 @@ Exportez d'abord pour obtenir le bon format ; **Simuler l'import** montre les er
   passe, quelles salles sont touchées, la cause probable (identifiants refusés, délai dépassé, port
   inexistant…) et quoi faire ; le message technique reste dans « Détail technique ». Envoyées par courriel aux
   admins et aux adresses configurées ; fermées d'elles-mêmes au retour à la normale.
+- **« Le switch n'est peut-être plus le même »** : à son adresse, une machine présente une autre identité SSH. Si le
+  switch a été remplacé, réinitialisé ou mis à jour, acceptez la nouvelle identité sur sa fiche ; d'ici là ses bornes
+  ne sont plus pilotées. Si personne n'y a touché, n'acceptez pas et prévenez le service informatique.
 - **Journal** et **Statistiques**, comme pour le directeur, sur toute la collectivité.
 - **Rapport de conformité mensuel** (PDF) : pour toute la collectivité ou une école. Dans **Réglages →
   Paramètres**, « Envoyer le rapport de conformité chaque mois » l'envoie le 1er du mois aux admins et aux

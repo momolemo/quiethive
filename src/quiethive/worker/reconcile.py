@@ -9,13 +9,14 @@ import datetime as dt
 import logging
 import time
 import uuid
+from contextlib import asynccontextmanager
 
-from sqlalchemy import insert, or_, select, text
+from sqlalchemy import insert, or_, select, text, update
 from sqlalchemy.orm import selectinload
 
 from .. import db as dbm
 from ..drivers import registry
-from ..drivers.base import Driver, DriverError, EquipementInfo, Unreachable
+from ..drivers.base import Driver, DriverError, EquipementInfo, IdentiteChangee, Unreachable, empreinte
 from ..models import TACHE_RETIREE, Alerte, Bail, Borne, Equipement, Journal, Tache, Tenant, mesure
 from ..secrets import SecretError, vault
 from ..services import releves
@@ -60,8 +61,40 @@ async def build_driver(e: Equipement, profil_data: dict | None = None) -> Driver
         profil = e.profil.data
     elif profil is not None:
         netmiko_type = getattr(profil, "netmiko_type", None) or profil.get("netmiko_type")
-    info = EquipementInfo(nom=e.nom, ip=e.ip, params=e.params or {}, netmiko_type=netmiko_type, profil=profil)
+    info = EquipementInfo(nom=e.nom, ip=e.ip, params=e.params or {}, netmiko_type=netmiko_type, profil=profil,
+                          cle_ssh=e.cle_ssh or "")
     return cls(info, await secret_for(e))
+
+
+@asynccontextmanager
+async def connexion(e: Equipement, profil_data: dict | None = None):
+    """Driver connecté à l'équipement. Retient son identité SSH à la première connexion, et celle qu'il présente si
+    elle a changé (un admin décidera)."""
+    d = await build_driver(e, profil_data)
+    try:
+        async with d:
+            yield d
+    except IdentiteChangee as ex:
+        await noter_identite(e, refusee=ex.cle)
+        raise
+    finally:
+        if d.cle_apprise:
+            await noter_identite(e, apprise=d.cle_apprise)
+
+
+async def noter_identite(e: Equipement, apprise: str = "", refusee: str = "") -> None:
+    """Dans sa propre transaction, et seulement si l'équipement n'a pas changé d'adresse ou d'identité entre-temps."""
+    async with dbm.session(e.tenant_id) as s:
+        q = update(Equipement).where(Equipement.id == e.id, Equipement.ip == e.ip, Equipement.params == (e.params or {}))
+        if apprise:
+            r = await s.execute(q.where(Equipement.cle_ssh == "").values(cle_ssh=apprise, cle_ssh_refusee=""))
+            if r.rowcount:
+                s.add(Journal(tenant_id=e.tenant_id, categorie="config", action="identite_retenue", origine="boucle",
+                              acteur="worker", equipement_id=e.id,
+                              details={"nom": e.nom, "empreinte": empreinte(apprise)}))
+        else:
+            await s.execute(q.where(Equipement.cle_ssh == e.cle_ssh).values(cle_ssh_refusee=refusee))
+        await s.commit()
 
 
 # ---------------------------------------------------------------------------
@@ -132,8 +165,7 @@ class Pass:
         res = None
         try:
             async with semaphore(ctl):
-                d = await build_driver(ctl)
-                async with d:
+                async with connexion(ctl) as d:
                     res = {a.ref: a for a in await d.list_aps()}
         except (DriverError, SecretError, KeyError) as e:
             log.info("contrôleur %s : %s", ctl.nom, e)
@@ -220,8 +252,7 @@ class PassEquipement:
         s = self.s
         try:
             async with asyncio.timeout(PASSAGE_MAX_S):
-                d = await build_driver(e)
-                async with d:
+                async with connexion(e) as d:
                     if poe:
                         await self._poe(s, e, d, poe, voulu)
                     if radio:
@@ -233,10 +264,19 @@ class PassEquipement:
                               action="equipement_joignable", origine="boucle", acteur="worker", equipement_id=e.id,
                               details={"equipement": e.nom}))
             e.etat, e.derniere_vue, e.derniere_erreur = "ok", self.now, None
-            self.al.fermer(f"injoignable:{e.id}")
-            self.al.fermer(f"erreur:{e.id}")
+            for cle in ("injoignable", "erreur", "identite"):
+                self.al.fermer(f"{cle}:{e.id}")
+            if e.cle_ssh_refusee:       # il présente de nouveau l'identité connue
+                e.cle_ssh_refusee = ""
         except Unreachable as ex:
             self._injoignable(s, e, poe + radio, str(ex), voulu)
+        except IdentiteChangee as ex:
+            e.derniere_erreur = str(ex)[:500]
+            log.warning("équipement %s : %s", e.nom, ex)
+            self.al.ouvrir("ecart", f"identite:{e.id}", f"{e.nom} ({e.ip}) : {ex}", equipement_id=e.id)
+            for cle in ("injoignable", "erreur"):
+                self.al.fermer(f"{cle}:{e.id}")
+            self._hors_horaires(poe + radio, voulu, f"{e.nom} : identité non reconnue", e)
         except (DriverError, SecretError, KeyError, TimeoutError) as ex:
             msg = f"passage interrompu après {PASSAGE_MAX_S} s" if isinstance(ex, TimeoutError) else str(ex)
             e.derniere_erreur = msg[:500]

@@ -329,6 +329,12 @@ def _phrase(j: Journal, n: _Noms) -> tuple[str, str, str]:
             return f"Identifiants de connexion du {mot} {nom} remplacés.", "", ""
         verbe = "modifié" if a == "equipement_modifie" else "retiré"
         return f"{mot.capitalize()} {verbe} : {nom}.", "", f"adresse {d['ip']}" if d.get("ip") else ""
+    if a == "identite_retenue":
+        return (f"Identité du switch {nom} enregistrée à la première connexion.",
+                "Elle sera vérifiée avant chaque envoi du mot de passe.", str(d.get("empreinte", "")))
+    if a == "identite_acceptee":
+        return (f"Nouvelle identité du switch {nom} acceptée.", "Il avait été remplacé, réinitialisé ou mis à jour.",
+                f"{d.get('avant', '')} → {d.get('empreinte', '')}")
     if a == "pilotage_interrompu":
         return (f"Le pilotage a repris après une interruption, depuis le {_date(d.get('debut'))} à {_heure(d.get('debut'))}.",
                 "Pendant ce temps, l'état du Wi-Fi n'a pas été contrôlé.", "")
@@ -439,6 +445,9 @@ def _phrase(j: Journal, n: _Noms) -> tuple[str, str, str]:
         return "Connexion réussie.", "", f"adresse IP {d['ip']}" if d.get("ip") else ""
     if a == "echec_connexion":
         return "Échec de connexion : identifiant ou mot de passe incorrect.", "", f"adresse IP {d['ip']}" if d.get("ip") else ""
+    if a == "acces_suspendu":
+        return (f"Accès suspendu : {d.get('fournisseur') or 'l’annuaire'} ne reconnaît plus ce compte.",
+                f"Motif : {d.get('motif', '')}.", "")
     if a == "compte_cree":
         r = ROLES.get(d.get("role", ""), d.get("role", ""))
         return (f"Compte créé à la première connexion ({r}).",

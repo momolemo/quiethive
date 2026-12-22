@@ -13,8 +13,9 @@ from sqlalchemy import select
 
 from ... import db as dbm
 from ...auth import base as ab
+from ...auth import confirmation
 from ...auth import oidc as oidcm
-from ...auth.login import LoginError, connexion_mot_de_passe, marquer_connexion, totp_exige, upsert
+from ...auth.login import LoginError, RoleRetire, connexion_mot_de_passe, marquer_connexion, totp_exige, upsert
 from ...config import settings
 from ...models import AuthProvider, Journal, PlatformUser, Tenant, Utilisateur, WebSession
 from ...secrets import SecretError, vault
@@ -37,6 +38,8 @@ ERREURS = {
     "session": "Session expirée : reconnectez-vous.",
     "fournisseur": "Connexion refusée par le fournisseur d'identité.",
     "indisponible": "Fournisseur d'identité indisponible : réessayez plus tard.",
+    "annuaire": "Votre annuaire ne reconnaît plus votre compte. S'il s'agit d'une erreur, contactez votre administrateur.",
+    "confirmation": "Reconnectez-vous pour confirmer que votre compte est toujours actif.",
 }
 
 
@@ -53,6 +56,13 @@ def suite_sure(suite: str | None) -> str | None:
         return None
     u = urlsplit(suite)
     return suite if not (u.scheme or u.netloc) else None
+
+
+async def _role_retire(s, tenant: Tenant, e: LoginError) -> None:
+    """L'annuaire vient de répondre que la personne n'a plus de rôle : ses autres accès se ferment aussi."""
+    if isinstance(e, RoleRetire) and (u := await s.get(Utilisateur, e.utilisateur_id)) is not None:
+        await s.refresh(u, ["provider"])
+        await confirmation.refuser(s, tenant, u, "aucun groupe de l'annuaire ne lui donne de rôle")
 
 
 async def _providers_oidc(t: Tenant) -> list[AuthProvider]:
@@ -181,6 +191,7 @@ async def post_connexion(request: Request):
             s.add(Journal(tenant_id=tenant.id, categorie="auth", action="echec_connexion", origine="auth",
                           acteur=login[:100], details={"ip": ip}))
             await s.commit()
+            await _role_retire(s, tenant, e)
             return await _retour_erreur(request, "identifiants", str(e))
         await s.refresh(u, ["provider"])
         ECHECS_CONNEXION.reset(cle)
@@ -359,6 +370,7 @@ async def oidc_retour(request: Request, code: str = "", state: str = "", error: 
                 raise LoginError("compte désactivé")
         except LoginError as e:
             await s.rollback()
+            await _role_retire(s, tenant, e)
             return await _retour_erreur(request, "fournisseur", str(e))
         except (oidcm.OidcError, SecretError) as e:
             await s.rollback()

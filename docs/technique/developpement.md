@@ -32,6 +32,8 @@ mémoire qui applique les mêmes règles que les politiques OpenBao.
 | `test_pages.py` | parcourt toutes les pages accessibles par les menus, pour chaque rôle et pour la plateforme |
 | `test_fichiers.py` | export → import identique, simulation sans écriture, erreurs par ligne |
 | `test_secrets.py` | le web écrit sans relire, le worker lit sans écrire |
+| `test_identites.py` | comptes supprimés, désactivés ou sans groupe dans l'annuaire (sessions, jetons, panne), Active Directory simulé ; clé d'hôte SSH retenue, changée, acceptée, aucun mot de passe envoyé à une autre machine |
+| `test_snmp_remplace.py` | switch SNMPv3 remplacé à la même adresse, relu sans redémarrer le worker (vrai agent SNMP local) |
 | `test_drivers.py` | SNMPv3, SSH ProCurve, SSH Cisco et contrôleur REST contre le labo (ignorés s'il est injoignable) |
 | `test_journal.py` | chaque entrée du journal de démo se lit en phrase, sans identifiant technique |
 | `test_cartes.py` | cartes des salles grisées hors des plages autorisées : motif et prochaine ouverture |

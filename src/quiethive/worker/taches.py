@@ -15,13 +15,13 @@ from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
 from .. import db as dbm
-from ..drivers.base import DriverError, Unreachable
 from ..drivers.profil import ProfilModel
-from ..drivers.ssh import SshParams, SshSecret, detect_type, run_sync
+from ..drivers.base import DriverError, IdentiteChangee, Unreachable
+from ..drivers.ssh import SshParams, SshSecret, detect_type, lire_cle, run_sync
 from ..models import TACHE_RETIREE, Borne, Equipement, Journal, Tache
 from ..secrets import SecretError
 from . import metrics
-from .reconcile import build_driver, secret_for, semaphore
+from .reconcile import connexion, noter_identite, secret_for, semaphore
 
 log = logging.getLogger("quiethive.taches")
 
@@ -42,8 +42,7 @@ async def executer(s, t: Tache) -> dict:
     if t.type in ("test_connexion", "lister_ports", "lister_aps"):
         e = await _equip(s, p)
         async with semaphore(e):
-            d = await build_driver(e)
-            async with d:
+            async with connexion(e) as d:
                 if "ports" in d.capabilities or "poe" in d.capabilities:
                     ports = await d.list_ports()
                     return {"ports": [dataclasses.asdict(x) for x in ports]}
@@ -53,15 +52,22 @@ async def executer(s, t: Tache) -> dict:
         e = await _equip(s, p)
         secret = await secret_for(e)
         params = SshParams(**{k: v for k, v in (e.params or {}).items() if k in SshParams.model_fields})
-        found = await run_sync(detect_type, e.ip, params, SshSecret(**secret))
+        cle = e.cle_ssh
+        if not cle:
+            cle = await run_sync(lire_cle, e.ip, params)
+            await noter_identite(e, apprise=cle)
+        try:
+            found = await run_sync(detect_type, e.ip, params, SshSecret(**secret), cle)
+        except IdentiteChangee as ex:
+            await noter_identite(e, refusee=ex.cle)
+            raise
         return {"netmiko_type": found}
     if t.type == "tester_profil":
         e = await _equip(s, p)
         profil = ProfilModel(**p["profil"])
         port, action = p["port"], p.get("action", "etat")
         async with semaphore(e):
-            d = await build_driver(e, profil)
-            async with d:
+            async with connexion(e, profil) as d:
                 res: dict = {"etapes": []}
                 if action in ("couper", "rallumer"):
                     await d.set_poe(port, action == "rallumer")
@@ -80,8 +86,7 @@ async def executer(s, t: Tache) -> dict:
         b = await s.get(Borne, uuid.UUID(p["borne_id"]), options=[selectinload(Borne.controleur).selectinload(Equipement.profil)])
         if b is None or b.controleur is None or not b.ap_ref:
             raise DriverError("cette borne n'a pas de contrôleur capable de la faire clignoter")
-        d = await build_driver(b.controleur)
-        async with d:
+        async with connexion(b.controleur) as d:
             await d.locate(b.ap_ref, int(p.get("secondes", 30)))
         return {"ok": True}
     raise DriverError(f"type de tâche inconnu : {t.type}")
